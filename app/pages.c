@@ -652,7 +652,7 @@ static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, const char *s
  * encoders' line, the footer). Large type (Setup > SEL > LARGE TYPE, gfx_loom.c loom_type) gives the header, the
  * tag and the knobs more room and the picture less; the hints stay where and as they are */
 typedef struct { int16_t hdr_h, main_y, main_h, tag_y, tag_h, knb_y, knb_h, enc_y, foot_y; } bands_t;
-static const bands_t BANDS[3] = {{24, 24, 120, 144, 14, 158, 50, 208, 224},
+static const bands_t BANDS[3] = {{24, 24, 120, 172, 14, 186, 54, 208, 224},   /* (normal: the knobs at the foot, no hints: 2026-12-07) */
                                  {30, 30, 82, 112, 24, 136, 72, 208, 224},
                                  {30, 30, 98, 128, 24, 152, 72, 224, 224}};   /* (large, Steps: one hint row) */
 static const bands_t *band = &BANDS[0];
@@ -2484,31 +2484,32 @@ static int knobs_shown(void)
  * 18), the bar at the foot */
 #define KL_LW 55                                     /* large type: a knob's label (with 2 px to spare), its value */
 #define KL_VW 50                                     /* (no separators: the knobs 58 px apart, the gaps between them) */
-static void knob_tick(const knob_t *k, int32_t x, int32_t w, int32_t y)   /* MOD VIEW's tick across a knob's bar (x, w
+static void knob_tick(const knob_t *k, int32_t x, int32_t w, int32_t y, uint16_t bgc)   /* MOD VIEW's tick across a knob's bar (x, w
                                                                          * wide): 2 px wide, 9 tall, where an LFO has it */
 {
     if (!k->mod)
         return;
     x += w * (k->mod - 1) / k->max;
-    cv_rect(x - 1, y, 4, 11, K_PANEL);
+    cv_rect(x - 1, y, 4, 11, bgc);
     cv_rect(x, y + 1, 2, 9, K_TEXT);
 }
 /* a knob's bar (x, w wide, at y): its value's share from the left, or (ctr) from the centre to it */
-static void knob_bar(const knob_t *k, int32_t x, int32_t w, int32_t y, int hot)
+static void knob_bar(const knob_t *k, int32_t x, int32_t w, int32_t y, int hot, int32_t bh)   /* (bh: its height, 3 or 6) */
 {
     const uint16_t c = hot ? K_SEL : K_NOW;
+    const int32_t r = bh / 2;
     int32_t bw = w * k->num / k->max;
-    cv_round(x, y, w, 6, 3, K_LINE);
+    cv_round(x, y, w, bh, r, K_LINE);
     if (k->ctr) {                                    /* (the centre: half the knob's travel) */
         const int32_t m = x + w / 2, at = x + bw;
-        if (at < m - 3)
-            cv_round(at, y, m - at, 6, 3, c);
-        else if (at > m + 3)
-            cv_round(m, y, at - m, 6, 3, c);
+        if (at < m - r)
+            cv_round(at, y, m - at, bh, r, c);
+        else if (at > m + r)
+            cv_round(m, y, at - m, bh, r, c);
         else
-            cv_round(m - 3, y, 6, 6, 3, c);
+            cv_round(m - r, y, bh, bh, r, c);
     } else if (bw > 0)
-        cv_round(x, y, bw < 6 ? 6 : bw, 6, 3, c);
+        cv_round(x, y, bw < bh ? bh : bw, bh, r, c);
 }
 static void knob_large(int32_t cx, const knob_t *k, int hot, uint16_t vc)
 {
@@ -2571,43 +2572,72 @@ static void knob_large(int32_t cx, const knob_t *k, int hot, uint16_t vc)
         loom_track = 0;
     }
     if (k->max > 0) {
-        knob_bar(k, cx - 24, 48, 62, hot);
+        knob_bar(k, cx - 24, 48, 62, hot, 6);
         if (k->live >= 0) {
             int32_t lx = cx - 24 + 42 * k->live / k->max;
             cv_round(lx - 1, 60, 8, 10, 4, K_BG);
             cv_round(lx, 61, 6, 8, 3, K_REC);
         }
-        knob_tick(k, cx - 24, 46, 59);
+        knob_tick(k, cx - 24, 46, 59, K_PANEL);
     }
 }
+/* normal type's knob (no panel behind it: the cells are 60 px, the content KN_W wide; the band KNB_H tall): the label's
+ * top, the value's band (its 28 px centred from here) and the bar (3 px) from the band's top: gaps of about 9 px between
+* label, value and bar. 2026-12-07: the grey panel is gone, its sides' and edges' room given to the cells and the page */
+#define KN_LBL 3
+#define KN_VAL 17
+#define KN_BAR 47
+#define KN_W 54                                      /* a label's, a value's room (was 46, 48 inside a panel) */
+#define KN_V 50                                      /* a value's room (less than the label's: 120.0 stays at its size) */
+#define KN_BW 52                                     /* the bar's width (was 44) */
+#ifndef KN_SEP
+#define KN_SEP 1                                     /* the thin lines between the cells */
+#endif
 static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw_knobs), one strip of it */
 {
     uint32_t i;
     if (!(k[0].name || k[1].name || k[2].name || k[3].name))
         return;
-    cv_round(4, 0, 232, KNB_H - 2, 6, K_PANEL);
+    if (LARGE)
+        cv_round(4, 0, 232, KNB_H - 2, 6, K_PANEL);
     for (i = 0; i < 4; i++) {
-        int32_t x = (int32_t)i * 60, cx = LARGE ? 33 + (int32_t)i * 58 : x + 30, nw;   /* (large: 58 apart in the panel) */
+        int32_t x = (int32_t)i * 60, cx = LARGE ? 33 + (int32_t)i * 58 : x + 30;   /* (large: 58 apart in the panel) */
         int hot = now_touch && ui.touched == (int)i, lock = ui.lockpg && !s_eq(k[i].val, "-");
         uint16_t vc = hot ? K_SEL : lock ? K_REC : K_TEXT;
-        if (i && !LARGE)                             /* (large type: the gaps alone) */
-            cv_rect(x, 10, 1, KNB_H - 22, K_LINE);
+        char lb[24];
+        if (i && !LARGE && KN_SEP)                   /* (large type: the gaps alone) */
+            cv_rect(x, 6, 1, KNB_H - 12, K_LINE);
         if (!k[i].name)
             continue;
         if (LARGE) {
             knob_large(cx, &k[i], hot, vc);
             continue;
         }
-        nw = text_w(&FONT_XS, k[i].name);
-        if (nw > 46)
-            nw = 46;
-        text_fit(cx - nw / 2, 0, &FONT_XS, k[i].name, 46, hot ? K_TEXT : K_DIM);
-        if (upper_only(k[i].val) && text_w(&FONT_M, k[i].val) <= 48)   /* (48 px: clear of the panel's sides) */
-            text_c(cx, cap_y(12, 28, &FONT_M), &FONT_M, k[i].val, vc);
-        else if (text_w(&FONT_B, k[i].val) <= 48)
-            text_c(cx, cap_y(12, 28, &FONT_B), &FONT_B, k[i].val, vc);
-        else if (text_w(&FONT_XS, k[i].val) <= 48)
-            text_c(cx, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, vc);
+        {   /* the label in capitals */
+            uint32_t n = 0;
+            for (; k[i].name[n] && n < sizeof lb - 1u; n++)
+                lb[n] = (char)(k[i].name[n] >= 'a' && k[i].name[n] <= 'z' ? k[i].name[n] - 32 : k[i].name[n]);
+            lb[n] = 0;
+        }
+        {
+            int32_t nw = text_w(&FONT_XS, lb);
+            if (nw > KN_W && s_len(lb) > 4) {        /* (capitals are wider: a few pixels over, the letters 1 px closer) */
+                loom_track = 1;
+                nw = text_w(&FONT_XS, lb);
+                if (nw > KN_W)
+                    loom_track = 0;
+            }
+            if (nw > KN_W)
+                nw = KN_W;
+            text_fit(cx - nw / 2, KN_LBL, &FONT_XS, lb, KN_W, hot ? K_TEXT : K_DIM);
+            loom_track = 0;
+        }
+        if (upper_only(k[i].val) && text_w(&FONT_M, k[i].val) <= KN_V)   /* (clear of the cell's sides) */
+            text_c(cx, cap_y(KN_VAL, 28, &FONT_M), &FONT_M, k[i].val, vc);
+        else if (text_w(&FONT_B, k[i].val) <= KN_V)
+            text_c(cx, cap_y(KN_VAL, 28, &FONT_B), &FONT_B, k[i].val, vc);
+        else if (text_w(&FONT_XS, k[i].val) <= KN_V)
+            text_c(cx, cap_y(KN_VAL, 28, &FONT_XS), &FONT_XS, k[i].val, vc);
         else if (k[i].val[s_find_sp(k[i].val)]) {   /* two words: two lines ("ramp" / "down") */
             char a[24];
             const char *sp = k[i].val + s_find_sp(k[i].val);
@@ -2615,20 +2645,36 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             for (uint32_t j = 0; j < n; j++)
                 a[j] = k[i].val[j];
             a[n] = 0;
-            text_fit(cx - (text_w(&FONT_XS, a) < 48 ? text_w(&FONT_XS, a) : 48) / 2, 11, &FONT_XS, a, 48, vc);
-            text_fit(cx - (text_w(&FONT_XS, sp + 1) < 48 ? text_w(&FONT_XS, sp + 1) : 48) / 2, 24, &FONT_XS, sp + 1, 48, vc);
+            text_fit(cx - (text_w(&FONT_XS, a) < KN_W ? text_w(&FONT_XS, a) : KN_W) / 2, KN_VAL - 1, &FONT_XS, a, KN_W, vc);
+            text_fit(cx - (text_w(&FONT_XS, sp + 1) < KN_W ? text_w(&FONT_XS, sp + 1) : KN_W) / 2, KN_VAL + 12, &FONT_XS, sp + 1,
+                     KN_W, vc);
         } else
-            text_fit(cx - 24, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, 48, vc);
+            text_fit(cx - KN_W / 2, cap_y(KN_VAL, 28, &FONT_XS), &FONT_XS, k[i].val, KN_W, vc);
         if (k[i].max > 0) {
-            knob_bar(&k[i], cx - 22, 44, 41, hot);
+            knob_bar(&k[i], cx - KN_BW / 2, KN_BW, KN_BAR, hot, 3);
             if (k[i].live >= 0) {                    /* a lock or a motion holds it now: where, a dot on the bar */
-                int32_t lx = cx - 22 + 38 * k[i].live / k[i].max;
-                cv_round(lx - 1, 39, 8, 10, 4, K_BG);
-                cv_round(lx, 40, 6, 8, 3, K_REC);
+                int32_t lx = cx - KN_BW / 2 + (KN_BW - 6) * k[i].live / k[i].max;
+                cv_round(lx - 1, KN_BAR - 3, 8, 10, 4, K_BG);
+                cv_round(lx, KN_BAR - 2, 6, 8, 3, K_REC);
             }
-            knob_tick(&k[i], cx - 22, 42, 38);       /* an LFO moves it: where it is now, a tick across the bar */
+            knob_tick(&k[i], cx - KN_BW / 2, KN_BW - 2, KN_BAR - 4, K_BG);   /* an LFO moves it: where it is now, a tick across the bar */
         }
     }
+}
+/* what is below the knobs' band, or below an open list (the hints were here: nothing now, drawn black so that nothing
+ * a list or a card left behind shows) */
+static void draw_foot_blank(void)
+{
+    int32_t y0 = lst.open && !ui.card ? FOOT_Y : KNB_Y + KNB_H;
+    if (y0 >= 240) {
+        ui.sig[4] = 0;
+        return;
+    }
+    if ((uint32_t)y0 == ui.sig[4])
+        return;
+    ui.sig[4] = (uint32_t)y0;
+    cv_begin(240, 240 - y0, K_BG);
+    cv_blit(0, (uint32_t)y0);
 }
 static void draw_knobs(void)
 {
@@ -2744,6 +2790,13 @@ static void page_tag(char *t)
     }
 }
 static void steps_head(int trk, char *nm, char *t);
+/* normal type's divider line over the knobs: where (x, width; y in the tag band), how thick, the gap between segments */
+#define KT_X 8
+#define KT_W 224
+#define KT_Y 4
+#define KT_H 4
+#define KT_GAP 3
+#define KT_R 1
 static void draw_tag(void)
 {
     char t[80], *v = t;
@@ -2771,7 +2824,22 @@ static void draw_tag(void)
     if (h == ui.sig[3])
         return;
     ui.sig[3] = h;
+    if (TAG_Y > MAIN_Y + MAIN_H) {                   /* (normal type: the free band between the page and the tag, 22 px; a
+                                                      * list or card that came over it leaves nothing behind) */
+        cv_begin(240, TAG_Y - (MAIN_Y + MAIN_H), K_BG);
+        cv_blit(0, (uint32_t)(MAIN_Y + MAIN_H));
+    }
     cv_begin(240, TAG_H, K_BG);
+    if (!big) {                                      /* normal type (2026-12-07): no text, one line across the screen, KT_H
+                                                      * thick, in a segment for each page of the group (the dots' place and
+                                                      * colours: this page bright, the others grey); a lone page: grey */
+        const int32_t sw = (KT_W - KT_GAP * (n - 1)) / n;
+        const int32_t x0 = KT_X + (KT_W - (sw * n + KT_GAP * (n - 1))) / 2;
+        for (int i = 0; i < n; i++)
+            cv_round(x0 + i * (sw + KT_GAP), KT_Y, sw, KT_H, KT_R, n > 1 && i == d ? K_TEXT : K_LINE);
+        cv_blit(0, TAG_Y);
+        return;
+    }
     if (n > 1) {
         r -= n * 9 - 3;
         for (int i = 0; i < n; i++)
@@ -2839,7 +2907,8 @@ static void draw_tag(void)
     cv_blit(0, TAG_Y);
 }
 
-/* the footer: what the keys do here; a list, a question, a card: what does what */
+/* the hints' text: what the keys do here, a list, a question, a card: what does what. No longer drawn (2026-12-07: the
+ * knobs took the screen's foot; docs/HINTS-REMOVED.md has the text), but the screen reader (ui.c) still speaks it */
 /* a slot page's hint: what SEL has past the catalog, its effect's extras (a send's: its filter) */
 static void slot_hint(char *t, int pg)
 {
@@ -3081,15 +3150,6 @@ static void enc_line(char *t)
             s_cat(s_cat(e, *t ? "|PRESET " : "PRESET "), a);
     }
 }
-#define BOT_LH 16
-#define BOT_PH 15
-#define BOT_PAD 3
-#define BOT_PAD_E 5
-#define BOT_JOB 3
-#define BOT_GAP 10
-#define BOT_X 6
-#define BOT_W 228
-#define BOT_PARTS 8
 static const char *const CTL_WORD[] = {"SELECT", "ALGO", "PRESET", "SEL", "HOME", "REC", "PLAY", "OCT", "KEYS", "WHITE",
                                        "BLACK", "SAVE", "EDIT", "SEQ", "ENV", "FX", "LFO", "ARP", "GLO", "KNOBS"};
 static int ctl_is(const char *s, uint32_t n)
@@ -3117,193 +3177,6 @@ static uint32_t ctl_len(const char *s)
                 return n;
             a = n + 1;
         }
-}
-static int s_has_q(const char *s)                   /* a label with a Q: its tail needs the pixel below */
-{
-    for (; *s; s++)
-        if (*s == 'Q')
-            return 1;
-    return 0;
-}
-static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const felucca_font_t *job, int draw)
-{
-    char b[48];
-    uint32_t c = ctl_len(s), a = 0, i;
-    int32_t x0 = x;
-    if (c > n)
-        c = 0;
-    for (i = 0; c && i <= c; i++)
-        if (i == c || (s[i] == '+' && !(i == 3 && s[0] == 'O'))) {     /* ("OCT+": its sign is part of the name) */
-            uint32_t k;
-            int32_t w;
-            for (k = 0; k < i - a && k < sizeof b - 1u; k++)
-                b[k] = s[a + k];
-            b[k] = 0;
-            int enc = s_eq(b, "SELECT") || s_eq(b, "ALGO") || s_eq(b, "PRESET") || s_eq(b, "KNOBS");
-            int32_t pad = enc ? BOT_PAD_E : BOT_PAD;
-            w = text_w(&FONT_XS, b) + 2 * pad;
-            if (draw) {
-                cv_round(x, y, w, BOT_PH, enc ? 7 : 2, K_TEXT);
-                cv_round(x + 1, y + 1, w - 2, BOT_PH - 2, enc ? 6 : 1, K_BG);
-                cv_text(x + pad, cap_y(y, BOT_PH, &FONT_XS) - (s_has_q(b) ? 1 : 0), &FONT_XS, b, K_TEXT);   /* (Q's tail) */
-            }
-            x += w;
-            if (i < c) {
-                if (draw)
-                    cv_text(x + 2, cap_y(y, BOT_PH, &FONT_XS), &FONT_XS, "+", K_TEXT);
-                x += text_w(&FONT_XS, "+") + 4;
-            }
-            a = i + 1;
-        }
-    if (c) {
-        c++;
-        if (c >= n)
-            return x - x0;
-        x += BOT_JOB;
-    }
-    for (i = 0; c + i < n && i < sizeof b - 1u; i++)
-        b[i] = s[c + i];
-    b[i] = 0;
-    if (draw)
-        cv_text(x, cap_y(y, BOT_PH, job), job, b, c ? K_TEXT : K_DIM);
-    return x + text_w(job, b) - x0;
-}
-static int ne0(const char *e)
-{
-    int n = *e != 0;
-    for (; *e; e++)
-        n += *e == '|';
-    return n;
-}
-typedef struct { const char *s[BOT_PARTS]; uint32_t n[BOT_PARTS]; int32_t w[BOT_PARTS]; int cnt; } bot_t;
-static void bot_split(bot_t *p, const char *t, const felucca_font_t *job)
-{
-    while (*t && p->cnt < BOT_PARTS) {
-        uint32_t n = 0;
-        while (t[n] && t[n] != '|')
-            n++;
-        p->s[p->cnt] = t;
-        p->n[p->cnt] = n;
-        p->w[p->cnt] = bot_part(0, 0, t, n, job, 0);
-        p->cnt++;
-        t += n;
-        if (*t)
-            t++;
-    }
-}
-static int32_t bot_w(const bot_t *p, int a, int b)
-{
-    int32_t w = 0;
-    for (int i = a; i < b; i++)
-        w += p->w[i] + (i > a ? BOT_GAP : 0);
-    return w;
-}
-static void bot_line(const bot_t *p, int a, int b, int32_t y, const felucca_font_t *job)
-{
-    int32_t tw = 0, gap = 0, x = BOT_X;
-    for (int i = a; i < b; i++)
-        tw += p->w[i];
-    if (b - a > 1) {
-        gap = (BOT_W - tw) / (b - a - 1);
-        gap = gap > 28 ? 28 : gap;
-    }
-    for (int i = a; i < b; i++)
-        x += bot_part(x, y, p->s[i], p->n[i], job, 1) + gap;
-}
-static void draw_footer_as(void);
-static void draw_footer(void)                        /* the hints keep today's faces in large type: they are hints */
-{
-    int was = lt_on;
-    loom_type(0);
-    draw_footer_as();
-    loom_type(was);
-}
-static void draw_footer_as(void)
-{
-    char t[80], e[64];
-    int list = lst.open && !ui.card, ne = 0, split = -1, k;
-    const felucca_font_t *job = &FONT_S;
-    bot_t p;
-    uint32_t h = hash_u(2166136261u, (uint32_t)list);
-    page_footer(t);
-    enc_line(e);
-    if (list)
-        *e = 0;
-    h = hash_s(h, t);
-    h = hash_s(h ^ 0x80u, e);
-    if (h == ui.sig[4])
-        return;
-    ui.sig[4] = h;
-    if (ENC_Y == FOOT_Y && !list) {                  /* one row (large type, Steps): the page's own hints, the
-                                                      * encoders' and "hold a button" in the cards */
-        char *c, *o;
-        for (c = o = t; *c; ) {                      /* (the footer's parts without "hold a button for help") */
-            char *e2 = c;
-            while (*e2 && *e2 != '|')
-                e2++;
-            if (!(e2 - c == 22 && c[0] == 'h' && c[5] == 'a' && c[7] == 'b')) {
-                if (o != t)
-                    *o++ = '|';
-                while (c < e2)
-                    *o++ = *c++;
-            }
-            c = *e2 ? e2 + 1 : e2;
-        }
-        *o = 0;
-        for (int f = 0; f < 2; f++) {
-            job = f ? &FONT_XS : &FONT_S;
-            memset(&p, 0, sizeof p);
-            bot_split(&p, t, job);
-            if (bot_w(&p, 0, p.cnt) <= BOT_W)
-                break;
-        }
-        while (p.cnt > 1 && bot_w(&p, 0, p.cnt) > BOT_W)
-            p.cnt--;                                 /* (the rest: hold a button) */
-        cv_begin(240, BOT_LH, K_BG);
-        bot_line(&p, 0, p.cnt, 0, job);
-        cv_blit(0, FOOT_Y);
-        return;
-    }
-    for (int f = 0; f < 2 && split < 0; f++)
-        for (int drop = 0; drop <= ne0(e) && split < 0; drop++) {
-            job = f ? &FONT_XS : &FONT_S;
-            memset(&p, 0, sizeof p);
-            bot_split(&p, e, job);
-            p.cnt -= drop;
-            ne = p.cnt;
-            bot_split(&p, t, job);
-            if (bot_w(&p, 0, p.cnt) <= BOT_W)
-                split = 0;
-            else if (!list)
-                for (int d = 0; d < p.cnt && split < 0; d++)
-                    for (int sg = -1; sg <= 1 && split < 0; sg += 2) {
-                        k = ne + sg * d;
-                        if (k > 0 && k < p.cnt && bot_w(&p, 0, k) <= BOT_W && bot_w(&p, k, p.cnt) <= BOT_W)
-                            split = k;
-                    }
-        }
-#if defined(PLAT_HOST) && !defined(PLAT_WEB)
-    if (split < 0 || job != &FONT_S) {
-        printf("  FAIL bottom lines too wide: %s / %s\n", e, t);
-        msg_too_wide++;
-    }
-#endif
-    if (split < 0)
-        split = p.cnt > 1 ? ne > 0 && ne < p.cnt ? ne : 1 : 0;
-    if (list) {
-        cv_begin(240, BOT_LH, K_BG);
-        bot_line(&p, 0, p.cnt, 0, job);
-        cv_blit(0, FOOT_Y);
-        return;
-    }
-    cv_begin(240, 2 * BOT_LH, K_BG);
-    if (!split)
-        bot_line(&p, 0, p.cnt, BOT_LH / 2, job);
-    else {
-        bot_line(&p, 0, split, 0, job);
-        bot_line(&p, split, p.cnt, BOT_LH, job);
-    }
-    cv_blit(0, ENC_Y);
 }
 
 /* the help cards: a button held alone for a second says what it does on this page */

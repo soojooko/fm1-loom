@@ -6272,11 +6272,11 @@ void ui_frame(void)
     draw_header();
     draw_page();
     draw_rec_strip();
+    draw_foot_blank();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */
         draw_tag();
         draw_knobs();
     }
-    draw_footer();
     leds();
     speak();
     ann_tick(plat_ms());
