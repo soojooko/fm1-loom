@@ -89,3 +89,20 @@ Checked in this order; the first that applies is shown.
 - It was where a **yes / no question** showed its answer keys (`SEL yes`, `HOME no`); the question itself is in the header.
 - It showed the **undo tip** (`HOME+REC undo`) after a change, and the **help card's** "let go to close".
 - In a **list** it said what SEL, ALGO and HOME do on the row.
+
+## The piano roll (SEQ on T1-T8, added 2026-12-07)
+
+Not shown on the screen; the screen reader says them, and they are for the cheat sheet.
+
+| When | Hints |
+| --- | --- |
+| Piano roll, nothing held | `SELECT row`, `ALGO playhead`, `KEYS write notes`, `SEQ hold to just play` |
+| A note's key held | `ALGO set length`, `let go when done` |
+| SEQ held | `ALGO move a bar`, `KEYS play`, `OCT shift octave` |
+| Step record | `KEYS write`, `ALGO move`, `REC+OCT clear`, `REC done` |
+| Recording | `KEYS record`, `REC stop` |
+
+The help card that came up on holding SEQ on the piano roll was removed on 2026-12-07 (SEQ is held to shift there). It
+was headed **Notes** and said:
+
+> A key writes its note at the playhead, or takes it away. Hold the key and turn ALGORITHM for its length. Hold SEQ to play.

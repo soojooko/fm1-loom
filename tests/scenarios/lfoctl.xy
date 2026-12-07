@@ -2,7 +2,7 @@
 # other knobs (sync's sweep among them); the filter's fifth is the low cut; another module chosen, a control past its
 # last starts from its first
 wait 300
-turn SELECT 1
+track 2
 expect trk 2
 tap LFO
 expect page LFO

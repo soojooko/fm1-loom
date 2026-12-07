@@ -1,4 +1,6 @@
 # a beat on track 1: the kick on 1 5 9 13, the snare on 5 and 13, hats on every other step
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 200
 expect page Steps
 tapkey w0

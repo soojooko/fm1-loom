@@ -2,6 +2,8 @@
 # FX II); off Mix an FX track gives way to the instrument picked last
 wait 300
 expect trk 1
+# (from Engine: on SEQ's page of T1-T8, the piano roll, SELECT picks rows)
+tap EDIT
 turn SELECT -1
 expect trk 14
 expect page Lanes

@@ -41,6 +41,10 @@
  *                                POINTS). Nothing changed is no failure: expect cutedit says
  *   expect cutedit WHY           the last cuts command: ok, same (nothing to change), first (slice 1), two, 32, short,
  *                                sample (none, too short, not a slice track), lane (none left)
+ *   grid 0|1                     SEQ's pages on T1-T8: the grid of steps as before the piano roll (1: the tests written
+ *                                for it; its code still runs the aux tracks'), or the piano roll (0, at the start)
+ *   expect rollpos S, rollfirst S, rollnote N, rollrow K   the piano roll's playhead and the grid's first step (from 1),
+ *                                the picked row's note, a kit's picked sound (from 1)
  *   expect cuts T N, expect cut T K SAMPLE, expect cutsrc T even|sample|track   the points in effect on track T at custom
  *                                with its knob's sample: how many slices (0: no sample), where slice K starts, whose
  *   expect cutlane T N           how many slices track T's own points hold, whatever its sample (0: it has none)
@@ -556,6 +560,14 @@ int app_expect(const char *what, int *got)
         *got = seq.send_notes;
     else if (!strcmp(what, "clock"))                /* Setup's CLOCK: SEQ_CLK_* (0 internal, 1 send, 2 receive) */
         *got = seq.clock;
+    else if (!strcmp(what, "rollpos"))              /* the piano roll's playhead, from 1 */
+        *got = roll_at(sel_trk()) + 1;
+    else if (!strcmp(what, "rollfirst"))            /* the first step its grid shows, from 1 */
+        *got = ui.roll_first + 1;
+    else if (!strcmp(what, "rollnote"))             /* the note whose row it has picked */
+        *got = ui.roll_note;
+    else if (!strcmp(what, "rollrow"))              /* a kit's: the sound whose row it is, from 1 */
+        *got = ui.dsound + 1;
     else if (!strcmp(what, "bar"))                  /* the bar Steps shows, from 1 */
         *got = ui.bar + 1;
     else if (!strncmp(what, "plen", 4) && isnum(what + 4)) {   /* plenT: track T's pattern's length in steps */
@@ -1568,6 +1580,9 @@ static int song_cmd(const char *cmd)
             printf("LIST\t%s\t%s\t%s\t%s\t%s\n", page_name_of(ui.page, sel_trk()), KIND[k % 6],
                    k == LK_PICK ? (set ? "setting" : "choice") : "", lst.row[i].name, lst.row[i].val);
         }
+    } else if (!strcmp(cmd, "grid")) {              /* grid 0|1: T1-T8's SEQ pages as the old grid of steps (1: the
+                                                     * tests from before the piano roll) or the piano roll (0) */
+        host_grid = (uint8_t)(n > 1 && atoi(w[1]) != 0);
     } else if (!strcmp(cmd, "large")) {             /* large 0|1: large type (Setup > SEL > LARGE TYPE) off or on */
         large_type_set(n > 1 && atoi(w[1]) != 0);
         run_ms(40);

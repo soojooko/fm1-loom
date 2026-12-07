@@ -1,6 +1,8 @@
 # the Steps list (2026-10-26): COPY TO EMPTY (the pattern with its locks into the track's first empty pattern, which
 # the scene then plays; the scene it was copied from keeps the original), CLEAR BAR (undone), CLEAR's choices, ROTATE
 # leaving the list up, each list opening on the row used last; the theme the FM-1's, kept when a project loads
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 projnew
 pat 2 1 32

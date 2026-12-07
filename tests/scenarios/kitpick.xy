@@ -2,6 +2,8 @@
 # wanted to hear the sounds while it played; the user, 2026-12-04), and with SEQ held picks it without a sound (on a
 # sound page SEQ's release then stays there); stopped, the same keys sound it. On EDIT's pages a white key writes the key shown on its step (tests/scenarios/kitedit.xy);
 # with EDIT held it plays, while playing too
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 expect trk 1
 tap PLAY

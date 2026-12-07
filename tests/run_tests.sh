@@ -140,29 +140,11 @@ command -v node >/dev/null && run kit-page node tests/host/kit_page.mjs "$PY"   
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"
 run layout-sweep $B/host/loom_host build/gen/layout_sweep.xy "$B/scenarios/layout_sweep"
-# the same in large type (Setup > SEL > LARGE TYPE): the script turns it on first, and checks that it is on
-in_large() {
-    "$PY" -c "import sys; s = open(sys.argv[1]).read(); assert 'wait 300\\n' in s, 'no wait 300'
-open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nexpect large 0\\nlarge 1\\nexpect large 1\\n', 1))" "$1" "$2"
-}
-in_large build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
-echo 'expect large 1' >> build/gen/layout_sweep_large.xy
-rm -rf "$B/scenarios/layout_sweep_large" && mkdir -p "$B/scenarios/layout_sweep_large"
-run layout-sweep-large $B/host/loom_host build/gen/layout_sweep_large.xy "$B/scenarios/layout_sweep_large"
-# both again on an FM-1 whose resource region is missing (updated, not yet written): the biggest letters and large type
-# are then drawn from the 15 px bold face, in the same layout
-for w in "" _large; do
-    n=layout_sweep${w}_nores
-    { printf 'res 0\nreboot\nexpect bigface 0\n'; cat build/gen/layout_sweep$w.xy; echo 'expect bigface 0'; } > build/gen/$n.xy
-    rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
-    run "$(echo "$n" | tr _ -)" $B/host/loom_host build/gen/$n.xy "$B/scenarios/$n"
-done
-# the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own; the
-# MOD track's Lanes page with lanes
-for sc in weavepage weavetrack modtrack; do
-    in_large tests/scenarios/$sc.xy build/gen/${sc}_large.xy
-    rm -rf "$B/scenarios/${sc}_large" && mkdir -p "$B/scenarios/${sc}_large"
-    run $sc-large $B/host/loom_host build/gen/${sc}_large.xy "$B/scenarios/${sc}_large"
-done
+# again on an FM-1 whose resource region is missing (updated, not yet written): the biggest letters are then drawn
+# from the 15 px bold face, in the same layout (large type: left out of this build, 2026-12-07)
+n=layout_sweep_nores
+{ printf 'res 0\nreboot\nexpect bigface 0\n'; cat build/gen/layout_sweep.xy; echo 'expect bigface 0'; } > build/gen/$n.xy
+rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
+run layout-sweep-nores $B/host/loom_host build/gen/$n.xy "$B/scenarios/$n"
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
 exit $FAIL

@@ -1,6 +1,8 @@
 # step record's clears: hold REC and press OCT- to go back and clear that step (a backspace), OCT+ to clear the
 # cursor's step and go on (a rest); OCT+ / OCT- alone skip and go back, the steps kept; REC's release after them is
 # not a tap, so step record stays on. Notes from MIDI (channel 2: T2), as midisteprec.xy
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 1
 expect trk 2

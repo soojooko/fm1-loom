@@ -1,5 +1,6 @@
-# The page buttons cycle their group's pages (SELECT no longer turns them: 2026-12-07); SELECT steps the tracks on every page;
-# ALGORITHM is free (but in a list and on the Engine page)
+# The page buttons cycle their group's pages (SELECT no longer turns them: 2026-12-07); SELECT steps the tracks on every page
+# but SEQ's on T1-T8 (the piano roll: its rows); ALGORITHM is free but in a list, on the Engine page, on the roll (its
+# playhead: pianoroll.xy) and with HOME held (the scenes); a page button held, PRESETS turns its pages
 wait 300
 expect page Steps
 expect trk 1
@@ -32,17 +33,18 @@ tap SEQ
 expect page Steps
 tap ENV
 expect page Envelope
-# SELECT is the track on every page, and leaves the page alone
+# SELECT is the track on a page, and leaves the page alone; on the piano roll it is not (the rows)
 turn SELECT 1
 expect trk 2
 expect page Envelope
 tap SEQ
 turn SELECT 1
-expect trk 3
+expect trk 2
 expect page Steps
+expect rollnote 65
 tap GLO
 expect page Mix
-turn SELECT 1
+turn SELECT 2
 expect trk 4
 expect page Mix
 # GLO cycles its ten pages: Mix, FX I, FX II ... Setup, Status, round; from another group it returns to the one left
@@ -53,11 +55,17 @@ expect page FX_II
 tap SEQ
 tap GLO
 expect page FX_II
-# ALGORITHM is free on a page that is not the Engine's: no track, no page, no engine
+# ALGORITHM is free on a page that is not the Engine's: no track, no page, no engine; on the roll, the playhead
+tap ENV
+turn ALGO 2
+turn ALGO -1
+expect page Envelope
+expect trk 4
 tap SEQ
 expect page Steps
 turn ALGO 2
-turn ALGO -1
+expect rollpos 3
+turn ALGO -2
 expect page Steps
 expect trk 4
 # a list: SELECT moves the rows, ALGORITHM changes a value
@@ -73,57 +81,74 @@ turn SELECT 1
 release HOME
 expect page Steps
 expect trk 4
-# a page button held: ALGORITHM moves through its pages, round both ways; from another button's page it goes to that group
+# a page button held: PRESETS moves through its pages, round both ways; from another button's page it goes to that group
 # first; letting go does nothing more
 press HOME
-turn ALGO 1
+turn PRESET 1
 expect page Song
-turn ALGO 1
+turn PRESET 1
 expect page Arrange
-turn ALGO -1
+turn PRESET -1
 expect page Song
 release HOME
 expect page Song
 press GLO
-turn ALGO -1
+turn PRESET -1
 expect page FX_I
-turn ALGO -1
+turn PRESET -1
 expect page Mix
-turn ALGO -1
-turn ALGO 1
+turn PRESET -1
+turn PRESET 1
 expect page Mix
 release GLO
 expect page Mix
 press SEQ
-turn ALGO 1
+turn PRESET 1
 expect page Steps_2
 release SEQ
 expect page Steps_2
 expect trk 4
-# held after the help card has come up (about a second): the turn closes it and moves the page
+# held for over a second first: the turn still moves the page
 tap SEQ
 expect page Steps
 press SEQ
 wait 1200
-turn ALGO 1
+turn PRESET 1
 expect page Steps_2
 release SEQ
 expect page Steps_2
+# ALGORITHM with HOME held: the scenes (stopped: at once), the page left alone
+tap EDIT
+expect scene 1
+press HOME
+turn ALGO 1
+release HOME
+expect scene 1
+expect page Engine
+# ALGORITHM with another page button held does nothing: no engine change on the Engine page, no page
+press EDIT
+turn ALGO 1
+release EDIT
+expect page Engine
+expect trk 4
+tap SEQ
 # the kit's EDIT pages (Engine, Sound, Sends): on the Engine page too the held button wins over the engine
-turn SELECT -3
+track 1
 expect trk 1
 tap EDIT
 expect page Engine
 press EDIT
-turn ALGO 1
+turn PRESET 1
 expect page Sound
-turn ALGO -1
+turn PRESET -1
 expect page Engine
-turn ALGO -1
+turn PRESET -1
 expect page Sends
 release EDIT
 expect page Sends
-# the lock editor: a step held, EDIT held, ALGORITHM: knit's Osc 2 (its interval written on the step)
+# the lock editor: a step held, EDIT held, PRESETS: knit's Osc 2 (its interval written on the step). (A step held needs
+# the grid of steps: the piano roll has none yet, so on T1-T8 this runs with the simulator's old grid)
+grid 1
 turn SELECT 2
 expect trk 3
 knob 3 engine knit
@@ -134,7 +159,7 @@ key w0 down
 wait 60
 press EDIT
 wait 60
-turn ALGO 1
+turn PRESET 1
 release EDIT
 wait 60
 spin K1 3

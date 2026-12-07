@@ -405,11 +405,13 @@ static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t
  * the same face. The hints keep the small face (LFONT_XS): they are hints. loom_type(1) switches
  * every FONT_* below at once */
 static const loom_font_t LFONT_L18 = {19, 2, 32, 126, 18, 15, 0, 0, 0, 0}, LFONT_L20 = {20, 2, 32, 126, 20, 16, 0, 0, 0, 0};
+/* large type left out of this build (2026-12-07: about 9 KB of flash, for the piano roll); 1 brings it back */
+#define LOOM_LARGE_TYPE 0
 static uint8_t lt_on;
 static const loom_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B, *lt_m = &LFONT_M;
 static int loom_type(int large)                      /* -> large type on */
 {
-    lt_on = (uint8_t)(large != 0);
+    lt_on = (uint8_t)(LOOM_LARGE_TYPE && large != 0);
     lt_xs = lt_on ? &LFONT_L18 : &LFONT_XS;
     lt_s = lt_on ? &LFONT_L20 : &LFONT_S;
     lt_b = lt_on ? &LFONT_L20 : &LFONT_B;

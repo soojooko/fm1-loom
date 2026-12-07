@@ -1,5 +1,7 @@
 # a jump trick's value on the knob: the beats the pattern has (to 1 .. to 13 in 16 steps), then the moves; a four-bar
 # pattern has sixteen beats to jump to
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 2
 expect trk 3

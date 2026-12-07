@@ -2,6 +2,8 @@
 # 32 steps, T2 at 16. From T1's bar 2, T2 shows bar 1 (it showed steps 17-32, and a tap there made it 32: a tester's
 # T2, 2026-12-04), a step tapped there is step 1, and T3 shows bar 2 again; back through T2 to T1, bar 2 still. A bar
 # moved on the shorter track is the one chosen from then on
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 wait 50
 expect trk 1

@@ -4,7 +4,7 @@
  * notebook's, with HOME as shift and a held step as "what is on it":
  *
  *   HOME   Arrange (again: Song); held: HOME + key = punch-in fx, + step + white key = a component (black
- *          key = its value), + REC undo, + PLAY redo, + SELECT tempo, + K1 fine tempo, + PRESETS scene,
+ *          key = its value), + REC undo, + PLAY redo, + SELECT tempo, + K1 fine tempo, + ALGORITHM scene,
  *          + white key on Arrange = the scene at the end of track 1's pattern, + black key on Mix = mute
  *   SEQ    Steps (page 2 Bar)      EDIT Engine (Play; a drum key's pages)   ENV Envelope (filter envelope)
  *   FX     Filter (Sends)          LFO  LFO (LFO 2)        ARP  Players (its page 2, hold)
@@ -13,7 +13,7 @@
  *          first key; playing: keeps REC on)
  *   REC    held while playing: records while held; stopped: a tap arms step record
  *   SAVE   save (held + white key: a slot, or a user preset on the sound pages)
- *   SELECT the button's pages     ALGORITHM the track      PRESETS the page's item     K1-K4 the page's four */
+ *   SELECT the track (roll: rows)  ALGORITHM by context  PRESETS the page's preset (page button held: its pages) */
 
 static void speak(void);
 static void step_rec_start(void);
@@ -998,7 +998,18 @@ static void play_press(void)
             ui.rec_latched = 1;
         }
     }
-    if ((ui.btn >> B_SEQ & 1u) && steps_page(ui.page) && is_seqt(sel_trk()) && ui.bar && !seq.rec && !seq.rec_wait) {
+    if (roll_page() && roll_at(sel_trk()) && !twice && !seq.rec && !seq.rec_wait) {   /* the piano roll: from the
+                                                  * playhead (every track where it would be); twice quickly: the top */
+        char t[8];
+        if (ui.btn >> B_SEQ & 1u)
+            ui.btn_used |= 1u << B_SEQ;
+        seq_start_at(&seq, sel_trk(), roll_at(sel_trk()));
+        num_s((uint32_t)roll_at(sel_trk()) + 1u, t);
+        say("PLAY FROM STEP", t);
+        return;
+    }
+    if ((ui.btn >> B_SEQ & 1u) && steps_page(ui.page) && !roll_page() && is_seqt(sel_trk()) && ui.bar && !seq.rec &&
+        !seq.rec_wait) {
         char t[8];                               /* SEQ + PLAY: from the bar on screen (each track where it would be) */
         ui.btn_used |= 1u << B_SEQ;
         seq_start_at(&seq, sel_trk(), ui.bar * 16);
@@ -1395,6 +1406,11 @@ static void step_rec_start(void)
     if (!is_seqt(trk))
         return;
     tp = tpat(trk);
+    if (roll_page()) {                           /* (the piano roll: from the playhead) */
+        ui.cursor = (uint8_t)(ui.roll_pos < tp_len(tp) ? ui.roll_pos : tp_len(tp) - 1);
+        ui.bar = (uint8_t)(ui.cursor / 16);
+        return;
+    }
     for (int i = 0; i < tp_len(tp); i++)
         if (!step_empty(pat_st(&pats, tp, i)))
             last = i;
@@ -1448,6 +1464,8 @@ static void step_rec_move(int d)                  /* the cursor a step on (a res
     len = tp_len(tpat(trk)) ? tp_len(tpat(trk)) : 1;
     ui.cursor = (uint8_t)((ui.cursor + d + len) % len);
     ui.bar = (uint8_t)(ui.cursor / 16);
+    if (trk < NTRK)
+        ui.roll_pos = ui.cursor;                  /* (the playhead stays where step record leaves off) */
     if (ann_on()) {
         num_s((uint32_t)ui.cursor + 1u, s_cat(t, "step "));
         ann_later(t, 0, 150u, plat_ms());
@@ -1470,6 +1488,128 @@ static void step_rec_key_up(void)
 {
     if (ui.srec_down && !--ui.srec_down)
         step_rec_move(1);
+}
+/* ---- the piano roll (SEQ's pages on T1-T8, 2026-12-07): SELECT its rows, ALGORITHM the playhead, the keys its notes */
+static void roll_row(int d)                       /* (a turn right: down, as down a list; a kit's rows: its sounds) */
+{
+    char t[8];
+    if (is_drum(sel_trk()))
+        ui.dsound = (uint8_t)clampi(ui.dsound + d, 0, DL_NSOUND - 1);
+    else
+        ui.roll_note = (uint8_t)clampi(ui.roll_note - d, 0, 127);
+    if (ann_on()) {
+        note_name(ui.roll_note, t);
+        ann_later(is_drum(sel_trk()) ? DL_SOUND_NAME[ui.dsound % DL_NSOUND] : t, 0, 150u, plat_ms());
+    }
+}
+static void roll_move(int d)                      /* the playhead d steps, round the pattern (stopped) */
+{
+    const int len = tp_len(tpat(sel_trk()));
+    char t[16];
+    if (playing())
+        return;
+    if (ui.rec_armed) {
+        step_rec_move(d % len);
+        return;
+    }
+    ui.roll_pos = (uint8_t)(((roll_at(sel_trk()) + d) % len + len) % len);
+    ui.bar = ui.bar_want = (uint8_t)(ui.roll_pos / 16);
+    ui.bar_cut = 0xFF;
+    if (ann_on()) {
+        num_s((uint32_t)ui.roll_pos + 1u, s_cat(t, "step "));
+        ann_later(t, 0, 150u, plat_ms());
+    }
+}
+/* SEQ held and ALGORITHM: the playhead d bars, stopping at the first and the last step (never round: a fast turn lands
+ * on one end or the other) */
+static void roll_jump(int d)
+{
+    const int len = tp_len(tpat(sel_trk())), at = roll_at(sel_trk()), n = clampi(at + d * 16, 0, len - 1) - at;
+    if (n)
+        roll_move(n);
+}
+/* key k, stopped: its note v (a kit: its sound) written at the playhead; one sounding there already goes when the key
+ * is let go, unless ALGORITHM was turned meanwhile (its length then) */
+static void roll_write(int k, int v)
+{
+    const int trk = sel_trk(), drum = is_drum(trk);
+    int s = roll_find(trk, v, roll_at(trk)), n = 0;
+    step_t *st;
+    if (s >= 0) {
+        ui.roll_rm |= 1u << k;
+    } else {
+        s = roll_at(trk);
+        for (int i = 0; !drum && i < SN; i++)
+            n += pat_st(&pats, tpat(trk), s)->note[i] != 0;
+        if (n >= SN) {
+            say_no("STEP FULL", "4 notes at most");
+            return;
+        }
+        undo_keep();
+        st = pat_stw(&pats, tpat(trk), s);
+        if (step_empty(st)) {                     /* (fresh: no length or tricks of one removed) */
+            memset(st, 0, sizeof *st);
+            st->vel = 100;
+        }
+        if (!drum)
+            step_toggle_note(st, v);
+        else if (kit_add(st, v))
+            hit_sound_off(trk, cur_pat(trk), s, v - 1);
+        step_say(s, 1);
+        mark_dirty();
+    }
+    ui.roll_keys |= 1u << k;
+    ui.key_t[k] = (uint32_t)s;                    /* (its step, for the release and ALGORITHM) */
+}
+static void roll_key_up(int k)
+{
+    const int trk = sel_trk(), v = ui.knote[k], s = (int)(ui.key_t[k] % NSTEP);
+    const uint32_t m = 1u << k, rm = ui.roll_rm & m;
+    step_t *st;
+    ui.roll_keys &= ~m;
+    ui.roll_rm &= ~m;
+    if (!rm || roll_find(trk, v, s) != s)
+        return;
+    undo_keep();
+    st = pat_stw(&pats, tpat(trk), s);
+    if (is_drum(trk)) {
+        kit_toggle(st, v);
+        hit_sound_off(trk, cur_pat(trk), s, v - 1);
+    } else
+        step_toggle_note(st, v);
+    step_fresh_if_empty(st);
+    step_say(s, 0);
+    mark_dirty();
+}
+/* a note's key held and ALGORITHM turned: its step's length (every note starting there has the one), a step a click
+ * (past 64: a beat); one step: the pattern's own note length again */
+static void roll_length(int d)
+{
+    const int len = tp_len(tpat(sel_trk()));
+    int n = 1;
+    char t[16];
+    ui.roll_rm = 0;
+    for (int k = 0; k < NKEYS; k++) {
+        const int s = (int)(ui.key_t[k] % NSTEP);
+        int done = 0;
+        step_t *st;
+        for (int j = 0; j < k; j++)               /* (a chord's keys: their step once) */
+            done |= (ui.roll_keys >> j & 1u) && (int)(ui.key_t[j] % NSTEP) == s;
+        if (!(ui.roll_keys >> k & 1u) || done)
+            continue;
+        undo_keep();
+        st = pat_stw(&pats, tpat(sel_trk()), s);
+        n = st->len ? (step_len_q(st->len) + 3) / 4 : 1;
+        for (int i = d; i > 0; i--)
+            n += n >= 64 ? 4 : 1;
+        for (int i = d; i < 0; i++)
+            n -= n > 64 ? 4 : 1;
+        n = clampi(n, 1, len);
+        st->len = (uint8_t)(n > 1 ? step_len_code(n * 4) : 0);
+        mark_dirty();
+    }
+    s_cat(num_s((uint32_t)n, t), n == 1 ? " step" : " steps");
+    say("LENGTH", t);
 }
 /* chord mode (a step held, SEQ tapped to turn it on): the keys write the chord onto chord_held's steps instead
  * of playing or picking a step (a drum track already toggles its sounds with the held step's black keys: this
@@ -1665,6 +1805,7 @@ static void track_select(int t)
         return;
     engine_keys_off(sel_trk());
     ui.sl_keys = 0;
+    ui.roll_keys = ui.roll_rm = 0;
     ui.nchord = 0;
     ui.held = 0;
     ui.trickpg = 0;
@@ -1800,7 +1941,7 @@ static void keyboard_down(int k)
             if ((steps_page(ui.page) || b >= 0) && ui.dsound != note - 1) {   /* (a black key on a kit's page picks
                                                   * the key it edits and plays it, playing too: as on Steps, 2026-12-04) */
                 ui.dsound = (uint8_t)(note - 1);
-                if (!steps_page(ui.page) || !playing())
+                if (!roll_page() && (!steps_page(ui.page) || !playing()))   /* (the piano roll: its row shows it) */
                     say("KEY", DL_SOUND_NAME[ui.dsound]);
             }
         } else if (!is_aux(sel_trk())) {
@@ -1894,6 +2035,24 @@ static void tk_predict(void)
     for (int k = 0; k < NKEYS; k++) {
         int t, n;
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
+    }
+}
+/* the piano roll's key: played, its row picked; stopped and not recording, written at the playhead too (SEQ held:
+ * played only). Step record writes it itself (keyboard_down) */
+static void roll_key(int k)
+{
+    const int drum = is_drum(sel_trk()), v = drum ? key_sound(k) : key_note(k);
+    const int write = !playing() && !ui.rec_armed && !seq.rec && !seq.rec_wait && !(ui.btn >> B_SEQ & 1u);
+    keyboard_down(k);
+    if (v < 1 || v > 127)
+        return;
+    if (!drum)                                   /* (a kit's row is dsound: keyboard_down) */
+        ui.roll_note = (uint8_t)v;
+    if (write)
+        roll_write(k, v);
+    else if (ui.rec_armed && !playing()) {       /* (step record wrote it: held, ALGORITHM sets its length too) */
+        ui.roll_keys |= 1u << k;
+        ui.key_t[k] = ui.cursor;
     }
 }
 static void key_down(int k)
@@ -1992,6 +2151,10 @@ static void key_down(int k)
             ui.held |= (uint16_t)(1u << w);
             ui.touched = -1;
         }
+        return;
+    }
+    if (roll_page()) {                           /* the piano roll (T1-T8): the keys play and write notes */
+        roll_key(k);
         return;
     }
     if (steps_page(p) && trk == AUX_WEAVE) {      /* WEAVE's steps: a tap adds the tracks last woven, again clears;
@@ -2212,7 +2375,7 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (steps_page(p) && trk == AUX_WEAVE)
             return 0;
-        if (steps_page(p)) {
+        if (steps_page(p) && !roll_page()) {
             if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
                 return 0;
             if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !ui.held && !ui.rec_armed && !seq.rec &&
@@ -2261,6 +2424,8 @@ static void key_up(int k)
         else
             engine_key(is_aux(trk) ? inst_trk() : trk, ui.knote[k], 0, 0);
         chord_del(ui.knote[k]);
+        if (ui.roll_keys >> k & 1u)
+            roll_key_up(k);
         if (ui.rec_armed && !playing())
             step_rec_key_up();
         break;
@@ -2505,6 +2670,25 @@ static void button_up(int b)
             step_nudge(d);
             break;
         }
+        if (roll_page() && !home_held() && !(ui.btn >> B_SEQ & 1u) &&
+            !(ui.rec_armed && !playing() && (ui.btn >> B_REC & 1u))) {   /* the piano roll: the keys' octave, the
+                                                  * view with it; a kit (no octaves): a bar back or on */
+            if (is_drum(sel_trk())) {
+                roll_move(d * 16);
+                num_s((uint32_t)roll_at(sel_trk()) / 16u + 1u, t);
+                say("BAR", t);
+                break;
+            }
+            if (ui.oct + d >= -4 && ui.oct + d <= 4) {
+                ui.oct = (int8_t)(ui.oct + d);
+                ui.roll_note = (uint8_t)clampi(ui.roll_note + 12 * d, 0, 127);
+            }
+            t[0] = ui.oct < 0 ? '-' : '+';
+            t[1] = (char)('0' + (ui.oct < 0 ? -ui.oct : ui.oct));
+            t[2] = 0;
+            say("OCTAVE", t);
+            break;
+        }
         if (ui.rec_armed && !playing() && is_seqt(sel_trk())) {   /* OCT+ a step on, OCT- back a step, the steps kept;
                                                                     * REC held: OCT+ clears the step and goes on (a
                                                                     * rest), OCT- goes back and clears that one */
@@ -2555,18 +2739,15 @@ static void button_up(int b)
         break;
     }
 }
-#define CARD_MS 900u
+#define HOLD_MS 900u                             /* (held this long, a button's release does nothing) */
 #define KEY_LONG_MS 900u
 static void holds(void)
 {
     uint32_t now = plat_ms();
     for (int b = 0; b < NB; b++)
-        if (ui.btn == 1u << b && !ui.keys && b != B_HOME && !(ui.btn_used >> b & 1u) &&
-            now - ui.btn_t[b] >= CARD_MS) {
-            ui.card = (uint8_t)(b + 1);
+        if (ui.btn == 1u << b && !ui.keys && b != B_HOME && now - ui.btn_t[b] >= HOLD_MS)
             ui.btn_used |= 1u << b;
-        }
-    if (home_held() && now - ui.btn_t[B_HOME] >= CARD_MS)
+    if (home_held() && now - ui.btn_t[B_HOME] >= HOLD_MS)
         ui.btn_used |= 1u << B_HOME;
     for (int k = 0; k < NKEYS; k++)               /* Mix: a track's key held: solo while held (at the mixer) */
         if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SOLO && ui.knote[k] < NTRK && !(ui.solo >> ui.knote[k] & 1u) &&
@@ -3437,6 +3618,7 @@ static void knob(int k, int32_t e)               /* a knob turned by hand: what 
     knob_do(k, e);
     cc_hand = was;
 }
+static void kit_turn(int d);                      /* (below, with the kits) */
 static void presets(int32_t e)
 {
     int trk = sel_trk(), d = e > 0 ? 1 : -1;
@@ -3457,7 +3639,11 @@ static void presets(int32_t e)
         song_knob(0, d);
         break;
     case P_STEPS: case P_BAR:
-        if (is_drum(trk) && ui.held && kit_mask(pat_st(&pats, tpat(trk), step_shown(ui.held_first)))) {
+        if (roll_page() && is_drum(trk))             /* the piano roll: the track's sound (a kit track: another kit) */
+            kit_turn(d);
+        else if (roll_page())
+            preset_step(trk, d);
+        else if (is_drum(trk) && ui.held && kit_mask(pat_st(&pats, tpat(trk), step_shown(ui.held_first)))) {
             uint32_t m = kit_mask(pat_st(&pats, tpat(trk), step_shown(ui.held_first)));   /* a step held: its sounds in turn
                                                                                   * (the knobs reach the one shown) */
             int n = ui.dsound % NDRUM;
@@ -3470,9 +3656,7 @@ static void presets(int32_t e)
         } else if (is_drum(trk)) {
             ui.dsound = (uint8_t)((ui.dsound + d + DL_NSOUND) % DL_NSOUND);
             say("SOUND", DL_SOUND_NAME[ui.dsound]);
-        } else if ((ui.btn >> B_SEQ & 1u) && !is_aux(trk))   /* SEQ held (the keys a keyboard): the track's sound */
-            preset_step(trk, d);
-        else if (is_seqt(trk))
+        } else if (is_seqt(trk))
             pattern_pick(trk, cur_pat(trk) + d);
         break;
     case P_MIX:
@@ -4487,6 +4671,24 @@ static void act_kit(int k)
     kit_label(k, t);
     say("KIT", t);
 }
+/* PRESETS on a kit's piano roll: the next kit of SEL's KIT row, round (the factory ones, then the user's saved: empty
+ * slots passed over). Where it is: the kit picked last while the track still has its name, else the first of that name */
+static void kit_turn(int d)
+{
+    const char *nm = proj.trk[sel_trk()].name;
+    int k = ui.pick_kit % NKITS, i;
+    for (i = -1; i < NKITS; i++) {
+        int j = i < 0 ? k : i;
+        if (j < NFKITS ? name_is(kit_name(j), nm) : user_kit_name[j - NFKITS][0] && name_is(user_kit_name[j - NFKITS], nm))
+            break;
+    }
+    k = i < 0 ? k : i < NKITS ? i : d > 0 ? NKITS - 1 : 0;
+    do
+        k = (k + d + NKITS) % NKITS;
+    while (k >= NFKITS && !user_kit_name[k - NFKITS][0]);
+    ui.pick_kit = (uint8_t)k;
+    act_kit(k);
+}
 static void do_save_kit(void)
 {
     uint8_t img[KIT_LEN];
@@ -5207,7 +5409,7 @@ static void lock_page_turn(int d)
         ui.lockpg = (uint8_t)(f + pg + 1);
     }
 }
-static uint8_t lock_pend;    /* that button down again (1 + it): its next page when let go, unless ALGORITHM was turned */
+static uint8_t lock_pend;    /* that button down again (1 + it): its next page when let go, unless PRESETS was turned */
 /* a page button held down (the first of them), -1: none */
 static int held_page_btn(void)
 {
@@ -5217,7 +5419,7 @@ static int held_page_btn(void)
             return PB[i];
     return -1;
 }
-/* a page button held and ALGORITHM turned (2026-12-07, on every page): d pages on through that button's, round both
+/* a page button held and PRESETS turned (2026-12-07, on every page): d pages on through that button's, round both
  * ways. From another button's page: to its group first (as a tap would), then on. A step held: the lock editor's pages
  * only. The button's release then does nothing (btn_used) */
 static void held_page_turn(int b, int d)
@@ -5257,7 +5459,6 @@ static void input(void)
             continue;
         if (btn & m) {
             ui.any_btn = 1;
-            ui.card = 0;
             ui.btn_used |= btn & ~m;
             ui.btn_used &= ~m;
             ui.btn_t[i] = plat_ms();
@@ -5329,8 +5530,6 @@ static void input(void)
             if (!hold)
                 button_down((int)i);
         } else {
-            if (ui.card == i + 1u)
-                ui.card = 0;
             if (i == B_REC && ui.rec_held) {
                 rec_up();
                 continue;
@@ -5352,7 +5551,6 @@ static void input(void)
     for (i = 0; i < NKEYS; i++)
         if (ch >> i & 1u) {
             if (keys >> i & 1u) {
-                ui.card = 0;
                 ui.btn_used |= btn;
                 key_down((int)i);
                 tk_settle((int)i);
@@ -5367,43 +5565,56 @@ static void input(void)
     for (i = 0; i < NE; i++)
         if ((ev[i] = plat_enc((int)i)) != 0) {
             sp_in_t = plat_ms();
-            ui.card = 0;
             ui.btn_used |= btn;
         }
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     if (ui.ask)
         return;
-    if ((e = ev[EN_SELECT]) != 0) {              /* 2026-12-07: SELECT steps the tracks (the pages: their buttons) */
+    if ((e = ev[EN_SELECT]) != 0) {              /* 2026-12-07: SELECT steps the tracks (the pages: their buttons); on
+                                                  * the piano roll, its rows (a turn right: down, as down a list) */
         if (home_held())
             set_tempo_x10((int)proj.tempo_x10 + accel(EN_SELECT, e) * 10);
         else if (lst.open)
             list_move(e);
+        else if (roll_page())
+            roll_row((int)e);
         else
             track_step((int)e);
     }
-    if ((e = ev[EN_ALGO]) != 0) {                /* ALGORITHM: a page button held: its pages; else free, but a list's values
-                                                  * and the Engine page's engine */
+    if ((e = ev[EN_ALGO]) != 0) {                /* ALGORITHM, by context. HOME held: the scenes; SEQ held on the piano
+                                                  * roll: the playhead a bar; another page button held: nothing (a hand on
+                                                  * it never changes an engine or a value) */
         const int hb = held_page_btn();
-        if (hb >= 0)
-            held_page_turn(hb, (int)e);
+        if (hb == B_HOME)
+            scene_go(scene_next(e > 0 ? 1 : -1), SCENE_BAR);
+        else if (hb == B_SEQ && roll_page() && !lst.open && !ui.roll_keys)
+            roll_jump((int)e);
+        else if (hb >= 0 && !(hb == B_SEQ && ui.roll_keys))
+            ;
         else if (lst.open)
             list_change(e);
         else if (ui.page == P_ENGINE && !is_aux(sel_trk())) {   /* (no EDIT hold: the Engine page's own knob) */
             ui.pick_engine = (uint8_t)eg_step(proj.trk[sel_trk()].par[TP_ENGINE], e > 0 ? 1 : -1);
             if (ui.pick_engine != proj.trk[sel_trk()].par[TP_ENGINE])
                 action_run(A_ENGINE);
+        } else if (roll_page()) {
+            if (ui.roll_keys)                        /* (a note's key held: its length) */
+                roll_length((int)e);
+            else
+                roll_move((int)e);
         }
     }
-    if ((e = ev[EN_PRESET]) != 0) {
-        if (home_held())
-            scene_go(scene_next(e > 0 ? 1 : -1), SCENE_BAR);
+    if ((e = ev[EN_PRESET]) != 0) {              /* PRESETS: a page button held: its pages; else the page's preset */
+        const int hb = held_page_btn();
+        if (hb >= 0)
+            held_page_turn(hb, (int)e);
         else
             presets(e);
     }
     for (i = 0; i < 4; i++)
         if ((e = ev[EN_K1 + i]) != 0) {
-            if (lst.open && !ui.card)
+            if (lst.open)
                 continue;
             knob((int)i, e);
         }
@@ -5422,7 +5633,25 @@ static void leds(void)
         b |= 1u << B_SAVE;
     b |= 1u << PAGE_BTN[page_group(ui.page)].btn;
     if (proj.lights) {
-        if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk)) {   /* (a kit's EDIT pages: its steps too) */
+        if (roll_page()) {                       /* the piano roll: the keys of what sounds at the playhead; a kit's
+                                                  * picked sound's key full */
+            const tpat_t *tp = tpat(trk);
+            const int at = roll_at(trk), len = tp_len(tp), drum = is_drum(trk);
+            for (int back = 0; back < len; back++) {   /* (one pass: the steps whose notes reach the playhead) */
+                const step_t *st = pat_st(&pats, tp, (at - back + len) % len);
+                if (step_empty(st) || (back && !(st->len && step_len_q(st->len) > back * 4)))
+                    continue;
+                for (i = 0; i < NKEYS; i++) {
+                    const int v = drum ? key_sound((int)i) : key_note((int)i);
+                    if (drum ? ordinal(BLACK_K, 11, (int)i) >= 0 && kit_has(st, v)
+                             : v == st->note[0] || v == st->note[1] || v == st->note[2] || v == st->note[3])
+                        mid |= 1u << i;
+                }
+            }
+            if (is_drum(trk))
+                k |= 1u << BLACK_K[ui.dsound % 11];
+            k |= ui.keys;
+        } else if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk)) {   /* (a kit's EDIT pages: its steps too) */
             const tpat_t *tp = tpat(trk);
             int ph = eng_step[trk];
             for (i = 0; i < 16; i++) {
@@ -5830,7 +6059,7 @@ static void sp_main(void)
         sp_int((int)plat_xruns());
     }
 }
-static int sp_list(void) { return lst.open && lst.n && !ui.card; }
+static int sp_list(void) { return lst.open && lst.n; }
 static void sp_row(void)
 {
     int i = lst.sel, n = 0, at = 0;
@@ -5874,20 +6103,6 @@ static void sp_front(int all)
         sp_text(ui.ask_q);
         sp_end(". ");
         sp_parts("SEL yes|HOME no");
-    } else if (ui.card) {
-        int c = card_find(ui.card - 1);
-        sp_cat(BTN_LABEL[(ui.card - 1) % NB]);
-        sp_cat(" button");
-        if (c >= 0) {
-            sp_end(". ");
-            sp_cat(CARD[c].title);
-            sp_end(". ");
-            sp_cat(CARD[c].l1);
-            if (CARD[c].l2) {
-                sp_end(". ");
-                sp_cat(CARD[c].l2);
-            }
-        }
     } else if (sp_list()) {
         sp_text(lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk()));
         sp_cat(" list. ");
@@ -5918,7 +6133,7 @@ static void sp_controls(void)
     char t[80];
     sp_n = 0;
     sp_buf[0] = 0;
-    if (ui.ask || ui.card)
+    if (ui.ask)
         return;
     page_footer(t);
     sp_parts(t);
@@ -5933,7 +6148,7 @@ static void sp_controls(void)
 static uint32_t sp_page_sig(void)
 {
     uint32_t h = hash_u(2166136261u, ui.page);
-    h = hash_u(h, (uint32_t)sp_list() | (uint32_t)ui.card << 3 | (uint32_t)ui.ask << 8 | (uint32_t)ui.lockpg << 12 |
+    h = hash_u(h, (uint32_t)sp_list() | (uint32_t)ui.ask << 8 | (uint32_t)ui.lockpg << 12 |
                       (uint32_t)(ui.held != 0) << 16 | (uint32_t)(ui.trickpg != 0) << 17 | (uint32_t)lst.bt << 18);
     return ui.ask ? hash_s(h, ui.ask_q) : h;
 }
@@ -6032,13 +6247,13 @@ static void speak(void)
         if (pg != sp.page && !ui.ask) {
             sp_front(0);
             ann_later(sp_buf, 0, 200u, now);
-        } else if (pg == sp.page && tr == sp.trk && !ui.ask && !ui.card && !sp_list() && input && sp_knobs_changed(0))
+        } else if (pg == sp.page && tr == sp.trk && !ui.ask && !sp_list() && input && sp_knobs_changed(0))
             ann_later(sp_buf, 0, 120u, now);
         sp_snap();
         return;
     }
     if (pg != sp.page || tr != sp.trk) {
-        int at_once = (ui.ask || ui.card) && pg != sp.page;
+        int at_once = ui.ask && pg != sp.page;
         sp_snap();
         sp_front(0);
         if (at_once)
@@ -6048,7 +6263,7 @@ static void speak(void)
         sp.step = 0;
         return;
     }
-    if (ui.ask || ui.card)
+    if (ui.ask)
         return;
     if (home_held()) {                           /* the tempo, else a knob HOME shifts (Arrange's fine tempo) */
         int tempo = (int)(proj.tempo_x10 / 10u), knobs = sp_knobs_changed(input);
@@ -6116,7 +6331,7 @@ static void speak_dump(void)
     static const char *const ASK[] = {"CLEAR SCENE 3?", "REPLACE USER PRESET 2?", "REPLACE PROJECT 2?", "REPLACE KIT K2?",
                                       "LOSE UNSAVED CHANGES?", "NEW PROJECT?", "CLEAR THE SONG?",
                                       "NEW SOUNDS ON T2 TO T8?", "FORGET Speaker?"};
-    uint8_t keep_page = ui.page, keep_trk = proj.trk_sel, keep_lst = lst.open, keep_card = ui.card;
+    uint8_t keep_page = ui.page, keep_trk = proj.trk_sel, keep_lst = lst.open;
     knob_t k[4];
     char t[64];
     for (int trk = 0; trk < NALLTRK; trk += (trk == 1 ? NTRK - 1 : 1)) {
@@ -6152,13 +6367,6 @@ static void speak_dump(void)
                 sp_print("ROW", sp_buf);
             }
             lst.open = 0;
-            for (int b = 0; b < NB; b++)
-                if (card_find(b) >= 0) {
-                    ui.card = (uint8_t)(b + 1);
-                    sp_front(0);
-                    sp_print("CARD", sp_buf);
-                }
-            ui.card = 0;
         }
     }
     proj.trk_sel = keep_trk;
@@ -6210,7 +6418,6 @@ static void speak_dump(void)
     sp_front(1);
     sp_print("WHERE", sp_buf);
     lst.open = keep_lst;
-    ui.card = keep_card;
     ui.dirty = 0;
 }
 #endif
@@ -6230,10 +6437,8 @@ void ui_init(void)
     sb.on = 0;                                   /* (the stand-in's radio starts off, as the FM-1's at power-on) */
     sb.st = PLAT_BTA_OFF;
 #endif
-#if defined(PLAT_HOST) && !defined(PLAT_WEB)
-    cards_audit();
-#endif
     ui.page = P_STEPS;
+    ui.roll_note = 66;                           /* (F#4: the rows C4 to C5) */
     ui.rem[0] = 60;
     ui.nrem = 1;
     ui.wv_step = 0xFF;
@@ -6283,8 +6488,11 @@ void ui_frame(void)
     }
     if (playing() != ui.playing) {
         ui.playing = (uint8_t)playing();
-        if (!ui.playing)
+        if (!ui.playing) {
             rec_off();
+            ui.roll_first = ui.roll_kept;        /* (the piano roll's view as it was before PLAY, with its playhead) */
+        } else
+            ui.roll_kept = ui.roll_first;
     }
     cc_out_mutes();
     mix_send();
@@ -6298,6 +6506,7 @@ void ui_frame(void)
         proj.trk[AUX_BRAIN].par[TP_E3] = pats.scene[cur_scene()].brain_scale % NBS;
         if (ui.bar * 16 >= tp_len(tpat(sel_trk())))
             ui.bar = 0;
+        ui.roll_rm = 0;                          /* (a held key's note was the other scene's pattern's) */
     }
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
@@ -6324,6 +6533,8 @@ void ui_frame(void)
     seq.rec_auto = (uint8_t)(rec_mode() == 0);
     seq.rec_replace = (uint8_t)(rec_mode() == 2);
     seq.rec_extend = (uint8_t)(rec_mode() == 3);
+    if (roll_page())
+        roll_follow();                           /* (the grid after the playhead) */
     ink_follow();
     if (ui.wv_latched && !proj.trk[AUX_WEAVE].par[TP_E1]) {   /* latch off: the latched weaves end */
         ui.wv_latched = 0;
@@ -6335,7 +6546,7 @@ void ui_frame(void)
     draw_page();
     draw_rec_strip();
     draw_foot_blank();
-    if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */
+    if (!lst.open) {
         draw_tag();
         draw_knobs();
     }

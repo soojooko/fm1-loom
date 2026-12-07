@@ -2,6 +2,8 @@
 # does: a kit's white keys toggle steps (on the bar OCT picks), a black key picks the sound, a held step takes black keys
 # as its sounds and ARP its tricks (the sound shown's); a synth track's white keys write the notes played last, a held
 # step's second white key its length
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 expect trk 1
 tap SEQ

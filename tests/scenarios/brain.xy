@@ -7,7 +7,7 @@ turn SELECT 5
 wait 40
 shot brain_list.png
 tap HOME
-spin SELECT 6
+track 9
 expect trk 9
 wait 40
 shot brain_page.png

@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HOST, DIR = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]
-START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "spin SELECT 2", "expect trk 3", "param 3 0 7",
+START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "track 3", "expect trk 3", "param 3 0 7",
          "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO"] + ["tap GLO"] * 8 + [
          "expect page Setup", "spin K3 1"]
 PAGE = ["tap SEQ", "tap EDIT", "tap EDIT", "expect page Slices"]   # (a button again: its next page)

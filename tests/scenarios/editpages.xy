@@ -3,6 +3,8 @@
 # rayon: Engine, Sub, Ops (ops 3 and 4: mode, ratio, depth, feedback), Play, Play 2; acid: Engine, Sub, Play, Play 2; the others: Engine, Play, Play 2. Play is the same four on every synth engine (mode, glide, bend,
 # octave) and Play 2 has the volume alone, on knob 4 where knit's Levels has it. A looping sample keeps its Loop page
 # second; MIDI keeps its Play (volume fourth) and Play 2 (the octave); a kit keeps Engine, Key, Sends
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 spin SELECT 2
 expect trk 3

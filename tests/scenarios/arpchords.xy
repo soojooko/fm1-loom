@@ -2,7 +2,7 @@
 # gives the arp the strum's chord on that key
 wait 300
 bpm 120
-turn SELECT 1
+track 2
 expect trk 2
 tap ARP
 expect page Players

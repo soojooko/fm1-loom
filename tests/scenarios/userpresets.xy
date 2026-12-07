@@ -2,7 +2,7 @@
 # from U1 went to the factory sound's neighbours, U2 only came from the first preset): a user preset keeps its factory
 # sound's name, so where PRESETS is comes from the preset picked last, not the first sound of that name
 wait 300
-spin SELECT 2
+track 3
 expect trk 3
 knob 3 engine knit
 preset 3 dusty_pad knit

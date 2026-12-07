@@ -1,0 +1,70 @@
+# The piano roll's grid scrolls with the playhead (the user, 2026-12-07): the playhead moves freely between the 5th and
+# 12th of the 16 columns shown (4 on each side); past them the grid scrolls, but not past the pattern's ends. Bar lines
+# brighter
+wait 300
+track 2
+pat 2 1 48
+notes 2 1 1 4 100 60
+notes 2 1 15 4 100 64
+notes 2 1 17 2 100 67
+notes 2 1 31 6 100 62
+notes 2 1 48 1 100 65
+wait 60
+expect rollpos 1
+expect rollfirst 1
+shot start.png
+# to the 12th column the grid is still
+turn ALGO 11
+expect rollpos 12
+expect rollfirst 1
+# then a step a click
+turn ALGO 1
+expect rollpos 13
+expect rollfirst 2
+turn ALGO 7
+expect rollpos 20
+expect rollfirst 9
+shot scrolled.png
+# back: the playhead moves to the 5th column before the grid scrolls
+turn ALGO -7
+expect rollpos 13
+expect rollfirst 9
+turn ALGO -1
+expect rollpos 12
+expect rollfirst 8
+turn ALGO -11
+expect rollpos 1
+expect rollfirst 1
+# round the pattern: the last 16 steps, the playhead at the right end
+turn ALGO -1
+expect rollpos 48
+expect rollfirst 33
+shot end.png
+turn ALGO 1
+expect rollpos 1
+expect rollfirst 1
+turn ALGO 47
+turn ALGO -27
+expect rollpos 21
+expect rollfirst 17
+turn ALGO 3
+expect rollpos 24
+expect rollfirst 17
+# playing: the grid follows; stopped: the playhead and the view as they were
+tap PLAY
+wait 1600
+expect playing 1
+expect rollfirst >17
+shot playing.png
+tap PLAY
+wait 300
+expect playing 0
+expect rollpos 24
+expect rollfirst 17
+# a pattern of 16 steps or fewer never scrolls
+track 1
+wait 60
+expect rollfirst 1
+turn ALGO -1
+expect rollpos 15
+expect rollfirst 1

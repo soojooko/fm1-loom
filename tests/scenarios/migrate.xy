@@ -374,7 +374,7 @@ expect par8.s2mix 100
 param 1 ctype 0
 param 1 itype 0
 expect trk 7
-turn SELECT -6
+track 1
 expect trk 1
 tap EDIT
 tap SEL
@@ -405,7 +405,7 @@ param 8 ctype 2
 param 8 s1k3 99
 tap SEQ
 expect page Steps
-turn SELECT 7
+track 8
 expect trk 8
 usersave 8 5
 projsave 1 v28_test
@@ -429,7 +429,7 @@ param 1 itype 0
 param 1 s1k3 0
 expect page Steps
 expect trk 8
-turn SELECT -7
+track 1
 expect trk 1
 tap EDIT
 tap SEL

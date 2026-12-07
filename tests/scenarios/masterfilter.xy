@@ -67,7 +67,7 @@ expect mst.dfilt 127
 expect mst.melf 0
 expect mst.mfilt 0
 expect mst.fres 127
-# the help card: GLO held on the page
+# GLO held on the page: nothing comes up, and its release does not turn the page
 tap GLO
 tap GLO
 tap GLO
@@ -75,10 +75,8 @@ tap GLO
 tap GLO
 tap GLO
 expect page Master_filter
-listen
 press GLO
 wait 1000
-shot master_filter_card.png
-said Master filter
+shot master_filter_held.png
 release GLO
 expect page Master_filter

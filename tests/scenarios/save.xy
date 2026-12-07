@@ -1,7 +1,8 @@
 # save and reboot: the beat, the tempo and the selected track survive
 wait 200
-tapkey w0
-tapkey w4
+tapkey b0
+turn ALGO 4
+tapkey b0
 tap HOME
 spin K1 10
 wait 50

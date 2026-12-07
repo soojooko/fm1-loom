@@ -2,7 +2,7 @@
 # mod envelopes; a kit: none); their knobs attack, decay, release, amount; the SEL list's TARGET (only what the engine
 # has), SUSTAIN, LOOP; a project saved and loaded keeps them; a user preset keeps them
 wait 300
-spin SELECT 2
+track 3
 expect trk 3
 knob 3 engine knit
 tap ENV

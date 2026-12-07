@@ -1,5 +1,7 @@
 # UX flow D: editing sounds: PRESETS stays in the engine, the LFO type resets, FX opens Insert 1 (PRESETS its
 # effect, each effect's picture), then the sends; a drum key; a kit track's Insert 1
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 1
 tap EDIT

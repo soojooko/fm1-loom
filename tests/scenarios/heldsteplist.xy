@@ -1,5 +1,7 @@
 # A held step's SEL list, opened over the lock editor (step held + EDIT): SELECT moves its rows (not the lock
 # editor's pages), and SEL runs the row picked. With CLEAR LOCKS picked, the step's note stays.
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 1
 expect trk 2

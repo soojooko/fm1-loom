@@ -7,6 +7,8 @@
 # ALGORITHM through the lanes, then on to the tracks; the knob a lane holds shows the value playing (MOD VIEW) and takes
 # over from it; REC held while playing writes the knob's moves; Arrange's KNOB 4 (the scene's MOD pattern) and black
 # key 11 (its mute); the grid by the scale; the reader's words; saved and loaded
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 preset 2 acid_line acid
 pat 2 1 16 1 60 0

@@ -1,28 +1,61 @@
-# SEQ + PLAY on Steps or Bar: the transport from the bar on screen, every track at the step it would be on then
-# (a 16-step track round its loop, a half-speed track half as far); PLAY alone still from step 1
+# PLAY on the piano roll (SEQ on T1-T8) from the playhead, every track at the step it would be on then (a 16-step track
+# round its loop, a half-speed track half as far); twice quickly: from the top. On the conductor's grid SEQ + PLAY is
+# from the bar on screen as before, PLAY alone from step 1
 wait 300
 pat 2 1 64
 pat 3 1 16
 pat 4 1 64 2
 notes 2 1 33 1 100 60
-turn SELECT 1
+track 2
 expect trk 2
-tap OCT+
-tap OCT+
-press SEQ
+turn ALGO 32
+expect rollpos 33
 tap PLAY
-release SEQ
 wait 20
 expect playing 1
 expect step 2 32
 expect step 3 0
 expect step 4 16
-shot from_bar3.png
+shot from_step33.png
+wait 600
 tap PLAY
 expect playing 0
 wait 100
+expect rollpos 33
+# twice quickly (stop, then PLAY again): from the top
+tap PLAY
+wait 600
+tap PLAY
+wait 60
 tap PLAY
 wait 20
 expect step 2 0
 expect step 4 0
+tap PLAY
+wait 600
+# a pattern shorter than the playhead's place: from its last step
+track 3
+expect rollpos 16
+# the conductor (9): its grid of steps, its own pattern 64 long
+pat 9 1 64
+track 9
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT+
+tap OCT+
+expect bar 3
+press SEQ
+tap PLAY
+release SEQ
+wait 20
+expect step 9 32
+expect step 3 0
+tap PLAY
+expect playing 0
+wait 600
+tap PLAY
+wait 20
+expect step 9 0
 tap PLAY

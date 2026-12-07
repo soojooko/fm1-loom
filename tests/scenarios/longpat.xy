@@ -1,6 +1,8 @@
 # patterns past 64 steps (format 37): LENGTH turns a step at a time to 64, then a bar at a time to 256; OCT goes on
 # past bar 4 (the bars shown four at a time: 9-12 on bar 10); a step on bar 10 (its page taken then), its undo and redo
 # (steps 129-192: the undo keeps them on a page of the pool), and the pattern saved and loaded
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 wait 50
 turn SELECT 1

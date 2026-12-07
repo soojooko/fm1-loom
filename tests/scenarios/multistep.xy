@@ -1,6 +1,8 @@
 # several steps held: an edit is on them all. A later step held with the first alone and let go with nothing
 # edited is the first's length (as before); turn a knob meanwhile and it was a pair instead, and no release
 # toggles a step. An earlier step, or a third, is always held with the others
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 1
 expect trk 2

@@ -1,6 +1,8 @@
 # edits the testers reported (docs/feedback-2026-10-21.md): clearing the scene playing (it hands over to the nearest
 # other scene, or the only one starts again plain); song slots inserted and deleted while the song plays (the slot
 # playing keeps playing); CLEAR LOCKS (undone; a kit's tunes stay) and PASTE (with the locks; never across kinds); SAVE with no slot; the MIDI channels
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 bpm 120
 # the scene playing cleared: scene 2 goes, scene 1 plays
@@ -279,7 +281,7 @@ key w1 up
 wait 40
 expect ktune1.1.2.1 3
 expect ktune1.1.1.1 0
-# SEQ held on Steps: OCT moves the pattern an octave (not the bar), PRESETS the track's sound (not its pattern)
+# SEQ held on Steps: OCT moves the pattern an octave (not the bar)
 projnew
 turn SELECT 1
 expect trk 2
@@ -291,7 +293,6 @@ wait 40
 press SEQ
 tap OCT+
 tapkey w0
-turn PRESET 1
 release SEQ
 tapkey w1
 wait 40

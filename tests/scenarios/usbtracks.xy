@@ -1,5 +1,7 @@
 # the USB audio input's ten channels (fm1.toml usb_audio_channels = 10): the master on 1 and 2, tracks 1..8 on 3..10.
 # A beat on T1, a melody on T2; recorded as a computer gets them (tests/usbtracks_check.py reads the files)
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 200
 expect page Steps
 tapkey w0

@@ -2,7 +2,7 @@
 wait 300
 notes 2 1 1 1 100 C3 E3 G3
 notes 2 1 9 1 90 G2
-turn SELECT 1
+track 2
 expect trk 2
 expect page Steps
 press SEQ
@@ -21,7 +21,7 @@ tap REC
 release HOME
 expect note 2 1 1 48
 # a kit: nothing moves
-turn SELECT -1
+track 1
 expect trk 1
 listen
 press SEQ

@@ -4,7 +4,7 @@
 wait 300
 bpm 120
 master 0
-turn SELECT 1
+track 2
 expect trk 2
 wait 50
 expect bar 1

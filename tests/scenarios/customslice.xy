@@ -7,7 +7,7 @@
 wait 300
 samples build/gen/cuts_bank.bin
 expect user 2
-spin SELECT 2
+track 3
 expect trk 3
 tap EDIT
 expect page Engine

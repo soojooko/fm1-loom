@@ -3,7 +3,7 @@
 # an LFO moves, a dot along the Envelope page's curve. Off in Setup, or while the load is high (over 80 % until under
 # 70 %): the plain pictures
 wait 300
-spin SELECT 2
+track 3
 expect trk 3
 knob 3 engine knit
 knob 3 cut 64

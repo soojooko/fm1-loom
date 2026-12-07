@@ -1,7 +1,7 @@
 # The look-ahead (engine.c): live recording while playing, keys at offsets across the step boundaries and a knob
 # recorded; tests/host/lookahead_test.sh plays it with the look-ahead off and on and compares the projects saved
 wait 300
-spin SELECT 1
+track 2
 expect trk 2
 tap PLAY
 wait 250

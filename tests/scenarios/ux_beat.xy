@@ -1,4 +1,6 @@
 # UX flow A: a beat on T1 from a fresh boot, every sound visible at once (12 presses)
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 tapkey w0
 tapkey w4

@@ -1,5 +1,7 @@
 # the envelopes' long times (synth.h ENV_HI): attack, decay and release past 127 (10 s, as before) to 146 (~40 s), by
 # hand; a note released at the top still sounds 20 s on
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 spin SELECT 1
 listen

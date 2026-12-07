@@ -1,4 +1,6 @@
 # a step removed and added back is a plain step again: it keeps nothing of the length it had
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 expect trk 1
 tapkey w0

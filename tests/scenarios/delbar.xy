@@ -1,6 +1,8 @@
 # DELETE BAR (SEL on Steps, under the bar's rows): the bar shown taken out, the bars after it moved up with their locks,
 # the pattern a bar shorter; from the middle, the end and the start; the last bar cleared instead (the user, 2026-12-04). T2: five
 # bars (80 steps: its last bar on the second page), a note on each bar's step 1 (60, 62, 64, 65, 67), a lock on bar 3
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 1
 expect trk 2

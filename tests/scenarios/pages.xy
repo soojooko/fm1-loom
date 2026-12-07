@@ -1,4 +1,4 @@
-# first boot: every page on a drum track (T1) and a synth track (T3), the aux tracks, cards, a list
+# first boot: every page on a drum track (T1) and a synth track (T3), the aux tracks, long holds, a list
 wait 300
 expect page Steps
 shot steps.png
@@ -193,16 +193,16 @@ tap GLO
 expect page Debug
 wait 40
 shot status.png
-# the help cards
+# a button held alone for a second: nothing comes up, and its release does nothing
 tap SEQ
 press SEQ
 wait 1000
-shot card_seq.png
+shot held_seq.png
 release SEQ
 expect page Steps
 press REC
 wait 1000
-shot card_rec.png
+shot held_rec.png
 release REC
 expect playing 0
 tap SEL

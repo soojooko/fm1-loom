@@ -12,7 +12,7 @@ tap ARP
 tap ARP
 tapkey b0
 turn K3 2
-turn SELECT 9
+track 13
 expect trk 13
 tap EDIT
 wait 50

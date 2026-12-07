@@ -2,6 +2,8 @@
 # only (its length stays) - on past the step's own release; OCT moves the keys' octave; the step written is the
 # one held, in the bar and pattern it was held in (another pattern picked meanwhile is not written); SEQ again
 # ends it, and so does leaving Steps (EDIT)
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 turn SELECT 1
 expect trk 2

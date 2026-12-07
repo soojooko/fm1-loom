@@ -3,7 +3,7 @@
 # Osc 2 (tests/scenarios/editpages.xy has every engine's pages). The screen reader says them; another engine, or
 # another track, takes the page away
 wait 300
-spin SELECT 2
+track 3
 expect trk 3
 knob 3 engine jacquard
 tap EDIT

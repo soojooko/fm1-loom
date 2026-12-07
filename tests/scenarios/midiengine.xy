@@ -33,7 +33,7 @@ wait 5
 expect_out USB B2 0A 65
 # on T3, ENV and LFO have no pages: the Engine page; FX: the throws alone (no Insert 1, 2, no Sends; FX I and FX II
 # are GLO's)
-turn SELECT 2
+track 3
 expect trk 3
 tap ENV
 expect page Engine

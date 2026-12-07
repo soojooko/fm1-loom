@@ -7,7 +7,7 @@ param 2 0 8
 param 3 0 8
 wait 20
 expect kitsilent 0
-spin SELECT 3
+track 4
 expect trk 4
 tap EDIT
 expect page Engine

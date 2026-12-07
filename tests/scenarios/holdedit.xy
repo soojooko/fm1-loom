@@ -2,7 +2,7 @@
 # back. With EDIT held ALGORITHM moves through EDIT's pages instead, the engine kept; on any other page it does nothing
 # (SELECT steps the tracks)
 wait 300
-turn SELECT 1
+track 2
 expect trk 2
 param 2 engine 0
 tap EDIT
@@ -17,10 +17,11 @@ press HOME
 tap REC
 release HOME
 expect par2.engine 1
-# EDIT held: the pages, not the engine
+# EDIT held: ALGORITHM does nothing (no engine change), PRESETS the pages
 press EDIT
 turn ALGO 1
-turn ALGO -1
+turn PRESET 1
+turn PRESET -1
 release EDIT
 expect page Engine
 expect par2.engine 1

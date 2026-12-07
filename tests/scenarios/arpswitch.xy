@@ -3,7 +3,7 @@
 # no player ends (nothing stuck)
 wait 300
 bpm 120
-turn SELECT 1
+track 2
 expect trk 2
 param 2 player 1
 param 2 p4 1

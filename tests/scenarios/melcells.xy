@@ -3,6 +3,8 @@
 # chance, some with a lock, some long. A cell's lines, the marks and the dot keep their place, held and playing (a
 # held step's release clears it: its notes are written again); the layout audit fails the run if any of them meet
 # or cross the cell's edge
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 notes 2 1 1 2 100 60 64 67
 notes 2 1 2 1 100 61 65 68 72
 notes 2 1 3 1 100 66 69 73 76

@@ -2,6 +2,8 @@
 # in effect, every edit and what is refused, undo and redo, the lanes all used, PASTE SOUND, a save and a restart, a
 # backup and a restore, damaged lanes, and nothing else changing them. The bank: customslice.xy's, "cut" (user 1, par 17:
 # 16384 samples, five slices at 0, 2048, 6144, 8192 and 12288) and "plain" (user 2, par 18: the same audio, none)
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 samples build/gen/cuts_bank.bin
 projnew

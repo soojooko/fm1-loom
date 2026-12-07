@@ -1,6 +1,6 @@
 # harmony: a follower takes its pitches from the conductor's chord instead of the scale
 wait 200
-turn SELECT 1
+track 2
 expect trk 2
 knob 2 brain harmony
 expect par2.brain 3

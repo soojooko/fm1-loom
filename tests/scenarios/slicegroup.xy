@@ -4,7 +4,7 @@
 wait 300
 projnew
 wait 100
-spin SELECT 2
+track 3
 expect trk 3
 samples build/gen/breaks.bin
 param 3 0 7

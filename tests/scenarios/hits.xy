@@ -1,6 +1,8 @@
 # a kit's hits: each sound on a step has its own chance and tricks. A held kit step's KNOB 3 and ARP reach the sound
 # shown (PRESETS picks among the step's sounds); the others keep theirs. A step's own (an older project's) goes to its
 # sounds when one of them is first given its own, so the others play as they did
+# (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+grid 1
 wait 300
 expect trk 1
 hits 1 1 1 x...x...x...

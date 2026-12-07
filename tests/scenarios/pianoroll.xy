@@ -1,0 +1,290 @@
+# The piano roll (SEQ's pages on T1-T8, 2026-12-07): SELECT its rows, ALGORITHM the playhead, the keys write notes there,
+# a key held and ALGORITHM its length, step record, PLAY from the playhead. Keys 0..26 are F3..G5 (7 = C4); b0 = kick
+wait 300
+expect page Steps
+expect trk 1
+expect rollpos 1
+# ---- a kit (T1): a key writes its sound at the playhead, again takes it away
+tapkey b0
+expect note 1 1 1 1
+tapkey b0
+expect note 1 1 1 0
+tapkey b1
+expect note 1 1 1 2
+expect rollrow 2
+turn ALGO 4
+expect rollpos 5
+tapkey b0
+expect note 1 1 5 1
+expect note 1 1 1 2
+# SELECT picks the row, not the track
+turn SELECT 2
+expect rollrow 3
+expect trk 1
+turn SELECT -1
+expect rollrow 2
+# SEQ's second page of knobs is the roll too
+tap SEQ
+expect page Steps_2
+turn ALGO 1
+expect rollpos 6
+turn ALGO -1
+tap SEQ
+expect page Steps
+shot kit.png
+# ---- an instrument (T2)
+track 2
+expect rollpos 5
+tapkey 7
+expect note 2 1 5 60
+expect rollnote 60
+tapkey 11
+expect noteat 2 1 5 2 64
+# two keys together: a chord on the step, four notes at most
+key 14 down
+wait 60
+key 16 down
+wait 60
+key 14 up
+key 16 up
+wait 60
+expect noteat 2 1 5 3 67
+expect noteat 2 1 5 4 69
+tapkey 18
+expect noteat 2 1 5 4 69
+# a note there already: gone at the key's release, the others kept
+key 11 down
+wait 60
+expect noteat 2 1 5 2 64
+key 11 up
+wait 60
+expect noteat 2 1 5 2 67
+expect noteat 2 1 5 4 0
+# a key held and ALGORITHM: the length (the note stays, the playhead too)
+key 7 down
+wait 60
+turn ALGO 3
+wait 60
+key 7 up
+wait 60
+expect note 2 1 5 60
+expect slen 2 5 16
+expect rollpos 5
+shot long_note.png
+# further along the long note the same key takes it away (the note under the playhead)
+turn ALGO 2
+expect rollpos 7
+tapkey 7
+expect note 2 1 5 67
+expect note 2 1 7 0
+turn ALGO -2
+# the length back down to one step: the pattern's own note length again
+key 14 down
+wait 60
+turn ALGO -9
+key 14 up
+wait 60
+expect slen 2 5 0
+expect note 2 1 5 67
+# a new note, its length set while its key is still down
+turn ALGO 4
+expect rollpos 9
+key 7 down
+wait 60
+turn ALGO 1
+key 7 up
+wait 60
+expect note 2 1 9 60
+expect slen 2 9 8
+# SEQ held: the keys play and write nothing; its release stays on the page
+turn ALGO 1
+expect rollpos 10
+press SEQ
+wait 60
+tapkey 9
+release SEQ
+wait 60
+expect note 2 1 10 0
+expect page Steps
+expect rollnote 62
+# a page button held and PRESETS turns its pages, a note's key held or not
+key 11 down
+wait 60
+press SEQ
+turn PRESET 1
+expect page Steps_2
+release SEQ
+key 11 up
+wait 60
+expect note 2 1 10 64
+expect slen 2 10 0
+expect rollpos 10
+tap SEQ
+expect page Steps
+# SELECT: the rows, a turn right down the screen
+turn SELECT 3
+expect rollnote 61
+turn SELECT -3
+expect rollnote 64
+expect trk 2
+# OCTAVE: the keys' octave, the view with it
+tap OCT+
+expect rollnote 76
+turn ALGO 2
+expect rollpos 12
+tapkey 7
+expect note 2 1 12 72
+tap OCT-
+expect rollnote 60
+# ---- playing: the keys play, nothing written; the playhead is the music's, back where it was at the stop
+turn ALGO -3
+expect rollpos 9
+tap PLAY
+wait 40
+expect playing 1
+expect step 2 8
+turn ALGO 4
+tapkey 18
+wait 700
+expect note 2 1 13 0
+tap PLAY
+wait 500
+expect playing 0
+expect rollpos 9
+# PLAY twice quickly: from the top
+tap PLAY
+wait 600
+tap PLAY
+wait 40
+tap PLAY
+wait 40
+expect step 2 0
+tap PLAY
+wait 600
+# from another page PLAY is from the top as before
+tap HOME
+expect page Arrange
+tap PLAY
+wait 40
+expect step 2 0
+tap PLAY
+wait 600
+tap SEQ
+expect page Steps
+expect rollpos 9
+# ---- step record: the keys write at the playhead and move it on; ALGORITHM moves it
+turn ALGO -8
+expect rollpos 1
+tap REC
+tapkey 7
+expect note 2 1 1 60
+expect rollpos 2
+key 9 down
+wait 60
+key 11 down
+wait 60
+key 9 up
+key 11 up
+wait 60
+expect noteat 2 1 2 1 62
+expect noteat 2 1 2 2 64
+expect rollpos 3
+turn ALGO 2
+expect rollpos 5
+turn ALGO -1
+expect rollpos 4
+shot step_record.png
+# a key held in step record and ALGORITHM: its length, the playhead moving on only at the release
+key 7 down
+wait 60
+turn ALGO 2
+wait 60
+expect rollpos 4
+key 7 up
+wait 60
+expect slen 2 4 12
+expect rollpos 5
+turn ALGO -1
+tap REC
+expect rollpos 4
+# HOME + REC takes a note written back; HOME + PLAY puts it again
+turn ALGO 3
+expect rollpos 7
+wait 1200
+tapkey 18
+expect note 2 1 7 71
+wait 100
+undo
+expect note 2 1 7 0
+redo
+expect note 2 1 7 71
+turn ALGO -3
+# ---- a longer kit pattern: ALGORITHM on into bar 2, OCTAVE a bar back and on
+track 1
+pat 1 1 32
+turn ALGO 16
+expect rollpos 20
+shot bar2.png
+tap OCT-
+expect rollpos 4
+tap OCT+
+expect rollpos 20
+# SEQ held and ALGORITHM: a bar a click, the page left alone
+press SEQ
+turn ALGO -1
+expect rollpos 4
+turn ALGO 1
+expect rollpos 20
+# a bar jump stops at the first and the last step, never round
+turn ALGO 1
+expect rollpos 32
+turn ALGO 3
+expect rollpos 32
+turn ALGO -5
+expect rollpos 1
+turn ALGO -1
+expect rollpos 1
+turn ALGO 1
+expect rollpos 17
+wait 1200
+shot seq_held.png
+turn ALGO -1
+release SEQ
+wait 60
+expect rollpos 1
+expect page Steps
+turn ALGO 19
+# ---- the conductor's SEQ page is as before: SELECT the tracks, the white keys its steps
+tap HOME
+turn SELECT 8
+expect trk 9
+tap SEQ
+expect page Steps
+tapkey w0
+expect note 9 1 1 71
+turn SELECT -1
+expect trk 8
+# on T8 SELECT is the rows again
+turn SELECT -1
+expect trk 8
+# ---- PRESETS: the track's sound; HOME + REC takes it back. A kit track: the next kit, round
+track 2
+wait 100
+expect name2 114
+turn PRESET 1
+expect name2 104
+expect page Steps
+wait 1200
+undo
+expect name2 114
+track 1
+wait 100
+expect name1 107
+turn PRESET 1
+expect name1 76
+turn PRESET -1
+turn PRESET 1
+expect name1 76
+expect page Steps
+shot kit_preset.png
+expect tkmiss 0

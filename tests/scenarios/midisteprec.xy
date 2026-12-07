@@ -2,7 +2,7 @@
 # the screen (its channel, or 12 to 16) writes the cursor step as the FM-1's keys do, notes held together make a
 # chord, the first note's velocity is the step's; another track's channel writes nothing; the mode off, nothing
 wait 300
-turn SELECT 1
+track 2
 expect trk 2
 tap REC
 wait 60
@@ -59,6 +59,8 @@ wait 20
 midi 81 3C 00
 wait 60
 expect note 2 1 5 0
+# (from here on the grid of steps, as the aux tracks have and T1-T8 had before the piano roll: a step tapped, chord mode)
+grid 1
 # the notes a step writes: no SEQ needed for MIDI; E4 G4 played on the track's channel, let go, then a step tapped
 # (white key w5, step 6, empty) gets them
 midi 91 40 64

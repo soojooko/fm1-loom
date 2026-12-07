@@ -7,7 +7,7 @@
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
-spin SELECT 2
+track 3
 expect trk 3
 param 3 0 7
 param 3 1 17
