@@ -2,11 +2,11 @@
 # beside osc 2's interval (it was HOME held on Sub's osc 2 knob until the page came: tests/scenarios/osc2page.xy), in
 # cents (+-50). Kept over a restart; a factory preset sets it back to 0; a user preset keeps it
 wait 300
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 knob 3 engine knit
 tap EDIT
-turn SELECT 1
+tap EDIT
 expect page Osc_2
 spin K1 7
 expect par3.x1 71

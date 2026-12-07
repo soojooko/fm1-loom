@@ -3,7 +3,7 @@
 # an LFO moves, a dot along the Envelope page's curve. Off in Setup, or while the load is high (over 80 % until under
 # 70 %): the plain pictures
 wait 300
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 knob 3 engine knit
 knob 3 cut 64
@@ -15,7 +15,7 @@ knob 3 lx2 square
 knob 3 lamt 127
 knob 3 lspeed 1
 tap ENV
-turn SELECT 1
+tap ENV
 expect page Filter
 expect modview 1
 wait 100
@@ -94,7 +94,10 @@ knob 3 a 90
 knob 3 d 90
 knob 3 s 64
 knob 3 r 90
-turn SELECT -1
+tap ENV
+tap ENV
+tap ENV
+tap ENV
 expect page Envelope
 wait 100
 expect envdot -1
@@ -120,7 +123,14 @@ wait 6000
 expect envdot -1
 # Setup's MOD VIEW row (the FM-1's setting, as the theme): off, and the Filter page's curve stays at the knob
 tap GLO
-turn SELECT 8
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 listen
@@ -134,7 +144,7 @@ tap HOME
 wait 100
 tap EDIT
 tap ENV
-turn SELECT 1
+tap ENV
 expect trk 3
 expect page Filter
 knob 3 ltype wave
@@ -160,7 +170,14 @@ reboot
 wait 400
 expect modview 0
 tap GLO
-turn SELECT 8
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 row MOD VIEW

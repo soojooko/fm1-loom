@@ -6,6 +6,8 @@ turn: the upper row) and `page_footer` (what the keys and buttons do: the lower 
 history (the commit before the removal); this is the text, for a cheat sheet. `|` separates the parts of a row; a
 part starts with the control's name (WHITE and BLACK are the white and black keys, KEYS all of them).
 
+**Controls changed on 2026-12-07 (branch `controls-select-algo`):** the page buttons now go to their next page when pressed on one of their pages, SELECT steps the tracks, and ALGO changes the engine on the Engine page (and a list row's value in a list). Below, `SELECT page` means "press the button again", `ALGO track` means `SELECT track`, and the "EDIT held: ALGO change engine" line is gone. The texts the screen reader speaks in the code were updated to match.
+
 Which row a part sat in was chosen by width, so the split below is by source, not by exact position on the screen.
 
 ## Encoder row (`enc_line`): what the three encoders turn

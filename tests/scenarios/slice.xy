@@ -4,7 +4,7 @@
 # tempo); "jungle" (16 slices, mono) on a sixteenth pattern; the keys by hand; the picture with the slice playing.
 # WAVs of each (tools/slice_renders.sh copies them into build/slice_renders/ with an index).
 wait 300
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 tap EDIT
 expect page Engine

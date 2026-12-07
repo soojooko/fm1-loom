@@ -3,7 +3,14 @@
 wait 300
 bpm 120
 tap GLO
-turn SELECT 8
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 row TEMPO

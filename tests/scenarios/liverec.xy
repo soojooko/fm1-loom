@@ -2,9 +2,8 @@
 # chords on the conductor land on its beat steps, a new chord replacing the step's old one; REC held while
 # playing records while held; REC held shows the record settings on the knobs, and a hold toggles nothing
 wait 300
-turn ALGO 8
+turn SELECT 8
 expect trk 9
-tap SEQ
 press REC
 tap PLAY
 release REC

@@ -1,9 +1,8 @@
 # recording on the first note: COUNT (REC held, knob 2) "on note": REC + PLAY waits, nothing moves, until a key;
 # that note lands on step 1 and the transport runs from there
 wait 300
-turn ALGO 1
+turn SELECT 1
 expect trk 2
-tap SEQ
 press REC
 turn K2 3
 wait 60

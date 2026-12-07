@@ -2,9 +2,8 @@
 # past bar 4 (the bars shown four at a time: 9-12 on bar 10); a step on bar 10 (its page taken then), its undo and redo
 # (steps 129-192: the undo keeps them on a page of the pool), and the pattern saved and loaded
 wait 300
-tap SEQ
 wait 50
-turn ALGO 1
+turn SELECT 1
 wait 50
 expect trk 2
 turn K2 48
@@ -35,10 +34,10 @@ tap OCT+
 wait 50
 expect bar 10
 shot bar10.png
-turn SELECT 1
+tap SEQ
 wait 50
 shot bars9to12.png
-turn SELECT -1
+tap SEQ
 wait 50
 tapkey w4
 wait 50

@@ -9,7 +9,7 @@ tapkey w12
 tapkey b1
 tapkey w4
 tapkey w12
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 press SEQ
 tapkey 7
@@ -51,7 +51,13 @@ wait 2200
 usbwavstop
 # USB AUDIO stereo (Setup's SEL list, two steps past follows knob): the master alone, channels 3..10 silent
 tap GLO
-turn SELECT 8
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 row USB AUDIO

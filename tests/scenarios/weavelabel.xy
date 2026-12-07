@@ -5,7 +5,6 @@ wait 300
 notes 2 1 1 4 100 C4
 track 2
 wait 100
-tap SEQ
 wait 400
 listen
 where
@@ -14,7 +13,7 @@ said P1
 unsaid woven
 tap ARP
 wait 100
-turn SELECT 1
+tap ARP
 wait 100
 expect page Weave
 # a white key with no weave set: T2 with its own pattern
@@ -34,7 +33,7 @@ wait 400
 # PLAYS on WEAVE: not named
 tap ARP
 wait 100
-turn SELECT 1
+tap ARP
 wait 100
 expect page Weave
 turn K4 1
@@ -49,7 +48,7 @@ unsaid woven T2
 # PLAYS always again, then no weave
 tap ARP
 wait 100
-turn SELECT 1
+tap ARP
 wait 100
 expect page Weave
 turn K4 -1
@@ -61,7 +60,7 @@ wait 600
 said woven T2 P5
 tap ARP
 wait 100
-turn SELECT 1
+tap ARP
 wait 100
 expect page Weave
 tapkey b1

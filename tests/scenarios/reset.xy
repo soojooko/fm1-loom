@@ -6,7 +6,11 @@ wait 300
 listen
 # the master filter: the melodic group's to a low-pass, then HOME + KNOB 2: off
 tap GLO
-turn SELECT 5
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Master_filter
 spin K2 -20
 expect mst.melf 44
@@ -27,7 +31,7 @@ spin K4 -3
 release HOME
 expect mst.fres 0
 # Master out's comp: a new project's 30
-turn SELECT 1
+tap GLO
 expect page Master_out
 spin K3 20
 expect mst.comp 50
@@ -39,8 +43,10 @@ said comp
 # Mix: T2's pan back to the centre, its level to its default
 tap GLO
 tap GLO
+tap GLO
+tap GLO
 expect page Mix
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 spin K3 30
 expect par2.pan 94
@@ -85,7 +91,10 @@ expect tempo 123
 # the centre catch: the drums' filter from 65 down a detent at a time: 64, held for two, then on
 tap GLO
 tap GLO
-turn SELECT 5
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Master_filter
 mst dfilt 65
 spin K1 -1
@@ -118,6 +127,9 @@ midi BA 1E 41
 wait 20
 expect mst.dfilt 65
 # a pan: through the centre, held two detents
+tap GLO
+tap GLO
+tap GLO
 tap GLO
 tap GLO
 expect page Mix

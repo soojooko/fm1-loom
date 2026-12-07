@@ -1,7 +1,7 @@
 # REC held while playing, on a sound page: the knobs turn and are recorded (motion punched in, as keys punch in
 # notes); let go, they no longer record. On Steps, REC held keeps the record settings; stopped, everywhere
 wait 300
-spin ALGO 1
+spin SELECT 1
 expect trk 2
 tap EDIT
 expect page Engine

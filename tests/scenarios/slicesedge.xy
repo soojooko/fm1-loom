@@ -5,7 +5,7 @@
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 param 3 0 7
 param 3 1 17
@@ -33,7 +33,7 @@ wait 300
 expect pages 3
 param 3 2 4
 expect pages 4
-turn SELECT 1
+tap EDIT
 expect page Slices
 lock 3 1 1 e2 1
 tap PLAY
@@ -57,14 +57,14 @@ wait 50
 tap EDIT
 wait 1500
 listen
-turn SELECT 1
+tap EDIT
 wait 400
 shot lock_play.png
 said step 1, Play
-turn SELECT 1
+tap EDIT
 wait 400
 said step 1, Play 2
-turn SELECT 1
+tap EDIT
 wait 400
 said step 1, Engine
 unsaid Slices
@@ -93,7 +93,7 @@ tap HOME
 param 3 2 3
 expect page Engine
 param 3 2 4
-turn SELECT 1
+tap EDIT
 expect page Slices
 param 3 2 3
 wait 20
@@ -101,7 +101,7 @@ expect page Engine
 expect pages 3
 spin K2 1
 expect pages 4
-turn SELECT 1
+tap EDIT
 expect page Slices
 undo
 wait 20
@@ -109,13 +109,13 @@ expect par3.2 3
 expect page Engine
 redo
 wait 20
-turn SELECT 1
+tap EDIT
 expect page Slices
 param 3 0 10
 wait 20
 expect page Engine
 expect pages 4
-turn SELECT 1
+tap EDIT
 expect page Sub
 param 3 0 7
 param 3 1 17
@@ -123,28 +123,31 @@ param 3 2 4
 param 3 brain 0
 wait 20
 tap EDIT
-turn SELECT 1
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Slices
 # EDIT held + ALGORITHM: the next engine (kit) has no page two, the one after does
 param 2 0 10
-turn ALGO -1
+turn SELECT -1
 expect trk 2
 wait 20
 expect page Engine
-turn SELECT 1
+tap EDIT
 expect page Sub
 tap EDIT
-turn ALGO 1
-expect trk 3
-turn SELECT 1
-expect page Slices
-turn ALGO 6
-wait 20
-expect page Engine
-turn ALGO -6
-expect trk 3
+tap EDIT
 tap EDIT
 turn SELECT 1
+expect trk 3
+tap EDIT
+expect page Slices
+turn SELECT 6
+wait 20
+expect page Engine
+turn SELECT -6
+expect trk 3
+tap EDIT
 expect page Slices
 wait 1500
 listen
@@ -158,7 +161,6 @@ param 3 2 4
 param 3 brain 0
 # ---- zoom: one detent of START each time, of 16384 samples (1/128 of the picture): 128, 64, 32, 16, 8
 tap EDIT
-turn SELECT 1
 turn K1 2
 expect sel 3
 expect cut 3 3 6144
@@ -187,7 +189,7 @@ turn K1 1
 expect zoom 16
 tap SEQ
 tap EDIT
-turn SELECT 1
+tap EDIT
 expect zoom 16
 # ---- a missing sample, one under 128 samples: "-", edits refused; 200: shown, none can be made; 300: START FROM 4 first
 param 3 1 40
@@ -327,7 +329,10 @@ wait 600
 said start 6.042 s
 # ---- OCT elsewhere is as it was: Play (the keys' octave, a key held or not), Steps' bars
 tap EDIT
-turn SELECT 2
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Play
 key 2 down
 wait 40

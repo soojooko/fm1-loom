@@ -1,20 +1,33 @@
-# EDIT held: ALGORITHM changes the engine (not the track); undo brings the old engine back
+# The Engine page: ALGORITHM changes the engine (no EDIT hold: 2026-12-07), not the track; undo brings the old engine
+# back. With EDIT held ALGORITHM moves through EDIT's pages instead, the engine kept; on any other page it does nothing
+# (SELECT steps the tracks)
 wait 300
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 param 2 engine 0
 tap EDIT
 expect page Engine
-press EDIT
 turn ALGO 1
 expect trk 2
 expect par2.engine 1
 wait 1200
 turn ALGO 1
 expect par2.engine 2
-release EDIT
-expect page Engine
 press HOME
 tap REC
 release HOME
+expect par2.engine 1
+# EDIT held: the pages, not the engine
+press EDIT
+turn ALGO 1
+turn ALGO -1
+release EDIT
+expect page Engine
+expect par2.engine 1
+# on Steps ALGORITHM is free: no track, no engine
+tap SEQ
+expect page Steps
+turn ALGO 1
+turn ALGO -1
+expect trk 2
 expect par2.engine 1

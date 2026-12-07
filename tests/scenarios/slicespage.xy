@@ -7,7 +7,7 @@
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 param 3 0 7
 param 3 1 17
@@ -23,7 +23,7 @@ expect pages 4
 expect page Engine
 wait 1500
 listen
-turn SELECT 1
+tap EDIT
 wait 400
 expect page Slices
 expect sel 1
@@ -34,16 +34,19 @@ where
 said slice 1 of 5, start 0.000 s, fine 0, zoom x1
 where
 wait 100
-said hold a key, OCT+ splits, OCT- merges. SELECT: page. PRESETS: slice.
-turn SELECT 1
+said hold a key, OCT+ splits, OCT- merges. EDIT: next page. PRESETS: slice.
+tap EDIT
 expect page Play
-turn SELECT 1
+tap EDIT
 expect page Play_2
-turn SELECT 1
+tap EDIT
 expect page Engine
-turn SELECT -1
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Play_2
-turn SELECT -2
+tap EDIT
+tap EDIT
 expect page Slices
 wait 500
 said Slices
@@ -664,7 +667,7 @@ param 4 brain 0
 cuts 4 even 4
 turn K1 9
 expect sel 5
-turn ALGO 1
+turn SELECT 1
 expect trk 4
 expect page Slices
 expect sel 4
@@ -673,7 +676,7 @@ expect cutsrc 4 track
 expect cut 4 4 12416
 expect cut 3 4 8192
 expect cut 3 5 12288
-turn ALGO -1
+turn SELECT -1
 expect trk 3
 expect page Slices
 expect sel 5
@@ -685,7 +688,7 @@ key 2 down
 wait 40
 expect sel 3
 # (the track changed under a held key: OCT is the keys' octave there)
-turn ALGO 1
+turn SELECT 1
 tap OCT+
 expect cuts 4 4
 expect cuts 3 5
@@ -693,9 +696,9 @@ tap OCT-
 key 2 up
 wait 100
 expect keysheld 0
-turn ALGO -1
+turn SELECT -1
 # ---- no lane left: refused in the usual words, and nothing changes; with its own lane edits go on
-turn ALGO 1
+turn SELECT 1
 tap SEL
 row USE SAMPLE'S SLICES
 tap SEL
@@ -716,7 +719,7 @@ wait 100
 expect cuts 4 8
 expect cutsrc 4 even
 expect lanes 96
-turn ALGO -1
+turn SELECT -1
 turn K1 9
 spin K2 1
 expect cut 3 5 12672
@@ -744,7 +747,7 @@ expect cut 3 5 12672
 expect cutsrc 3 track
 expect cut 4 2 2048
 tap EDIT
-turn SELECT 1
+tap EDIT
 expect page Slices
 expect sel 1
 wait 1500

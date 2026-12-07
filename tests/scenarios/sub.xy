@@ -3,17 +3,17 @@
 # Osc 2 (tests/scenarios/editpages.xy has every engine's pages). The screen reader says them; another engine, or
 # another track, takes the page away
 wait 300
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 knob 3 engine jacquard
 tap EDIT
 expect page Engine
-turn SELECT 1
+tap EDIT
 expect page Play
-turn SELECT 1
+tap EDIT
 expect page Play_2
 expect par3.oct 2
-turn SELECT 1
+tap EDIT
 expect page Engine
 # knit: osc 2 in unison and off
 knob 3 engine knit
@@ -21,13 +21,18 @@ expect par3.engine 0
 expect par3.x1 64
 expect par3.x2 0
 listen
-turn SELECT 3
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Levels
 wait 400
 said Levels
 shot sub_off.png
 # the interval, on Osc 2: the screen reader says it
-turn SELECT -2
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Osc_2
 spin K1 7
 expect par3.x1 71
@@ -39,7 +44,8 @@ spin K1 60
 expect par3.x1 88
 spin K1 -17
 expect par3.x1 71
-turn SELECT 2
+tap EDIT
+tap EDIT
 expect page Levels
 spin K1 50
 expect par3.x2 50
@@ -60,34 +66,41 @@ wait 200
 expect voices 1
 key 7 up
 wait 300
-turn SELECT 1
+tap EDIT
 expect page Play
-turn SELECT -1
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Levels
 # another track (jacquard: no Levels page): back to the button's first page
-spin ALGO 1
+spin SELECT 1
 expect trk 4
 expect page Engine
-spin ALGO -1
+spin SELECT -1
 expect trk 3
-turn SELECT 3
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Levels
 # another engine on the Levels page (jacquard): back to Engine, three pages
 knob 3 engine jacquard
 expect page Engine
-turn SELECT 1
+tap EDIT
 expect page Play
-turn SELECT 1
+tap EDIT
 expect page Play_2
-turn SELECT 1
+tap EDIT
 expect page Engine
 # rayon: Sub second, its fall, floor, keyscale
 knob 3 engine rayon
-turn SELECT 1
+tap EDIT
 expect page Sub
 wait 400
 said Sub, page 2 of 5
 spin K1 30
 expect par3.x1 30
-turn SELECT 2
+tap EDIT
+tap EDIT
 expect page Play

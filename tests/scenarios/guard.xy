@@ -14,7 +14,12 @@ expect voices 3
 load 82
 wait 1000
 tap GLO
-turn SELECT 6
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 wait 100
 listen
 where

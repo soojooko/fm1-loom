@@ -6,12 +6,13 @@ notes 2 1 1 1 100 C4
 notes 2 1 3 1 100 E4
 notes 2 1 5 1 100 G4
 notes 2 1 7 1 100 B4
-turn ALGO 1
+turn SELECT 1
 tap ARP
-turn SELECT 2
+tap ARP
+tap ARP
 tapkey b0
 turn K3 2
-turn ALGO 9
+turn SELECT 9
 expect trk 13
 tap EDIT
 wait 50

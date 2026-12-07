@@ -2,15 +2,15 @@
 # stopped at Play and Play 2 was out of reach (pages.c group_n, 2026-11-27)
 wait 300
 knob 2 engine tartan
-spin ALGO 1
+spin SELECT 1
 expect trk 2
 tap EDIT
 expect page Engine
-turn SELECT 1
+tap EDIT
 expect page Voices
-turn SELECT 1
+tap EDIT
 expect page Morph
-turn SELECT 1
+tap EDIT
 expect page Play
-turn SELECT 1
+tap EDIT
 expect page Play_2

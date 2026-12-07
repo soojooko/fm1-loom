@@ -11,7 +11,7 @@ param 12 s1x1 8
 wait 100
 expect fxroom1 1
 expect fxroom2 1
-spin ALGO 1
+spin SELECT 1
 expect trk 2
 tap FX
 expect page Insert_1
@@ -61,7 +61,6 @@ wait 100
 # FX I's delay off: its 24 blocks free, the delay offered on the track
 param 11 ctype 0
 wait 100
-tap FX
 expect page Insert_1
 tap SEL
 row delay
@@ -81,10 +80,9 @@ preset 3 dub_chord
 wait 100
 expect par3.itype 16
 expect room3.2 0
-spin ALGO 1
+spin SELECT 1
 expect trk 3
 tap FX
-turn SELECT 1
 expect page Insert_2
 wait 40
 shot pool_not_playing.png

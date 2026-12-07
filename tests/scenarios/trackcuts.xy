@@ -6,7 +6,7 @@ wait 300
 samples build/gen/cuts_bank.bin
 projnew
 undosize 2618
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 param 3 0 7
 param 3 1 18
@@ -174,7 +174,6 @@ redo
 expect cuts 3 6
 expect cut 3 2 1024
 # a sound's or a pattern's change, and its undo, leave them; the stage is then that change's
-tap EDIT
 spin K3 5
 expect par3.3 69
 undo
@@ -221,11 +220,10 @@ param 4 3 64
 cuts 4 even 4
 expect cutlane 4 4
 expect cutlane 3 6
-tap EDIT
 tap SEL
 row COPY SOUND
 tap SEL
-turn ALGO 1
+turn SELECT 1
 expect trk 4
 wait 1200
 tap SEL
@@ -287,14 +285,14 @@ redo
 expect par4.1 17
 expect cutlane 4 6
 # from a track without points: this one's go, and come back
-turn ALGO 1
+turn SELECT 1
 expect trk 5
 param 5 0 7
 param 5 1 17
 tap SEL
 row COPY SOUND
 tap SEL
-turn ALGO -1
+turn SELECT -1
 expect trk 4
 wait 1200
 tap SEL
@@ -349,7 +347,7 @@ expect cut 3 6 12288
 expect lock 3 1 1 cut 30
 expect lanes 3
 # and it plays them (w3 is 6 over the root: slice 1 of 6), then the sample's own without (slice 2 of 5)
-spin ALGO 2
+spin SELECT 2
 tap EDIT
 key w3 down
 wait 30
@@ -419,7 +417,7 @@ expect lanes 2
 samples build/gen/cuts_full.bin
 expect user 32
 projnew
-spin ALGO 2
+spin SELECT 2
 param 3 0 7
 param 3 1 48
 param 3 2 4

@@ -13,7 +13,6 @@ tap SEL
 wait 100
 tap SEL
 wait 200
-tap GLO
 tap SEL
 expect listopen 1
 wait 1000

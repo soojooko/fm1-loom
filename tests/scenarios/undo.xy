@@ -1,7 +1,7 @@
 # undo (HOME + REC) and redo (HOME + PLAY) of more than a pattern's notes: a track's sound (a knob, PRESETS), the master,
 # the song; a pattern's step with its locks
 wait 300
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 tap EDIT
 param 2 e1 40
@@ -23,7 +23,7 @@ tap REC
 release HOME
 expect par2.e1 40
 # a step on the pattern, undone: gone; redone: back
-turn ALGO -1
+turn SELECT -1
 expect trk 1
 tap SEQ
 tapkey w0

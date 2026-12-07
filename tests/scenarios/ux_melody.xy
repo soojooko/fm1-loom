@@ -1,6 +1,6 @@
 # UX flow B: a melody on T2 without leaving the Steps page
 wait 300
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 wait 60
 shot b01_t2_steps.png

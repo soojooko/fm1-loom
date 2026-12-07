@@ -13,8 +13,7 @@ pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
 listen
-tap SEQ
-spin ALGO 11
+spin SELECT 11
 wait 600
 expect trk 14
 expect page Lanes
@@ -102,7 +101,11 @@ tap SEL
 wait 100
 expect page Lanes
 tap GLO
-turn SELECT 5
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Master_filter
 spin K3 -10
 wait 100
@@ -223,12 +226,12 @@ expect modshape 1 2 0
 expect modglide 1 2 0
 wait 100
 # ALGORITHM: lane 1 back, then past it to WEAVE (the tracks), and back to the MOD track
-spin ALGO -1
+spin SELECT -1
 expect trk 14
 expect page Lanes
-spin ALGO -1
+spin SELECT -1
 expect trk 13
-spin ALGO 1
+spin SELECT 1
 expect trk 14
 expect page Lanes
 # REC held while playing: KNOB 4 (lane 1: cutoff) written on the steps as they play (three values before: 1, 5, 9; a

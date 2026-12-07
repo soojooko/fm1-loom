@@ -15,7 +15,7 @@ spin K1 15
 expect par1.d2.decay 87
 wait 40
 shot kit_key_env_shaped.png
-turn SELECT 1
+tap ENV
 expect page Filter
 wait 40
 shot kit_key_filter_off.png
@@ -42,12 +42,12 @@ tap SEL
 wait 40
 shot kit_key_filter_list.png
 tap HOME
-turn SELECT 1
+tap ENV
 wait 40
 shot kit_env.png
 spin K4 20
 expect par1.12 84
-turn SELECT 1
+tap ENV
 wait 40
 shot kit_filter.png
 turn PRESET 1
@@ -56,7 +56,7 @@ wait 40
 shot kit_filter_off.png
 turn PRESET 1
 expect par1.21 5
-turn SELECT 1
+tap ENV
 expect page Envelope
 # a beat with the shaped snare, recorded
 tap SEQ
@@ -87,10 +87,11 @@ shot kit_lock_steps.png
 # the sample model on key 11 (fm's): the factory piano, its pitch, reversed
 tap EDIT
 tapkey b10
-turn SELECT 1
+tap EDIT
 turn K1 1
 expect par1.d11.model 10
-turn SELECT -1
+tap EDIT
+tap EDIT
 spin K1 5
 expect par1.d11.k1 5
 spin K4 1
@@ -102,9 +103,8 @@ wait 40
 shot kit_sample_key_list.png
 tap HOME
 # the sample engine on track 3: its presets (PRESETS turns them), notes, the picture
-spin ALGO 2
+spin SELECT 2
 expect trk 3
-tap EDIT
 param 3 0 6
 turn PRESET 1
 expect par3.0 6

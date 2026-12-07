@@ -22,7 +22,11 @@ expect mlive.dfilt <53
 expect mlive.dfilt >47
 # Master filter (GLO, SELECT 5 from Mix): KNOB 1 the drums' filter as it plays, its own (64, off) a tick
 tap GLO
-turn SELECT 5
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Master_filter
 expect knobnum1 <53
 expect knobtick1 65
@@ -32,7 +36,7 @@ shot modknob_mfilt.png
 track 2
 expect trk 2
 tap ENV
-turn SELECT 1
+tap ENV
 expect page Filter
 expect knobnum1 >60
 expect knobtick1 41
@@ -40,7 +44,9 @@ wait 100
 shot modknob_filter.png
 # MOD VIEW off (Setup): the knob's own again (the value playing a dot, as a lock's), no tick
 tap GLO
-turn SELECT 3
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 row MOD VIEW
@@ -49,7 +55,7 @@ wait 50
 tap HOME
 wait 50
 tap ENV
-turn SELECT 1
+tap ENV
 expect page Filter
 expect knobnum1 40
 expect knobtick1 0
@@ -62,7 +68,13 @@ tap HOME
 wait 50
 expect modview 1
 # the hand on the Master filter page: KNOB 1 from the value playing, not from its own (64, off)
-turn SELECT -3
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Master_filter
 spin K1 -2
 wait 50
@@ -71,7 +83,7 @@ expect mst.dfilt >20
 expect mlive.dfilt -1
 # T2's cutoff on its Filter page: the same
 tap ENV
-turn SELECT 1
+tap ENV
 expect page Filter
 spin K1 3
 wait 50

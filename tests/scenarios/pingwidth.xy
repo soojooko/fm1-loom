@@ -6,7 +6,7 @@ expect par11.s1x2 127
 expect par12.s1x2 48
 expect epar11.s1x2 127
 tap GLO
-turn SELECT 1
+tap GLO
 wait 40
 expect page FX_I
 tap SEL
@@ -19,7 +19,7 @@ wait 40
 expect par11.s1x2 107
 expect epar11.s1x2 107
 # FX II is the reverb: no WIDTH there (its second extra its damp)
-turn SELECT 1
+tap GLO
 wait 40
 expect page FX_II
 tap SEL

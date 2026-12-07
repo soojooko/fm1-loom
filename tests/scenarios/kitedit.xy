@@ -11,7 +11,7 @@ tapkey w5
 expect note 1 1 6 2
 tapkey w5
 expect note 1 1 6 0
-turn SELECT 1
+tap EDIT
 wait 40
 tapkey w7
 expect note 1 1 8 2
@@ -19,7 +19,8 @@ press EDIT
 tapkey w9
 release EDIT
 expect note 1 1 10 0
-turn SELECT -1
+tap EDIT
+tap EDIT
 wait 40
 key w11 down
 wait 100

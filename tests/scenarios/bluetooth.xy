@@ -5,7 +5,14 @@
 # off (no advertising, MIDI DEVICE refused) and audio on, both kept over a restart; a pairing's code in the header
 wait 1500
 tap GLO
-turn SELECT -2
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 wait 100
 expect page Setup
 shot bt_setup.png
@@ -83,7 +90,14 @@ reboot
 wait 2000
 expect ble 0
 tap GLO
-turn SELECT -2
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 wait 100
 shot bt_after_reboot.png
 listen

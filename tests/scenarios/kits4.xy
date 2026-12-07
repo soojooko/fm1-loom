@@ -7,7 +7,7 @@ param 2 0 8
 param 3 0 8
 wait 20
 expect kitsilent 0
-spin ALGO 3
+spin SELECT 3
 expect trk 4
 tap EDIT
 expect page Engine
@@ -22,7 +22,14 @@ said T4 SILENT
 wait 2200
 shot kit4_silent.png
 tap GLO
-turn SELECT 8
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 row THEME

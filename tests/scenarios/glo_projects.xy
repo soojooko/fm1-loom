@@ -46,7 +46,6 @@ tap SEL
 wait 200
 expect projslot 2
 # an empty slot: a new project there, asked first
-tap GLO
 tap SEL
 row PROJ 3
 tap SEL

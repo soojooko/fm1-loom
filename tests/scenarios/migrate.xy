@@ -31,7 +31,7 @@ scene 2
 wait 40
 expect mute 0
 scene 1
-turn SELECT 1
+tap HOME
 expect page Song
 turn K1 -5
 tap PLAY
@@ -195,7 +195,7 @@ tap SEL
 wait 40
 expect par1.d2.model 12
 # a user preset keeps the Mod page now (presets format 13): saved, restarted, loaded
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 param 3 ksync 1
 param 3 ksweep 30
@@ -374,7 +374,7 @@ expect par8.s2mix 100
 param 1 ctype 0
 param 1 itype 0
 expect trk 7
-turn ALGO -6
+turn SELECT -6
 expect trk 1
 tap EDIT
 tap SEL
@@ -405,7 +405,7 @@ param 8 ctype 2
 param 8 s1k3 99
 tap SEQ
 expect page Steps
-turn ALGO 7
+turn SELECT 7
 expect trk 8
 usersave 8 5
 projsave 1 v28_test
@@ -429,7 +429,7 @@ param 1 itype 0
 param 1 s1k3 0
 expect page Steps
 expect trk 8
-turn ALGO -7
+turn SELECT -7
 expect trk 1
 tap EDIT
 tap SEL

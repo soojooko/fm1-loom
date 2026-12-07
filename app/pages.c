@@ -96,7 +96,7 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
                       (ab * (16u - s) + bb * s) / 16u);
 }
 
-/* the pages (the spec's Buttons table): a button opens its first page; SELECT turns them. EDIT: the engine
+/* the pages (the spec's Buttons table): a button opens its first page, and goes on to the next each time it is pressed on one of them. EDIT: the engine
  * (a drum track: the shown key's knobs) and Play (a drum track: the key's model, random, pan, volume); ENV: the
  * envelope, the filter, the filter envelope (a drum track: the shown key's envelope and filter, then the kit's
  * envelope and the kit's bus filter: four pages); FX: the track's own: its two inserts (a kit's on the whole
@@ -299,7 +299,7 @@ static struct {
                                                       * and whether the press made the scene (a copy) */
     uint32_t sig[6];
     uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
-    uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
+    uint8_t mod_lane;                                /* the lane picked (SELECT), of the pattern's */
     uint16_t mod_tap;                                /* the step last tapped + 1 (KNOB 4 sets its value with no step
                                                       * held: mod_tap_step) and its lane (a pool index + 1) */
     uint8_t mod_tap_l;
@@ -2984,7 +2984,7 @@ static void page_footer(char *t)
         return;
     }
     if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[page_group(ui.page)].btn == B_EDIT && !is_aux(trk)) {
-        s_cat(t, "KEYS play");                       /* (EDIT held on its pages: ALGORITHM turns the engine, enc_line) */
+        s_cat(t, "KEYS play");                       /* (EDIT held on its pages: a kit's keys play, not write steps) */
         return;
     }
     switch (ui.page) {
@@ -2994,8 +2994,8 @@ static void page_footer(char *t)
                 s_cat(t, ui.knote[i] & 0x80 ? "WHITE mute a sound|let go when done" : "WHITE mute a sound|let go to mute the kit");
                 return;
             }
-        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at pattern end|BLACK mute|ALGO track|OCT "
-                                                   : "WHITE cue scene, tap twice to jump|BLACK mute|ALGO track|OCT "),
+        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at pattern end|BLACK mute|SELECT track|OCT "
+                                                   : "WHITE cue scene, tap twice to jump|BLACK mute|SELECT track|OCT "),
               ui.scene_pg ? "1-16" : "17-32");          /* (the scenes OCT puts on the keys) */
         break;
     case P_SONG:
@@ -3005,9 +3005,9 @@ static void page_footer(char *t)
         if (trk == AUX_WEAVE && steps_page(ui.page))
             s_cat(t, ui.wv_step < WV_NSTEP ? "BLACK 1-10 choose tracks|WHITE set end" : "WHITE tap to add, again to clear");
         else if (!is_seqt(trk))
-            s_cat(t, "ALGO choose another track");
+            s_cat(t, "SELECT choose another track");
         else if (ui.lockpg)
-            s_cat(t, "KNOBS lock|SELECT page|SEL hold and turn to clear");
+            s_cat(t, "KNOBS lock|EDIT ENV FX LFO next page|SEL hold and turn to clear");
         else if (ui.trickpg)
             s_cat(t, "KNOB 1 3 trick|KNOB 2 4 value");
         else if (ui.chordmode && ui.page == P_STEPS)
@@ -3125,20 +3125,17 @@ static void enc_line(char *t)
         s_cat(t, ui.page == P_ARRANGE ? "SELECT tempo|PRESET scene|KNOB 1 fine tempo" : "SELECT tempo|PRESET scene|KNOBS reset");
         return;
     }
-    if ((ui.btn >> B_EDIT & 1u) && PAGE_BTN[g].btn == B_EDIT && !is_aux(trk)) {   /* EDIT held: ALGORITHM turns the
-                                                      * engine (ui.c; a tester didn't find it, 2026-12-04) */
-        s_cat(t, n > 1 ? "SELECT page|ALGO change engine" : "ALGO change engine");
+    if (p == P_ARRANGE)                              /* (SELECT track: with its own hints, page_footer) */
         return;
-    }
-    if (p == P_ARRANGE)                              /* (ALGO track: with its own hints, page_footer) */
-        return;
-    if (n > 1)                        /* SELECT names what it turns to where that is the point of the page */
-        e = s_cat(t, p == P_CHARACTER ? "SELECT insert 2" : p == P_INSERT ? "SELECT sends" : p == P_SENDS ? "SELECT throws" : p == P_ENV ? "SELECT filter"
-                     : p == P_LFO ? "SELECT more knobs" : "SELECT page");
+    if (n > 1)                        /* the group's button again: its next page (named where that is the point of the page) */
+        e = s_cat(s_cat(t, BTN_LABEL[PAGE_BTN[g].btn]), p == P_CHARACTER ? " insert 2" : p == P_INSERT ? " sends" : p == P_SENDS ? " throws"
+                     : p == P_ENV ? " filter" : p == P_LFO ? " more knobs" : " next page");
     if (p != P_SONG && p != P_THROWS && p < P_MASTER && !sl_page())   /* (Slices: no room; Arrange: its chip) */
-        e = s_cat(e, *t ? "|ALGO track" : "ALGO track");
+        e = s_cat(e, *t ? "|SELECT track" : "SELECT track");
     if (p == P_MOD)
-        e = s_cat(e, *t ? "|ALGO lane, track" : "ALGO next lane or track");
+        e = s_cat(e, *t ? "|SELECT lane, track" : "SELECT next lane or track");
+    if (p == P_ENGINE && !is_aux(trk))               /* (the Engine page's own knob, no EDIT hold: 2026-12-07) */
+        e = s_cat(e, *t ? "|ALGO engine" : "ALGO engine");
     {
         const char *a = p == P_ARRANGE ? "scene" : p == P_SONG ? "slot"
                         : steps_page(p) && is_drum(trk) ? "sound"
@@ -3189,7 +3186,7 @@ static uint32_t ctl_len(const char *s)
                   PG(P_CHARACTER) | PG(P_INSERT) | PG(P_LFO) | PG(P_LFO2))
 static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; } CARD[] = {
     {B_SEQ, PG(P_MOD), "MOD lanes", "Each lane moves a knob over the pattern's steps. Tap a step for",
-     "a value, or hold it and turn KNOB 4. SEL adds lanes, ALGO switches."},
+     "a value, or hold it and turn KNOB 4. SEL adds lanes, SELECT picks."},
     {B_SEQ, PG_ANY, "Steps", "The white keys are the bar's 16 steps. Hold SEQ and play notes,",
      "then press steps to write them. Hold several to edit them all."},
     {B_EDIT, PG_STEPS, "Lock", "Hold a step and press EDIT, ENV, FX or LFO to edit that step.",
@@ -3197,14 +3194,14 @@ static const struct { uint8_t btn; uint64_t pages; const char *title, *l1, *l2; 
     {B_EDIT, PG_SLICES, "Slices", "Press a key or turn PRESETS to choose a slice.",
      "Hold its key and press OCT+ to split it, OCT- to merge it back."},
     {B_EDIT, PG_ANY, "Engine", "Press PRESET for the next sound.",
-     "Hold EDIT to play the keys. Turn ALGORITHM to change the engine."},
+     "ALGORITHM picks the engine; with EDIT held, the page."},
     {B_ENV, PG(P_MENV1) | PG(P_MENV2), "Mod env", "Moves one setting of the sound from the start of each note.",
      "Press SEL to set the target, sustain and loop."},
     {B_ENV, PG_ANY, "Envelope", "Amp envelope, filter, filter envelope, two mod envelopes.",
      "On Filter, PRESET changes its type. Kit sound pages come first."},
     {B_FX, PG_ANY, "Effects", "Insert 1 and 2, Sends and Throws. Keys play throws.",
      "Press PRESET for the next effect, SEL to list them all."},
-    {B_LFO, PG_ANY, "LFO", "Turn KNOB 1 for the type and the others to shape it.", "Turn SELECT for two more knobs."},
+    {B_LFO, PG_ANY, "LFO", "Turn KNOB 1 for the type and the others to shape it.", "Press LFO again for two more knobs."},
     {B_ARP, PG_ANY, "Players", "Arp, strum, hold or random. Weave is last.",
      "Random: tap steps on or off. Hold one and press SEQ for the pool."},
     {B_ARP, PG_STEPS, "Tricks", "Hold a step and press ARP. Turn KNOB 1 and 3 to choose tricks,",
@@ -4541,7 +4538,7 @@ static void draw_steps_as(void)
         if (!begin_main(h))
             return;
         text_c(120, 40, &FONT_B, TRACK_NAME[trk], K_TEXT);
-        text_c(120, 62, &FONT_S, "has no steps. Turn ALGORITHM", K_DIM);
+        text_c(120, 62, &FONT_S, "has no steps. Turn SELECT", K_DIM);
         main_blit();
         return;
     }
@@ -6952,7 +6949,7 @@ static void draw_players(void)
     if (is_drum(trk)) {
         cv_text(12, 4, &FONT_B, "no player", K_DIM);
         cv_text(12, 24, F_CAP, "kit keys play sounds, so no arp or strum", K_DIM);
-        cv_text(12, LY(48, 40), LY(&FONT_S, F_CAP), "press SELECT to reach WEAVE", K_DIM);
+        cv_text(12, LY(48, 40), LY(&FONT_S, F_CAP), "press ARP to reach WEAVE", K_DIM);
         main_blit();
         return;
     }

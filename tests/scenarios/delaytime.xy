@@ -3,7 +3,7 @@
 # what plays where the line halves it
 wait 300
 tap GLO
-turn SELECT 1
+tap GLO
 wait 40
 expect page FX_I
 expect par11.camt 83

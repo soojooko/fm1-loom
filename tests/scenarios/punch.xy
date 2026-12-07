@@ -1,7 +1,9 @@
 # throws: FX's Throws page (its fourth) fires them from any track; on the THROW track the keys fire the groups too
 wait 200
 tap FX
-turn SELECT 3
+tap FX
+tap FX
+tap FX
 expect page Throws
 tap PLAY
 wait 500
@@ -12,7 +14,7 @@ shot punch_home.png
 key 0 up
 wait 100
 expect punch_drum 0
-spin ALGO 9
+spin SELECT 9
 expect trk 10
 tap EDIT
 key 1 down

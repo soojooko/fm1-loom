@@ -124,9 +124,9 @@ def main():
     os.makedirs(DIR, exist_ok=True)
     looks = []
     for large in (0, 1):
-        L = ["wait 300", "large %d" % large, "samples build/gen/cuts_sizes.bin", "projnew", "spin ALGO 2", "param 3 0 7",
+        L = ["wait 300", "large %d" % large, "samples build/gen/cuts_sizes.bin", "projnew", "spin SELECT 2", "param 3 0 7",
              "param 3 1 20", "param 3 2 4", "param 3 3 64", "param 3 4 127", "param 3 brain 0", "tap EDIT",
-             "turn SELECT 1", "expect page Slices", "expect large %d" % large, "wait 1500"]
+             "tap EDIT", "expect page Slices", "expect large %d" % large, "wait 1500"]
         n = 0
 
         def shot(pts, sel, zoom, play=None, wave=(loud(240001), 240000)):
@@ -172,7 +172,7 @@ def main():
             L += ["key 13 up", "wait 700", "cuts 3 clear", "wait 1200"]
         # Engine: the same slice, the same edits; an even count turned to custom keeps its even slice
         pts = list(LONG)
-        L += ["tap EDIT", "expect page Engine", "key 13 down", "wait 60"]
+        L += ["tap EDIT"] * 3 + ["expect page Engine", "key 13 down", "wait 60"]   # (round the rest of EDIT's four pages)
         shot(pts, None, 1, (LONG[6], LONG[7]))
         L.append("cuts 3 add 2")
         pts = split(pts, 1)
@@ -191,7 +191,7 @@ def main():
         shot([k * 8192 for k in range(8)], None, 1, None, None)
         L += ["samples build/gen/cuts_bank.bin"]
         shot(CUT, None, 1, None, (lambda i: 12000 if i > 2100 else i, 16384))
-        L += ["turn SELECT 1", "expect page Slices", "turn K1 -9", "turn K4 -9", "turn K1 4", "expect sel 5"]
+        L += ["tap EDIT", "expect page Slices", "turn K1 -9", "turn K4 -9", "turn K1 4", "expect sel 5"]
         zooms(CUT, 4, None)
         L += ["undo", "wait 10", "expect keysheld 0"]
         path = "%s/%s.xy" % (DIR, "large" if large else "regular")

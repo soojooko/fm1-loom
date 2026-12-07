@@ -1,6 +1,6 @@
 # a bass line on track 3 with components: a note from the keys, steps, a ramp, a chance, a lock, undo
 wait 200
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 tap EDIT
 expect page Engine

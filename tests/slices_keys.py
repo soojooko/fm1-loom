@@ -18,10 +18,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 HOST, DIR = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]
-START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "spin ALGO 2", "expect trk 3", "param 3 0 7",
-         "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO", "tap GLO", "turn SELECT 8",
+START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "spin SELECT 2", "expect trk 3", "param 3 0 7",
+         "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO"] + ["tap GLO"] * 8 + [
          "expect page Setup", "spin K3 1"]
-PAGE = ["tap EDIT", "turn SELECT 1", "expect page Slices"]
+PAGE = ["tap SEQ", "tap EDIT", "tap EDIT", "expect page Slices"]   # (a button again: its next page)
 COND = ["brainkey 62 on", "wait 40", "brainkey 62 off", "wait 40"]
 
 
@@ -74,11 +74,11 @@ def heard(job):
 
 EV = {
     "none": [], "OCT+, split": ["tap OCT+"], "OCT-, joined": ["tap OCT-"],
-    "OCT+ down at the release": ["press OCT+"], "SELECT": ["turn SELECT 1"], "EDIT": ["tap EDIT"], "SEQ": ["tap SEQ"],
+    "OCT+ down at the release": ["press OCT+"], "ALGO": ["turn ALGO 1"], "EDIT": ["tap EDIT"], "SEQ": ["tap SEQ"],
     "HOME": ["press HOME", "release HOME"], "GLO": ["tap GLO"], "FX": ["tap FX"], "Mix key": ["tap GLO", "tapkey b4"],
-    "track": ["turn ALGO 1"], "track and back": ["turn ALGO 1", "turn ALGO -1"], "kit track": ["turn ALGO -2"],
-    "conductor track": ["turn ALGO 6"], "THROW track": ["turn ALGO 7"], "WEAVE track": ["turn ALGO 8"],
-    "MOD track": ["turn ALGO 9"], "engine": ["param 3 0 2"], "engine, a kit": ["param 3 0 8"],
+    "track": ["turn SELECT 1"], "track and back": ["turn SELECT 1", "turn SELECT -1"], "kit track": ["turn SELECT -2"],
+    "conductor track": ["turn SELECT 6"], "THROW track": ["turn SELECT 7"], "WEAVE track": ["turn SELECT 8"],
+    "MOD track": ["turn SELECT 9"], "engine": ["param 3 0 2"], "engine, a kit": ["param 3 0 8"],
     "engine, MIDI": ["param 3 0 9"], "engine, EDIT held": ["press EDIT", "turn ALGO 1", "release EDIT"],
     "sample": ["param 3 1 18"], "no sample": ["param 3 1 40"], "bank": ["samples build/gen/cuts_sizes.bin"],
     "SLICES": ["param 3 2 3"], "preset": ["tap EDIT", "turn PRESET 1"], "Program Change": ["midi C2 05 00"],
@@ -97,8 +97,8 @@ EV = {
     "player random": ["knob 3 player 4"], "player off": ["knob 3 player 0"], "mono": ["knob 3 vmode 1"],
     "MIDI OUT off": ["knob 3 chan 0"], "conductor mode": ["knob 3 brain 1"], "chord": COND, "step record": ["tap REC"],
     "live record": ["tap PLAY", "press REC", "wait 60", "release REC"],
-    "the same note over MIDI": ["midi 92 39 64", "midi 82 39 00"], "octave on Play": ["turn SELECT 1", "tap OCT+"],
-    "octave and the keys 12 up": ["turn SELECT 1", "tap OCT+", "key w9 down", "wait 20", "key w9 up"],
+    "the same note over MIDI": ["midi 92 39 64", "midi 82 39 00"], "octave on Play": ["tap EDIT", "tap OCT+"],
+    "octave and the keys 12 up": ["tap EDIT", "tap OCT+", "key w9 down", "wait 20", "key w9 up"],
 }
 CLOCK = ("MIDI start", "MIDI start and stop")
 

@@ -2,7 +2,7 @@
 wait 300
 expect page Steps
 shot steps.png
-turn SELECT 1
+tap SEQ
 expect page Steps_2
 wait 40
 shot bar.png
@@ -10,7 +10,7 @@ tap HOME
 expect page Arrange
 wait 40
 shot arrange.png
-turn SELECT 1
+tap HOME
 expect page Song
 wait 40
 shot song.png
@@ -22,7 +22,7 @@ tap EDIT
 expect page Engine
 wait 40
 shot drum_engine.png
-turn SELECT 1
+tap EDIT
 expect page Sound
 wait 40
 shot drum_key.png
@@ -31,33 +31,35 @@ wait 40
 shot drum_key_list.png
 tap HOME
 tap EDIT
-turn SELECT 2
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Sends
 wait 40
 shot drum_sends.png
 tap ENV
 wait 40
 shot drum_envelope.png
-turn SELECT 1
+tap ENV
 expect page Filter
 wait 40
 shot drum_filter.png
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 tap EDIT
 wait 40
 shot engine.png
-turn SELECT 1
+tap EDIT
 wait 40
 shot play.png
 tap ENV
 wait 40
 shot envelope.png
-turn SELECT 1
+tap ENV
 expect page Filter
 wait 40
 shot filter.png
-turn SELECT 1
+tap ENV
 wait 40
 shot envelope2.png
 tap FX
@@ -73,22 +75,23 @@ tap SEL
 wait 40
 shot character_list.png
 tap HOME
-turn SELECT 1
+tap FX
 expect page Insert_2
 param 3 itype 1
 wait 40
 shot insert.png
 param 3 itype 0
-turn SELECT 1
+tap FX
 expect page Sends
 wait 40
 shot sends.png
 # FX: Insert 1, Insert 2, Sends, Throws (FX I and FX II are GLO's, after Mix); Sends' SEL list goes to them
-turn SELECT 1
+tap FX
 expect page Throws
-turn SELECT 1
+tap FX
 expect page Insert_1
-turn SELECT -2
+tap FX
+tap FX
 expect page Sends
 tap SEL
 expect listopen 1
@@ -97,7 +100,7 @@ tap SEL
 expect page FX_I
 wait 40
 shot fx_page1.png
-turn SELECT 1
+tap GLO
 expect page FX_II
 wait 40
 shot fx_page2.png
@@ -109,7 +112,7 @@ tap LFO
 spin K1 1
 wait 40
 shot lfo.png
-turn SELECT 1
+tap LFO
 wait 40
 shot lfo2.png
 spin K1 -1
@@ -117,10 +120,10 @@ tap ARP
 spin K1 1
 wait 40
 shot players.png
-turn SELECT 1
+tap ARP
 wait 40
 shot players2.png
-turn SELECT 1
+tap ARP
 wait 40
 shot players3.png
 spin K1 -1
@@ -128,14 +131,23 @@ spin K1 -1
 tap GLO
 expect page FX_II
 tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Mix
 wait 40
 shot mix.png
-turn SELECT 3
+tap GLO
+tap GLO
+tap GLO
 expect page Master_EQ
 wait 40
 shot master.png
-turn SELECT 1
+tap GLO
 expect page Master_FX
 turn PRESET 7
 expect mst.color 7
@@ -147,19 +159,19 @@ wait 40
 shot master_color_sampler.png
 turn PRESET -8
 expect mst.color 0
-turn SELECT 1
+tap GLO
 expect page Master_filter
 wait 40
 shot master_filter.png
-turn SELECT 1
+tap GLO
 expect page Master_out
 wait 40
 shot master3.png
-turn SELECT 1
+tap GLO
 expect page LFO
 wait 40
 shot glfo.png
-turn SELECT 1
+tap GLO
 expect page Setup
 wait 40
 shot setup.png
@@ -177,7 +189,7 @@ expect clock 0
 turn K2 1
 expect clock 2
 wait 40
-turn SELECT 1
+tap GLO
 expect page Debug
 wait 40
 shot status.png
@@ -200,36 +212,36 @@ tap HOME
 expect page Steps
 # the aux tracks' pages
 tap EDIT
-spin ALGO 6
+spin SELECT 6
 expect trk 9
 wait 40
 shot brain.png
-turn SELECT 1
+tap EDIT
 wait 40
 shot brain_routing.png
-spin ALGO 1
+spin SELECT 1
 wait 40
 shot punch.png
-spin ALGO 1
+spin SELECT 1
 expect trk 13
 wait 40
 shot weave_track.png
-spin ALGO 1
+spin SELECT 1
 expect trk 14
 expect page Lanes
 wait 40
 shot mod_track.png
-spin ALGO 1
+spin SELECT 1
 expect trk 1
 # the effects: GLO's FX I and FX II pages (not tracks on ALGORITHM)
 tap GLO
 tap GLO
 expect page Mix
-turn SELECT 1
+tap GLO
 expect page FX_I
 wait 40
 shot fx1.png
-turn SELECT 1
+tap GLO
 wait 40
 shot fx2.png
 shot fx2_lush.png

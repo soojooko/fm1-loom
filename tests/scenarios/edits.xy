@@ -34,7 +34,7 @@ expect mute 0
 scenedef 2 2
 scenedef 3 3
 song 1:1 2:1 3:1
-turn SELECT 1
+tap HOME
 expect page Song
 turn K1 -5
 tap PLAY
@@ -77,7 +77,7 @@ tap PLAY
 tap HOME
 step 2 1 1 60 100
 lock 2 1 1 e1 30
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 tap SEQ
 tap SEL
@@ -102,7 +102,7 @@ shot paste_list.png
 tap SEL
 expect note 2 2 1 60
 expect lane 2 2 e1 1
-turn ALGO -1
+turn SELECT -1
 expect trk 1
 tap SEL
 row PASTE
@@ -130,7 +130,7 @@ wait 40
 expect ask 0
 expect dirty 0
 # a track's MIDI OUT on its sound pages' SEL list (MIDI OUT, the last row): on in a new project, ALGORITHM sets it
-turn ALGO 1
+turn SELECT 1
 tap EDIT
 tap SEL
 row MIDI OUT
@@ -152,7 +152,7 @@ projnew
 step 2 1 1 60 100
 step 2 1 3 64 100
 lock 2 1 3 e1 30
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 tap SEQ
 tap SEL
@@ -192,13 +192,13 @@ wait 40
 expect note 2 1 8 67
 expect lane 2 1 e1 4
 # a kit's pattern is not pasted onto a synth's steps
-turn ALGO -1
+turn SELECT -1
 expect trk 1
 key w0 down
 tap SEL
 tap SEL
 key w0 up
-turn ALGO 1
+turn SELECT 1
 key w9 down
 tap SEL
 turn SELECT 1
@@ -210,8 +210,7 @@ expect note 2 1 10 0
 projnew
 step 2 1 1 60 100
 lock 2 1 1 e1 30
-turn ALGO 1
-tap SEQ
+turn SELECT 1
 tap SEL
 row DOUBLE PATTERN
 tap SEL
@@ -235,7 +234,7 @@ expect scene 1
 projnew
 tap SEQ
 tap HOME
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 turn K4 2
 wait 40
@@ -282,9 +281,8 @@ expect ktune1.1.2.1 3
 expect ktune1.1.1.1 0
 # SEQ held on Steps: OCT moves the pattern an octave (not the bar), PRESETS the track's sound (not its pattern)
 projnew
-turn ALGO 1
+turn SELECT 1
 expect trk 2
-tap SEQ
 press SEQ
 tapkey w0
 release SEQ
@@ -339,11 +337,11 @@ step 2 1 2 62 100
 lock 2 1 1 cut 30
 lock 2 1 2 cut 40
 lock 2 1 1 res 50
-turn ALGO 1
+turn SELECT 1
 tap SEQ
 key w0 down
 tap ENV
-turn SELECT 1
+tap ENV
 press SEL
 turn K1 1
 release SEL
@@ -352,7 +350,7 @@ wait 40
 expect lane 2 1 cut 1
 expect lane 2 1 res 1
 tap ENV
-turn SELECT 1
+tap ENV
 press SEL
 turn K1 1
 release SEL
@@ -370,7 +368,13 @@ expect lane 2 1 res 0
 # the shared LFO on a kit: a square a bar on T1's hat (white key 3) volume, from PLAY; off, the hat's own value back
 projnew
 tap GLO
-turn SELECT 7
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page LFO
 turn K1 5
 turn K3 63
@@ -401,10 +405,12 @@ projnew
 param 2 0 6
 param 2 e4 1
 param 2 x1 0
-turn ALGO 1
-tap EDIT
 turn SELECT 1
+tap EDIT
+tap EDIT
 expect page Loop
 turn K1 10
 expect par2.x1 10
+tap EDIT
+tap EDIT
 tap EDIT

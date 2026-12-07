@@ -1,9 +1,9 @@
 # chord mode on Steps (a melodic track): hold a step and tap SEQ, and the keys write that step's chord - its notes
 # only (its length stays) - on past the step's own release; OCT moves the keys' octave; the step written is the
 # one held, in the bar and pattern it was held in (another pattern picked meanwhile is not written); SEQ again
-# ends it, and so does leaving Steps (SELECT to Bar)
+# ends it, and so does leaving Steps (EDIT)
 wait 300
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 notes 2 1 1 4 100 60
 expect slen 2 1 16
@@ -47,10 +47,10 @@ tap SEQ
 wait 30
 key w0 up
 wait 30
-turn SELECT 1
+tap EDIT
 wait 60
-expect page Steps_2
-turn SELECT -1
+expect page Engine
+tap SEQ
 wait 60
 expect page Steps
 tapkey 11

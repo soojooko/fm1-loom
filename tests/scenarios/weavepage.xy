@@ -7,9 +7,9 @@ notes 2 1 1 1 100 C4
 notes 2 1 3 1 100 E4
 notes 2 1 5 1 100 G4
 notes 2 1 7 1 100 B4
-turn ALGO 1
-tap ARP
 turn SELECT 1
+tap ARP
+tap ARP
 wait 50
 expect page Weave
 shot wv_empty.png
@@ -27,9 +27,8 @@ steps 2 2
 expect note 2 2 1 48
 expect note 2 2 3 53
 expect trk 2
-turn ALGO 7
+turn SELECT 7
 expect trk 9
-tap ARP
 wait 50
 expect page Weave
 shot wv_cond.png

@@ -81,7 +81,6 @@ scenemute 2 ...x......
 song 1:3 2:2 3:3
 # scene 2 mutes the kit's fifth sound
 scene 2
-tap SEQ
 tap HOME
 expect page Arrange
 key b0 down

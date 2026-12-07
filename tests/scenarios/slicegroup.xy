@@ -4,7 +4,7 @@
 wait 300
 projnew
 wait 100
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 samples build/gen/breaks.bin
 param 3 0 7
@@ -37,8 +37,8 @@ peakreset
 wait 1500
 expect peak_db_max -66
 mst dfilt 64
-turn SELECT 1
-turn SELECT 1
+tap EDIT
+tap EDIT
 expect page Play_2
 listen
 turn K1 -1

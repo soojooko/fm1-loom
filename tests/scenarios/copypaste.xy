@@ -5,13 +5,13 @@ wait 300
 projnew
 # T2's sound onto T3 (its cutoff and name with it), undone: T3's own again (the new band's sound, cutoff 80)
 param 2 cut 20
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 tap EDIT
 tap SEL
 row COPY SOUND
 tap SEL
-turn ALGO 1
+turn SELECT 1
 expect trk 3
 listen
 tap SEL
@@ -28,7 +28,7 @@ expect par3.cut 80
 # T1's kick onto its snare
 param 1 d1.model 5
 param 1 d1.decay 40
-turn ALGO -2
+turn SELECT -2
 expect trk 1
 tapkey b0
 tap SEL
@@ -52,7 +52,9 @@ turn ALGO 1
 expect par1.d2.ftype 1
 row KIT FILTER
 tap HOME
-turn SELECT 3
+tap ENV
+tap ENV
+tap ENV
 tap SEL
 row SOUND FILTER
 row KIT FILTER
@@ -78,7 +80,7 @@ expect spat2.2 1
 expect spat1.2 1
 # a song slot duplicated after itself
 song 1:2 2:1
-turn SELECT 1
+tap HOME
 expect page Song
 expect songlen 2
 tap SEL

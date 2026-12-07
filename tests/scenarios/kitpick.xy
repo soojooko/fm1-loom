@@ -6,7 +6,6 @@ wait 300
 expect trk 1
 tap PLAY
 wait 200
-tap SEQ
 tapkey b1
 wait 20
 expect drumhits 1

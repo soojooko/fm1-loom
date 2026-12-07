@@ -2,7 +2,7 @@
 # the pattern a bar shorter; from the middle, the end and the start; the last bar cleared instead (the user, 2026-12-04). T2: five
 # bars (80 steps: its last bar on the second page), a note on each bar's step 1 (60, 62, 64, 65, 67), a lock on bar 3
 wait 300
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 pat 2 1 80
 step 2 1 1 60 100
@@ -11,7 +11,6 @@ step 2 1 33 64 100
 step 2 1 49 65 100
 step 2 1 65 67 100
 lock 2 1 35 cut 40
-tap SEQ
 wait 50
 expect plen2 80
 # the middle: bar 2 out, bars 3-5 move up (bar 3's note and lock to bar 2)

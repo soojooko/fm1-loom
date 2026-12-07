@@ -74,7 +74,6 @@ wait 40
 restore tests/fixtures/presets_v7.bkp
 expect restore_rc 0
 wait 300
-tap EDIT
 tap SEL
 row SAVE KIT
 wait 300

@@ -7,7 +7,7 @@ pat 2 1 32
 step 2 1 1 60 100
 step 2 1 17 64 100
 lock 2 1 1 e1 30
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 # scene 2: a copy of scene 1, the same patterns
 tap HOME
@@ -118,7 +118,14 @@ expect note 2 2 1 68
 projsave 1
 expect theme 2
 tap GLO
-turn SELECT 8
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 expect page Setup
 tap SEL
 row THEME
@@ -129,6 +136,7 @@ tap HOME
 expect theme 0
 expect sendnotes 0
 # SAVE TO its own slot (GLO's list): the settings reach the slot's header, kept over a restart
+tap GLO
 tap GLO
 tap SEL
 row SAVE TO

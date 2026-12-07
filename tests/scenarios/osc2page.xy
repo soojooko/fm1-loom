@@ -3,11 +3,11 @@
 # square .. pulse, set where the wave sits when the wave turns to one of those; "-" for the others). Another engine
 # has no such page; the values stay over a restart and in a user preset, a factory preset sets them back
 wait 300
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 knob 3 engine knit
 tap EDIT
-turn SELECT 1
+tap EDIT
 expect page Osc_2
 expect par3.o2wave 0
 expect par3.o2shape 0
@@ -53,13 +53,21 @@ said fine +12 ct
 wait 40
 shot osc2_square.png
 # Osc 2 is EDIT's second page: SELECT back to Engine, on to Mod and Levels
-turn SELECT -1
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Engine
-turn SELECT 2
+tap EDIT
+tap EDIT
 expect page Mod
-turn SELECT 1
+tap EDIT
 expect page Levels
-turn SELECT -2
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Osc_2
 # HOME held + a knob: that knob back to its default (the reset, 8fa0d89: osc 2's interval to unison; the old
 # shortcut to fine is gone)
@@ -94,13 +102,16 @@ preset 3 U3
 expect par3.o2wave 2
 # another engine: no Osc 2 page (on it: back to the first page)
 tap EDIT
-turn SELECT 1
+tap EDIT
 expect page Osc_2
 knob 3 engine rayon
 wait 40
 expect page Engine
 expect par3.o2wave 0
-turn SELECT 1
+tap EDIT
 expect page Sub
-turn SELECT 4
+tap EDIT
+tap EDIT
+tap EDIT
+tap EDIT
 expect page Engine

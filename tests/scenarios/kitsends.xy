@@ -5,7 +5,8 @@ expect trk 1
 tapkey b1
 expect par1.d2.send2 0
 tap FX
-turn SELECT 2
+tap FX
+tap FX
 expect page Sends
 wait 60
 shot kit_sends.png
@@ -26,16 +27,17 @@ wait 60
 shot kit_sends_key.png
 # EDIT's third page on a kit: Sends, the key's own (the same values as FX's)
 tap EDIT
-turn SELECT 2
+tap EDIT
+tap EDIT
 expect page Sends
 spin K2 4
 expect par1.d4.send2 4
 wait 60
 shot kit_edit_sends.png
 # from the WEAVE track, ARP goes back to the last track picked (as Mix's FX strips: ALGO passed T8 on the way)
-turn ALGO 1
+turn SELECT 1
 expect trk 2
-turn ALGO 9
+turn SELECT 9
 expect trk 13
 tap ARP
 expect trk 8

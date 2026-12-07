@@ -3,7 +3,7 @@
 # osc 2's pitch, then osc 1's width (an engine change sets them back: ui.c sound_reset)
 wait 300
 param 2 engine knit
-spin ALGO 1
+spin SELECT 1
 expect trk 2
 tap EDIT
 tap SEL

@@ -1701,7 +1701,7 @@ static void track_select(int t)
     if (ui.dsound >= DL_NSOUND)
         ui.dsound = 0;
 }
-/* ALGORITHM (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), every other
+/* SELECT (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), every other
  * page the tracks that play (T1-T8, the conductor, the throws, the weave) */
 static void track_step(int e)
 {
@@ -1710,7 +1710,7 @@ static void track_step(int e)
     const uint8_t *L = ui.page == P_MIX ? MIXT : SEQT;
     int N = ui.page == P_MIX ? 10 : 12, cur = mod_sel() && ui.page != P_MIX ? AUX_MOD : sel_trk(), i, d = e > 0 ? 1 : -1,
         n = e > 0 ? e : -e;
-    if (ui.page == P_MOD && mod_sel()) {         /* the MOD page: ALGORITHM through its lanes, then on to the tracks */
+    if (ui.page == P_MOD && mod_sel()) {         /* the MOD page: SELECT through its lanes, then on to the tracks */
         uint8_t ix[NMODL];
         int nl = mod_lanes_now(ix), at = ui.mod_lane < nl ? ui.mod_lane : nl - 1;
         if (nl && at + d >= 0 && at + d < nl) {
@@ -1748,7 +1748,7 @@ static void solo_end(void)
 /* the keys as a keyboard for the selected track (the play pages; Steps with SEQ held or while recording): they
  * play it and set what a step press writes; step record writes the cursor step */
 static void weave_key(int k, int on);           /* (below: the weave) */
-/* a sound page's own button held on its pages (EDIT on Engine...): the keys play, and ALGORITHM turns EDIT's engine */
+/* a sound page's own button held on its pages (EDIT on Engine...): the keys play (a kit's, not writing steps) */
 static int page_btn_held(int b)
 {
     return (ui.btn >> b & 1u) && PAGE_BTN[page_group(ui.page)].btn == b;
@@ -2099,7 +2099,7 @@ static void key_down(int k)
             engine_key(trk, b + 1, 1, 127);
             return;
         }
-        ui.kmode[k] = KM_IDLE;                   /* (the other tracks' black keys: nothing, ALGORITHM picks a track) */
+        ui.kmode[k] = KM_IDLE;                   /* (the other tracks' black keys: nothing, SELECT picks a track) */
         return;
     }
     if (p == P_MIX) {
@@ -2383,6 +2383,7 @@ static void bt_midi_set(int on);
 static void list_sel(void);
 static int save_project(int slot);
 static void save_user_preset(int slot);
+static void page_turn(int d);
 static void page_button(int b)
 {
     if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit) */
@@ -2391,6 +2392,20 @@ static void page_button(int b)
         ui.held = 0;
         return;
     }
+    for (uint32_t i = 0; i < NPAGE_BTN; i++)     /* 2026-12-07: a button pressed on one of its own pages goes on to the
+                                                  * next of them (SELECT no longer turns the pages), round to the first;
+                                                  * the track stays as it is (its page is already one it has) */
+        if (PAGE_BTN[i].btn == b) {
+            if (page_group(ui.page) == (int)i && group_n((int)i) > 1) {
+                page_turn(1);
+                ui.held = 0;
+                ui.trickpg = 0;
+                ui.lockpg = 0;
+                ui.chordmode = 0;
+                return;
+            }
+            break;
+        }
     if (mod_sel() && (b == B_ENV || b == B_FX || b == B_LFO || b == B_ARP))
         track_select(ui.last_inst);              /* (as the conductor's: the track played last) */
     if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX I and FX II are Mix's strips: elsewhere the instrument
@@ -2605,7 +2620,7 @@ static void arrange_knob(int k, int32_t e)
         undo_keep();
         tpat(trk)->groove = (int8_t)clampi(tpat(trk)->groove + e, -99, 99);
         mark_dirty();
-    } else if (is_seqt(trk))                     /* the selected track's pattern in this scene (ALGORITHM picks the track) */
+    } else if (is_seqt(trk))                     /* the selected track's pattern in this scene (SELECT picks the track) */
         pattern_pick(trk, cued_pat(trk) + (e > 0 ? 1 : -1));
 }
 static void song_knob(int k, int32_t e)
@@ -5173,6 +5188,60 @@ static void save_key(int k)
     }
     act_save_slot(w);
 }
+/* the lock editor (a step held, then EDIT, ENV, FX or LFO): its module's pages, the track's own, d on (round). The same
+ * button tapped again: the next (what SELECT did before 2026-12-07) */
+static void lock_page_turn(int d)
+{
+    int g = page_group(ui.lockpg - 1), f = PAGE_BTN[g].first, n = group_n(g), pg = ui.lockpg - 1 - f;
+    if (PAGE_BTN[g].btn == B_FX) {               /* the track's own: Character, Insert and Sends */
+        f = P_CHARACTER;
+        n = 3;
+        pg = ui.lockpg - 1 - f;
+    }
+    if (PAGE_BTN[g].btn == B_EDIT) {             /* EDIT's in the track's own order (knit: Osc 2 second) */
+        pg = grp_index(ui.lockpg - 1);
+        pg = ((pg < 0 ? 0 : pg + d) % n + n) % n;
+        ui.lockpg = (uint8_t)(grp_page(g, pg) + 1);
+    } else {
+        pg = ((pg + d) % n + n) % n;
+        ui.lockpg = (uint8_t)(f + pg + 1);
+    }
+}
+static uint8_t lock_pend;    /* that button down again (1 + it): its next page when let go, unless ALGORITHM was turned */
+/* a page button held down (the first of them), -1: none */
+static int held_page_btn(void)
+{
+    static const uint8_t PB[8] = {B_HOME, B_SEQ, B_EDIT, B_ENV, B_FX, B_LFO, B_ARP, B_GLO};
+    for (int i = 0; i < 8; i++)
+        if (ui.btn >> PB[i] & 1u)
+            return PB[i];
+    return -1;
+}
+/* a page button held and ALGORITHM turned (2026-12-07, on every page): d pages on through that button's, round both
+ * ways. From another button's page: to its group first (as a tap would), then on. A step held: the lock editor's pages
+ * only. The button's release then does nothing (btn_used) */
+static void held_page_turn(int b, int d)
+{
+    lock_pend = 0;
+    if (ui.held && steps_page(ui.page)) {
+        if (ui.lockpg && PAGE_BTN[page_group(ui.lockpg - 1)].btn == b)
+            lock_page_turn(d);
+        return;
+    }
+    lst.open = 0;
+    for (uint32_t i = 0; i < NPAGE_BTN; i++)
+        if (PAGE_BTN[i].btn == b) {
+            if (page_group(ui.page) != (int)i)
+                page_button(b);
+            break;
+        }
+    if (group_n(page_group(ui.page)) > 1)
+        page_turn(d);
+    ui.held = 0;
+    ui.trickpg = 0;
+    ui.lockpg = 0;
+    ui.chordmode = 0;
+}
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = tk_keys, ch, i;   /* (the keys as the tick saw them: app_tick) */
@@ -5214,7 +5283,10 @@ static void input(void)
             if (ui.held && steps_page(ui.page) && (i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO) &&
                 !is_aux(sel_trk())) {
                 ui.trickpg = 0;
-                ui.lockpg = (uint8_t)(1 + (i == B_EDIT ? P_ENGINE : i == B_ENV ? P_ENV
+                if (ui.lockpg && PAGE_BTN[page_group(ui.lockpg - 1)].btn == (int)i)
+                    lock_pend = (uint8_t)(i + 1u);   /* (its module already open: its next page, on the release) */
+                else
+                    ui.lockpg = (uint8_t)(1 + (i == B_EDIT ? P_ENGINE : i == B_ENV ? P_ENV
                                            : i == B_FX ? (is_drum(sel_trk()) ? P_SENDS : P_CHARACTER) : P_LFO));
                 if (is_drum(sel_trk())) {           /* a kit's locks reach the key the step plays: the one shown
                                                      * if the step has it, else the step's first */
@@ -5263,6 +5335,11 @@ static void input(void)
                 rec_up();
                 continue;
             }
+            if (lock_pend == i + 1u) {
+                lock_pend = 0;
+                if (ui.lockpg)
+                    lock_page_turn(1);
+            }
             if (hold && !(ui.btn_used & m))
                 button_up((int)i);
         }
@@ -5297,41 +5374,26 @@ static void input(void)
         ui.act_t = plat_ms();
     if (ui.ask)
         return;
-    if ((e = ev[EN_SELECT]) != 0 && ui.lockpg && !lst.open) {   /* the lock editor: the module's other pages (the
-                                                  * track's own); a list open over it keeps SELECT for its rows */
-        int g = page_group(ui.lockpg - 1), f = PAGE_BTN[g].first, n = group_n(g), pg = ui.lockpg - 1 - f;
-        if (PAGE_BTN[g].btn == B_FX) {           /* the track's own: Character, Insert and Sends */
-            f = P_CHARACTER;
-            n = 3;
-            pg = ui.lockpg - 1 - f;
-        }
-        if (PAGE_BTN[g].btn == B_EDIT) {         /* EDIT's in the track's own order (knit: Osc 2 second) */
-            pg = grp_index(ui.lockpg - 1);
-            pg = ((pg < 0 ? 0 : pg + (e > 0 ? 1 : -1)) % n + n) % n;
-            ui.lockpg = (uint8_t)(grp_page(g, pg) + 1);
-        } else {
-            pg = ((pg + (e > 0 ? 1 : -1)) % n + n) % n;
-            ui.lockpg = (uint8_t)(f + pg + 1);
-        }
-        e = 0;
-    }
-    if (e) {
+    if ((e = ev[EN_SELECT]) != 0) {              /* 2026-12-07: SELECT steps the tracks (the pages: their buttons) */
         if (home_held())
             set_tempo_x10((int)proj.tempo_x10 + accel(EN_SELECT, e) * 10);
         else if (lst.open)
             list_move(e);
         else
-            page_turn(e > 0 ? 1 : -1);
+            track_step((int)e);
     }
-    if ((e = ev[EN_ALGO]) != 0) {
-        if (lst.open)
+    if ((e = ev[EN_ALGO]) != 0) {                /* ALGORITHM: a page button held: its pages; else free, but a list's values
+                                                  * and the Engine page's engine */
+        const int hb = held_page_btn();
+        if (hb >= 0)
+            held_page_turn(hb, (int)e);
+        else if (lst.open)
             list_change(e);
-        else if (page_btn_held(B_EDIT) && !is_aux(sel_trk())) {   /* EDIT held: ALGORITHM picks the engine */
+        else if (ui.page == P_ENGINE && !is_aux(sel_trk())) {   /* (no EDIT hold: the Engine page's own knob) */
             ui.pick_engine = (uint8_t)eg_step(proj.trk[sel_trk()].par[TP_ENGINE], e > 0 ? 1 : -1);
             if (ui.pick_engine != proj.trk[sel_trk()].par[TP_ENGINE])
                 action_run(A_ENGINE);
-        } else
-            track_step((int)e);
+        }
     }
     if ((e = ev[EN_PRESET]) != 0) {
         if (home_held())

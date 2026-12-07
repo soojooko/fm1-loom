@@ -2,12 +2,14 @@
 # mod envelopes; a kit: none); their knobs attack, decay, release, amount; the SEL list's TARGET (only what the engine
 # has), SUSTAIN, LOOP; a project saved and loaded keeps them; a user preset keeps them
 wait 300
-spin ALGO 2
+spin SELECT 2
 expect trk 3
 knob 3 engine knit
 tap ENV
 expect page Envelope
-turn SELECT 3
+tap ENV
+tap ENV
+tap ENV
 expect page Mod_env_1
 expect knobs m1a m1d m1r m1amt
 spin K2 20
@@ -16,14 +18,20 @@ spin K4 30
 expect par3.m1amt 94
 wait 50
 shot menv_none.png
-turn SELECT 1
+tap ENV
 expect page Mod_env_2
 expect knobs m2a m2d m2r m2amt
-turn SELECT 1
+tap ENV
 expect page Envelope
-turn SELECT -1
+tap ENV
+tap ENV
+tap ENV
+tap ENV
 expect page Mod_env_2
-turn SELECT -1
+tap ENV
+tap ENV
+tap ENV
+tap ENV
 expect page Mod_env_1
 # the list: TARGET steps through knit's targets (rayon's depth skipped), SUSTAIN, LOOP
 tap SEL
@@ -66,10 +74,13 @@ expect par3.m2amt 20
 knob 3 engine acid
 tap ENV
 expect page Envelope
-turn SELECT 2
+tap ENV
+tap ENV
 expect page Mod_env_1
 # a kit: its four pages, no mod envelope
 knob 3 engine kit
 tap ENV
-turn SELECT 4
+tap ENV
+tap ENV
+tap ENV
 expect page Envelope

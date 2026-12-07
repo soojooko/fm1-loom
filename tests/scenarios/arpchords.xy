@@ -2,13 +2,14 @@
 # gives the arp the strum's chord on that key
 wait 300
 bpm 120
-turn ALGO 1
+turn SELECT 1
 expect trk 2
 tap ARP
 expect page Players
 turn K1 1
 expect par2.player 1
-turn SELECT 2
+tap ARP
+tap ARP
 expect page Hold
 listen
 turn K2 1
@@ -26,7 +27,8 @@ reboot
 wait 400
 expect trk 2
 tap ARP
-turn SELECT 2
+tap ARP
+tap ARP
 expect page Hold
 listen
 turn K2 1
