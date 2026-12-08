@@ -26,7 +26,7 @@
  * pattern, and when the transport stops.
  *
  * Grooves. The project's type (seq.groove_type) picks a timing table (ticks a sixteenth) and a
- * velocity table over the bar's sixteenths; a pattern's signed amount scales them (a negative amount
+ * velocity table over the bar's sixteenths; the project's signed amount (seq.groove_amt) scales them (a negative amount
  * mirrors the timing: early instead of late, narrow instead of wide). The random types roll each hit
  * within their table's range.
  *
@@ -365,9 +365,9 @@ static int step_six(const tpat_t *p, int step)
 }
 
 /* ------------------------------------------------------------- grooves --- */
-static int groove_amount(const tpat_t *tp)
+static int groove_amount(const seq_t *s)
 {
-    int a = tp->groove;
+    int a = s->groove_amt;
     return a < -99 ? -99 : a > 99 ? 99 : a;
 }
 
@@ -378,7 +378,7 @@ static int groove_roll(seq_t *s, int t, int range)   /* -range .. range */
     return (int)(rng_next(&s->t[t].rng) % (uint32_t)(2 * range + 1)) - range;
 }
 
-/* the step's timing offset, Q8: the groove's ticks on its sixteenth scaled by the pattern's amount, plus its nudge */
+/* the step's timing offset, Q8: the groove's ticks on its sixteenth scaled by the project's amount, plus its nudge */
 static int32_t step_off(seq_t *s, int t, int p, uint32_t L)
 {
     const tpat_t *tp = tpat(s, t);
@@ -388,7 +388,7 @@ static int32_t step_off(seq_t *s, int t, int p, uint32_t L)
     if (ts_halves(tp) == 1)
         off /= 2;                     /* a half-sixteenth step: a full nudge would swallow it */
     six = step_six(tp, p);
-    amt = groove_amount(tp);
+    amt = groove_amount(s);
     if (six < 0 || !amt)
         return off;
     tk = GROOVE_T[g][six];
@@ -401,7 +401,7 @@ static int32_t step_off(seq_t *s, int t, int p, uint32_t L)
 static int groove_vel(seq_t *s, int t, int p, int vel)
 {
     const tpat_t *tp = tpat(s, t);
-    int six = step_six(tp, p), amt = groove_amount(tp), g = s->groove_type < NGROOVE ? s->groove_type : 0, v;
+    int six = step_six(tp, p), amt = groove_amount(s), g = s->groove_type < NGROOVE ? s->groove_type : 0, v;
     if (six >= 0 && amt) {
         v = GROOVE_V[g][six];
         if (GROOVE_RND_V >> g & 1u)

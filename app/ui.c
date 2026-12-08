@@ -309,7 +309,13 @@ static void set_tempo_x10(int x10)
 static void set_groove_type(int g)
 {
     proj.groove = (uint8_t)clampi(g, 0, NGROOVE - 1);
-    engine_groove(proj.groove);
+    engine_groove();
+    mark_dirty();
+}
+static void set_groove_amt(int a)               /* one amount for every pattern */
+{
+    proj.groove_amt = (int8_t)clampi(a, -99, 99);
+    engine_groove();
     mark_dirty();
 }
 /* the Mix page's audio mutes (proj.mixm, mixk: the project's): a track's channel on, muted (its dry
@@ -2819,8 +2825,6 @@ static void steps_knob(int k, int32_t e)
             ui.bar = (uint8_t)((tp_len(tp) - 1) / 16);
     } else if (k == (roll_page() ? 3 : 2))
         tp->scale = (uint8_t)clampi(tp->scale + e, 0, NTS - 1);
-    else
-        tp->groove = (int8_t)clampi(tp->groove + e, -99, 99);
     mark_dirty();
 }
 static void bar_knob(int k, int32_t e)
@@ -2834,9 +2838,7 @@ static void bar_knob(int k, int32_t e)
         tp->quant = (uint8_t)clampi(tp->quant + e, 0, 100);
     else if (k == 1)
         tp->nlen = (uint8_t)clampi(tp->nlen + e, 0, 100);
-    else if (k == 2)
-        tp->groove = (int8_t)clampi(tp->groove + e, -99, 99);
-    else
+    else if (k == 3)
         tp->shape = (uint8_t)clampi(tp->shape + e, 0, 100);
     mark_dirty();
 }
@@ -3846,6 +3848,7 @@ static void list_change_do(int32_t e)
             break;
         }
         case A_GROOVE_TYPE: set_groove_type(proj.groove + d); break;
+        case A_GROOVE_AMT: set_groove_amt(proj.groove_amt + (int)accel(EN_ALGO, e)); break;
         case A_AT_END:                       /* the song's end: round again, or stop */
             undo_arr();
             pats.song.flags = (uint8_t)(d > 0 ? pats.song.flags | SG_STOP : pats.song.flags & ~SG_STOP);
@@ -4675,7 +4678,7 @@ static void after_load(void)
     for (int t = 0; t < NSEQT; t++)
         weave_apply(t);
     engine_tempo(proj.tempo_x10);
-    engine_groove(proj.groove);
+    engine_groove();
     undo.valid = 0;
     for (int q = 0; q < NQUART; q++)
         pat_held[q] = 0;
@@ -5095,7 +5098,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_TEMPO:
+    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_GROOVE_AMT:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
@@ -6218,7 +6221,7 @@ void ui_init(void)
     ui.last_inst = (uint8_t)(is_aux(sel_trk()) ? 0 : sel_trk());
     apply_brain();
     engine_tempo(proj.tempo_x10);
-    engine_groove(proj.groove);
+    engine_groove();
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     if (getenv("LOOM_THEME"))                        /* the host's screenshots in another theme */
         proj.rsv[1] = (uint8_t)(THEME_SET | (uint32_t)atoi(getenv("LOOM_THEME")) % NTHEMES);

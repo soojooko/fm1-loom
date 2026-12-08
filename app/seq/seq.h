@@ -250,8 +250,8 @@ typedef struct {
     volatile uint8_t rec;             /* live recording: the keys write steps */
     volatile uint8_t rec_wait;        /* seq_rec(2): the transport waits for the first key, which lands on step 1 */
     volatile uint8_t count_in;        /* bars of count-in left before rec */
-    volatile uint8_t groove_type;     /* the project's groove GR_* (the UI / engine writes); each pattern's
-                                       * signed `groove` is its amount */
+    volatile uint8_t groove_type;     /* the project's groove GR_* (the UI / engine writes) */
+    volatile int8_t groove_amt;       /* and its amount -99..99, every pattern's */
     float bpm, ext_bpm;
     /* the brain */
     volatile uint8_t brain_key, brain_scale, brain_deg;

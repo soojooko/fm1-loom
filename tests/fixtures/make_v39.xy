@@ -1,0 +1,15 @@
+# a format 39 project (LOOM-8 0.13's: a groove amount on each pattern), for the migration to one amount for the song
+# (tests/scenarios/migrate40.xy). Run by a format 39 build (65654a0) with storesave: from the repository root, its
+# loom_host tests/fixtures/make_v39.xy OUT. Slot 1: T1 P1 has none, T2 P1 40, T3 P1 -20; slot 2: none anywhere
+wait 300
+bpm 97
+groove lilt
+wait 50
+notes 2 1 1 1 100 C4
+pat 2 1 16 1 50 40
+pat 3 1 16 1 50 -20
+projsave 1 v39_groove
+projnew
+notes 3 1 9 1 80 A3
+projsave 2 v39_none
+storesave tests/fixtures/store_v39.bin

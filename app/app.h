@@ -156,7 +156,9 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 39u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 40u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 40: one groove amount for the project (groove_amt; older: one a pattern,
+                                         *     project.c groove_one);
                                          * 39: the song is patterns placed on the tracks (pattern.h song_t), no scenes
                                          *     (older: blocks made of the song's scenes, project.c song_from_scenes);
                                          *     the patterns' bytes 4 fewer (PAT_SAVE), which tells them apart;
@@ -234,8 +236,8 @@ typedef struct {
     char name[NAME_LEN];                /* (unused since projects lost their names: a project is its slot, "Proj 2";
                                          * kept, so format 10's projects load) */
     uint16_t tempo_x10;                 /* 400..3000 */
-    uint8_t swing;                      /* unused since the grooves (a reserved byte; the UI may still write it) */
-    uint8_t groove;                     /* the project's groove type (pattern.h GR_*); each track has its amount */
+    int8_t groove_amt;                  /* its groove amount -99..99, every pattern's (format 40; the byte unused before) */
+    uint8_t groove;                     /* the project's groove type (pattern.h GR_*) */
     uint8_t metronome;                  /* 0 off, 1 while recording, 2 on */
     uint8_t lights;                     /* 0 off, 1 keys and glow, 2 keys only */
     uint8_t clock, send_notes, one_core, usb_full;

@@ -66,13 +66,22 @@ tap SEL
 row LOOP
 turn ALGO -1
 rowval LOOP = off
-# ---- tempo and groove type are rows too
+# ---- tempo, groove type and groove amount are rows too
 row TEMPO
 turn ALGO 5
 expect tempo 125
 turn ALGO -5
 row GROOVE TYPE
 turn ALGO 1
+rowval GROOVE AMOUNT = 0
+row GROOVE AMOUNT
+turn ALGO 1
+expect grooveamt 101
+turn ALGO -1
+turn ALGO -1
+rowval GROOVE AMOUNT = -1
+turn ALGO 1
+expect grooveamt 100
 tap SEL
 # ---- the editor opens the block at the cursor: its pattern, the playhead at the cursor's place in it
 turn SELECT -9
@@ -114,7 +123,7 @@ turn ALGO 1
 rowval SCALE = 2
 turn ALGO -1
 norow MOVE
-rowval GROOVE = 0
+norow GROOVE
 tap SEL
 expect page Steps
 # HOME held and KNOB 1 on HOME: the tempo's tenths

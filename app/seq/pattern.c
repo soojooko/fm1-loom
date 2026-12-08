@@ -136,7 +136,7 @@ void pattern_init(tpat_t *p)
     zero(p, sizeof *p);
     tp_len_set(p, 16);
     p->scale = TS_1;
-    p->groove = 0;                    /* no groove amount */
+    p->old_groove = 0;
     p->quant = 100;
     p->nlen = 50;                     /* half a step */
     p->shape = 0;

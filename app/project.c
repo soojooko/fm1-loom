@@ -485,8 +485,8 @@ void project_defaults(void)
     proj.name[2] = 'W';
     proj.name[3] = 0;
     proj.tempo_x10 = 1200;
-    proj.swing = 0;                                       /* unused (a reserved byte) */
-    proj.groove = GR_SWING;                               /* the project's groove type; each track's amount is 0 */
+    proj.groove_amt = 0;                                  /* straight, until it is set */
+    proj.groove = GR_SWING;                               /* the project's groove type */
     proj.metronome = 1;                                   /* while recording */
     proj.lights = 1;
     proj.clock = SEQ_CLK_RECEIVE;                         /* follows a MIDI clock in (0.7: sent clock, followed one) */
@@ -567,6 +567,8 @@ static int settings_valid(settings_t *s)
         s->trk_sel = 0;
     if (s->groove >= NGROOVE)
         s->groove = GR_SWING;
+    if (s->groove_amt < -99 || s->groove_amt > 99)
+        s->groove_amt = 0;
     s->name[NAME_LEN - 1] = 0;
     for (t = 0; t < NALLTRK; t++) {
         uint8_t *p = s->trk[t].par;
@@ -632,8 +634,6 @@ static void patterns_clamp(void)
                 tp->scale = TS_1;
             tp->lstart = tp->lend = 0;                    /* (a loop of bars: the Bar page's, gone 2026-12-04; nothing
                                                            * sets or clears one now, so none is kept) */
-            if (tp->groove < -99 || tp->groove > 99)      /* the track's groove amount */
-                tp->groove = 0;
             if (tp->nlen > 100)                           /* the note length, % of a step */
                 tp->nlen = 50;
             if (tp->quant > 100)
@@ -996,6 +996,19 @@ static void song_from_scenes(void)
     }
 }
 
+/* before format 40 each pattern had its own groove amount: the project takes the first one set (T1's patterns first,
+ * then T2's, .. COND's, THROW's); 0 when none was */
+static void groove_one(void)
+{
+    proj.groove_amt = 0;
+    for (int k = 0; k < NSEQT * NPATT; k++) {
+        tpat_t *tp = &pats.pat[k / NPATT][k % NPATT];
+        if (!proj.groove_amt && tp->old_groove >= -99 && tp->old_groove <= 99)
+            proj.groove_amt = tp->old_groove;
+        tp->old_groove = 0;
+    }
+}
+
 /* a byte copy that may overlap (no memmove in the firmware) */
 static void move_bytes(uint8_t *d, const uint8_t *s, uint32_t n)
 {
@@ -1330,6 +1343,8 @@ int project_load(int slot)
     } else {
         bad = 1;
     }
+    if (load_format < 40u)
+        groove_one();
     if (load_format < 35u)                            /* (the delay times' locks and motion too: above; a MOD lane's
                                                        * target its track less LANE_MOD) */
         for (int k = 0; k < NLANE; k++) {
@@ -1858,7 +1873,7 @@ void project_apply(void)
     proj.rsv[3] &= (uint8_t)~(3u << 3);                   /* (LACE MODES's bits, an evening's experiment) */
     seq.bpm = (float)proj.tempo_x10 * 0.1f;               /* at once (a save right after reads it back) */
     engine_tempo(proj.tempo_x10);
-    engine_groove(proj.groove);
+    engine_groove();
     seq.clock = proj.clock < SEQ_NCLK ? proj.clock : SEQ_CLK_RECEIVE;
     seq.send_notes = proj.send_notes;
     seq.loop_free = (uint8_t)((proj.rsv[2] & 8u) != 0);   /* (pages.c LOOP_FREE: a loop throw let go drifts) */

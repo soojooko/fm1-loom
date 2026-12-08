@@ -4,11 +4,20 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (2026-12-08; read this first, it overrides older notes below)
 
-- **Latest version: 0.13**, flashed and working. Branch **`ui-header`**, pushed to `origin`: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
-- **Next version: 0.14.** Installer `app/build/site` holds 0.13; copy it to `app/build/site-0.13` before packaging 0.14 (older ones: `site-0.5` .. `site-0.12`).
+- **Latest version: 0.14**, flashed and working. Branch **`song-groove`**, pushed to `origin`: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
+- **Next version: 0.15.** Installer `app/build/site` holds 0.14; copy it to `app/build/site-0.14` before packaging 0.15 (older ones: `site-0.5` .. `site-0.13`).
 - **Next focus: the song and pattern editors' functionality** ("Next up" at the end of this file). The accessibility pass is paused.
-- Sizes on 0.13: image 580,332 of 597,948 B (17,616 B free); RAM free 1,752 B of which 1,656 must stay. Tests: 158 ok, 3 skipped (no node / emcc).
+- Saved projects are **format 40** (older notes below that say 39 are out of date).
+- Sizes on 0.14: image 580,360 of 597,948 B (17,588 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
+
+## One groove for the song (the user, 2026-12-08; version 0.14, branch `song-groove` off `ui-header`)
+
+- The user's spec: no per-pattern groove amount; the song's SEL list has GROOVE AMOUNT under GROOVE TYPE; every pattern follows those two.
+- **Built as 0.14; the user flashed it, said "working great" and had it committed on `song-groove` and pushed to `origin`** (further pushes still need their say-so) (identity FM-1_10001400, build id 030CAD6B; installer `app/build/site`, way back `app/build/site-0.13`). All tests pass (3 skipped lines: no node / emcc); image 580,360 of 597,948 B, RAM free 1,720 B.
+- Format 40: `proj.groove_amt` (the old unused `swing` byte). Older projects take the first amount set, T1's patterns first (`groove_one` in `app/project.c`; test `migrate40.xy`). 0.14 projects do not open in 0.13.
+- Knobs left empty by it: knob 3 with SEQ held on the roll; knob 4 on the aux tracks' step page. The amount has no undo (like tempo and type).
+- The simulator's `pat ... GROOVE` argument now sets the song's amount.
 
 ## About the user
 

@@ -1,5 +1,5 @@
 # MOVE (KNOB 3) on the piano roll (2026-12-08): the note under the playhead along its row, the playhead with it, stopped
-# by another note and by the pattern's ends; a drum's hit too. SEQ held: QUANT, GATE, GROOVE, SHAPE
+# by another note and by the pattern's ends; a drum's hit too. SEQ held: QUANT, GATE, -, SHAPE
 wait 300
 expect page Steps
 track 2
@@ -84,12 +84,12 @@ turn K3 -2
 expect note 1 1 2 1
 expect rollpos 2
 shot drums.png
-# ---- KNOB 4 is SCALE here; GROOVE is with SEQ held, and letting go stays on the page
-expect groove1 100
+# ---- SEQ held and a knob turned (KNOB 3 does nothing there: no groove a pattern), and letting go stays on the page
+expect grooveamt 100
 press SEQ
 turn K3 5
 release SEQ
-expect groove1 105
+expect grooveamt 100
 expect page Steps
 expect note 1 1 2 1
 # held without a turn: past a moment the other knobs show, and letting go stays too

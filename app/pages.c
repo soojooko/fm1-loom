@@ -341,7 +341,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
-       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, A_GROOVE_AMT, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -358,7 +358,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
-    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE"};
+    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -373,7 +373,7 @@ static int pick_sets(int a)
     case A_AT_END: case A_LOOP_ON: case A_GROOVE_TYPE: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
-    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE:
+    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE: case A_GROOVE_AMT:
         return 1;
     default:
         return 0;
@@ -2251,7 +2251,7 @@ static void sl_knobs(knob_t *k)
     num_s(1u << ui.sl_zoom, s_cat(t, "x"));
     kv(&k[3], NM[3], t, ui.sl_zoom, SL_ZOOM);
 }
-/* SEQ held on its pages: their knobs' other set (the pattern editor: QUANT, GATE, GROOVE, SHAPE; the song: none
+/* SEQ held on its pages: their knobs' other set (the pattern editor: QUANT, GATE, -, SHAPE; the song: none
  * yet). It comes after a moment, so a tap does not flash it, or at once when the hold is used */
 #define SEQ_ALT_MS 300u
 static int seq_alt(void)
@@ -2347,7 +2347,7 @@ static void page_knobs(knob_t *k)
         } else
             kn(&k[0], "PATTERN", cur_pat(trk) + 1, NPATT);
         kn(&k[1], "LENGTH", tp_len(tp), NSTEP);
-        if (roll_page()) {                           /* (the piano roll: GROOVE with SEQ held, SCALE in SEL's) */
+        if (roll_page()) {                           /* (the piano roll: SCALE in SEL's) */
             static char mn[4];
             const int s = playing() ? -1 : roll_find(trk, roll_v(), roll_at(trk));   /* (playing: no MOVE) */
             if (s >= 0)
@@ -2355,7 +2355,6 @@ static void page_knobs(knob_t *k)
             kv(&k[2], "MOVE", s >= 0 ? mn : "-", 0, 0);   /* (SCALE: the SEL list's) */
         } else {
             kname(&k[2], "SCALE", TS_NAME, tp->scale, NTS);
-            kn(&k[3], "GROOVE", tp->groove, 0);
         }
         break;
     case P_BAR:
@@ -2365,7 +2364,6 @@ static void page_knobs(knob_t *k)
         e = num_s(tp->nlen, t);
         s_cat(e, "%");
         kv(&k[1], "GATE", t, tp->nlen, 100);   /* (the note length of steps with none of their own) */
-        kn(&k[2], "GROOVE", tp->groove, 0);
         kn(&k[3], "SHAPE", tp->shape, 100);
         break;
     case P_ENGINE:
@@ -3333,7 +3331,7 @@ static void list_page_knobs(int p, uint32_t mask)  /* page P's knobs (bit i: kno
         int seen = 0;
         if (!(mask >> i & 1u) || !k[i].name)
             continue;
-        for (int j = 0; j < lst.n; j++)          /* (a knob twice on a page, or on Steps and Bar: GROOVE; on two
+        for (int j = 0; j < lst.n; j++)          /* (a knob twice on a page, or on Steps and Bar; on two
                                                   * pages of one name, two things: the filter envelope's attack) */
             seen |= lst.row[j].kind == LK_KNOB && ((lst.row[j].id >> 2) == p || (steps_page(lst.row[j].id >> 2) &&
                     steps_page(p))) && s_eq(lst.row[j].name, k[i].name) && s_eq(lst.row[j].val, k[i].val);
@@ -3481,6 +3479,9 @@ static void list_home(int keep)
         list_add(ACTION_NAME[A_AT_END], sg->flags & SG_STOP ? "stop" : "loop", LK_PICK, A_AT_END);
         list_tempo();
         list_add(ACTION_NAME[A_GROOVE_TYPE], GR_NAME[proj.groove % NGROOVE], LK_PICK, A_GROOVE_TYPE);
+        static char amt_t[8];
+        num_i(proj.groove_amt, amt_t);
+        list_add(ACTION_NAME[A_GROOVE_AMT], amt_t, LK_PICK, A_GROOVE_AMT);
         list_add(ACTION_NAME[A_CLEAR_SONG], 0, LK_ACTION, A_CLEAR_SONG);
     }
     list_head("other");

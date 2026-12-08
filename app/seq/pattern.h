@@ -109,7 +109,7 @@ int kit_first(const step_t *st);                  /* the lowest sound on the ste
 
 enum { TS_HALF, TS_1, TS_2, TS_3, TS_4, TS_5, TS_6, TS_8, TS_16, NTS };   /* track scale: sixteenths a step */
 /* groove types (the project's): swing, lilt, weave, stretch, drunk, jitter, accent, lazy, push pull, sway, swell
- * (the index is saved with the project: append, never reorder); a track's amount -99..99 scales its timing and
+ * (the index is saved with the project: append, never reorder); the project's amount -99..99 scales their timing and
  * velocity tables (negative = early / narrow), the random ones roll per hit */
 enum { GR_SWING, GR_LILT, GR_WEAVE, GR_STRETCH, GR_DRUNK, GR_JITTER, GR_ACCENT, GR_LAZY, GR_PUSHPULL,
        GR_SWAY, GR_SWELL, NGROOVE };
@@ -128,7 +128,7 @@ typedef struct {
 typedef struct {
     uint8_t nst;                      /* its steps 1..255, 0 = 256 (tp_len; a project before format 37: 1..64) */
     uint8_t scale;                    /* TS_* */
-    int8_t groove;                    /* this track's groove amount -99..99 (the type is the project's) */
+    int8_t old_groove;                /* (up to format 39: the pattern's own groove amount; now 0, the project's one) */
     uint8_t quant;                    /* live record quantise 0..100 */
     uint8_t nlen;                     /* note length 0..100 % of a step (50 = half a step, the default) */
     uint8_t shape;                    /* lock smoothing 0..100 */
@@ -395,7 +395,7 @@ int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape);
  * pattern already has a lane on that target */
 int mod_lane_retarget(lane_t *L, int k, int tgt, int param);
 
-void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, no groove, note length half a step */
+void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, note length half a step */
 void patterns_init(patterns_t *P);    /* everything empty: no blocks, pattern 1 chosen on every track */
 /* lanes */
 /* the lane holding step's values (its page: step / 64; its value then val[LV(step)]), -1 none. A lane of no steps (a

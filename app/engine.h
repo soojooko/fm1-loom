@@ -88,7 +88,7 @@ extern volatile uint8_t eng_amix[NTRK];
 void engine_transport(int what);                         /* 0 stop, 1 start, 2 continue, 3 start from the top */
 void engine_metronome(int mode);
 void engine_tempo(int bpm_x10);                          /* the tempo in tenths of a BPM (400..3000) */
-void engine_groove(int type);                            /* the project's groove type (pattern.h GR_*) */
+void engine_groove(void);                                /* the project's groove type and amount, to the sequencer */
 void engine_song_load(void);                             /* a project loaded: its song's chosen patterns */
 
 /* drum tracks (engine drumline): the Filter page's five values reach drumline_filter(). With TP_FTYPE

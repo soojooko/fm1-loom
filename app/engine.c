@@ -322,10 +322,9 @@ void engine_tempo(int bpm_x10)                  /* 400..3000 fits the command's 
         bpm_x10 = 3000;
     cq_put(C_TEMPO, 0, 0, (uint32_t)bpm_x10);
 }
-void engine_groove(int type)
+void engine_groove(void)
 {
-    if (type >= 0 && type < NGROOVE)
-        cq_put(C_GROOVE, (uint32_t)type, 0, 0);
+    cq_put(C_GROOVE, proj.groove, (uint8_t)proj.groove_amt, 0);
 }
 void engine_song_load(void) { cq_put(C_SONG, 0, 0, 0); }
 void engine_transport(int what)                 /* the sequencer's flags: written from any context */
@@ -1042,7 +1041,7 @@ static void drain(void)
         case C_POOL: pool_fresh = 3; break;
         case C_METRO: seq.metronome = (uint8_t)a; break;
         case C_TEMPO: seq.bpm = (float)v * 0.1f; break;
-        case C_GROOVE: seq.groove_type = (uint8_t)a; break;
+        case C_GROOVE: seq.groove_type = (uint8_t)a; seq.groove_amt = (int8_t)b; break;
         case C_SONG: seq_song_load(&seq); break;
         default: break;
         }
@@ -2061,6 +2060,7 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
     seq_init(&seq, P, par);
     seq.mst = proj.master;
     seq.groove_type = (uint8_t)(proj.groove < NGROOVE ? proj.groove : GR_SWING);
+    seq.groove_amt = proj.groove_amt;
     seq.brain_link = (uint8_t)(par[AUX_BRAIN][TP_E4] > NTRK ? NTRK : par[AUX_BRAIN][TP_E4]);
     for (t = 0; t < NSEQT; t++)
         eng_step[t] = 0;

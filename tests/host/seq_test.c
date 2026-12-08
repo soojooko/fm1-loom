@@ -197,14 +197,14 @@ static void t_scale(void)
     printf("ok %s\n", cur);
 }
 
-/* grooves: the project's type, the pattern's signed amount */
+/* grooves: the project's type and signed amount */
 static void t_groove(void)
 {
     int i, ons;
     cur = "groove";
     reset();
     S.groove_type = GR_SWING;
-    P.pat[0][0].groove = 99;          /* the upbeats half a sixteenth late */
+    S.groove_amt = 99;          /* the upbeats half a sixteenth late */
     note(0, 0, 60, 100);
     note(0, 1, 62, 100);
     note(0, 2, 64, 100);
@@ -215,7 +215,7 @@ static void t_groove(void)
     /* +50: a quarter sixteenth, the old swing 75 % */
     reset();
     S.groove_type = GR_SWING;
-    P.pat[0][0].groove = 50;
+    S.groove_amt = 50;
     note(0, 0, 60, 100);
     note(0, 1, 62, 100);
     start();
@@ -224,7 +224,7 @@ static void t_groove(void)
     /* -50: the same, early */
     reset();
     S.groove_type = GR_SWING;
-    P.pat[0][0].groove = -50;
+    S.groove_amt = -50;
     note(0, 0, 60, 100);
     note(0, 1, 62, 100);
     start();
@@ -234,7 +234,7 @@ static void t_groove(void)
      * the timing, the velocity stays */
     reset();
     S.groove_type = GR_STRETCH;
-    P.pat[0][0].groove = 99;
+    S.groove_amt = 99;
     note(0, 4, 60, 100);
     note(0, 8, 62, 100);
     note(0, 12, 64, 100);
@@ -245,7 +245,7 @@ static void t_groove(void)
     CHECK(near(on_n(2)->t, 12 * L16 + 6 + 4 * (L16 / 24), 3) && on_n(2)->b == 110);
     reset();
     S.groove_type = GR_STRETCH;
-    P.pat[0][0].groove = -99;
+    S.groove_amt = -99;
     note(0, 4, 60, 100);
     note(0, 12, 64, 100);
     start();
@@ -261,7 +261,7 @@ static void t_groove(void)
         for (pass = 0; pass < 2; pass++) {
             reset();
             S.groove_type = GR_WEAVE;
-            P.pat[0][0].groove = (int8_t)amt;
+            S.groove_amt = (int8_t)amt;
             for (k = 0; k < 6; k++)
                 note(0, ST[k], 60 + k, 100);
             start();
@@ -277,7 +277,7 @@ static void t_groove(void)
     /* accent: the velocity table scaled by the amount */
     reset();
     S.groove_type = GR_ACCENT;
-    P.pat[0][0].groove = 50;
+    S.groove_amt = 50;
     note(0, 0, 60, 100);
     note(0, 1, 60, 100);
     start();
@@ -286,7 +286,7 @@ static void t_groove(void)
     /* a random type rolls per hit within its range: drunk at 99 lands within +-6 ticks and +-20 velocity */
     reset();
     S.groove_type = GR_DRUNK;
-    P.pat[0][0].groove = 99;
+    S.groove_amt = 99;
     tp_len_set(&P.pat[0][0], 1);
     note(0, 0, 60, 100);
     start();

@@ -581,8 +581,8 @@ int app_expect(const char *what, int *got)
         *got = ui.roll_first + 1;
     else if (!strcmp(what, "songfirst"))            /* the first bar the song screen shows, from 1 */
         *got = ui.song_first + 1;
-    else if (!strncmp(what, "groove", 6) && isnum(what + 6))   /* grooveT: track T's pattern's groove, + 100 */
-        *got = tpat((atoi(what + 6) - 1) % NSEQT)->groove + 100;
+    else if (!strcmp(what, "grooveamt"))             /* the project's groove amount, + 100 */
+        *got = proj.groove_amt + 100;
     else if (!strcmp(what, "rollnote"))             /* the note whose row it has picked */
         *got = ui.roll_note;
     else if (!strcmp(what, "rollrow"))              /* a kit's: the sound whose row it is, from 1 */
@@ -1105,7 +1105,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   preset T NAME [ENGINE]       a factory preset by name (exact, else the first holding the word; else, with
  *                                ENGINE, that engine's first, with a warning)
  *   pat T PAT LEN [SCALE [NLEN [GROOVE [SHAPE]]]]   a pattern's length, scale (sixteenths a step: h 1 2 3 4 5 6
- *                                8 16), note length %, groove amount, lock shape
+ *                                8 16), note length %, the project's groove amount, lock shape
  *   patloop T PAT FROM TO        a pattern's loop: steps FROM to TO (from 1)
  *   hits T PAT SOUND STRING      a drum sound on the steps: one character a step from step 1 (| and spaces skip):
  *                                . or - none, x 100, X 127, o 80, g 45, 1..9 = 14..126; a step's other sounds stay
@@ -1767,8 +1767,8 @@ static int song_cmd(const char *cmd)
         }
         if (n > 5)
             tp->nlen = (uint8_t)atoi(w[5]);
-        if (n > 6)
-            tp->groove = (int8_t)atoi(w[6]);
+        if (n > 6)                                  /* (the project's: one for every pattern) */
+            set_groove_amt(atoi(w[6]));
         if (n > 7)
             tp->shape = (uint8_t)atoi(w[7]);
     } else if (!strcmp(cmd, "hits")) {              /* hits T PAT SOUND STRING... */

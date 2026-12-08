@@ -116,7 +116,7 @@ second.
 - A **throw** is a momentary effect on the drums or the melodic tracks. To play one, hold a key on FX's Throws page.
 - To **weave** is to cross one pattern with another as they play. They take turns by bars or steps, or one plays
   its rhythm with the other's notes. Set it up on the track's ARP pages, and play it on the WEAVE track.
-- A **groove** is a feel for timing and velocity. Choose the type for the project, and set how much each track gets.
+- A **groove** is a feel for timing and velocity. The project has one type and one amount, for every pattern: both are in the song's **SEL** list.
 - **Pump** makes everything but the drums duck on each kick and swell back. Set it on Master out. A track's pump
   LFO does the same to just that track.
 
@@ -206,7 +206,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
 | **HOME** | Opens its page, which is empty for now. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob puts it back to its default. On the HOME page, held with **KNOB 1**, it sets the tempo in tenths. |
-| **SEQ** | Opens [the song](#the-song). Press it again for the pattern editor: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). On the MOD track, it opens Lanes. Held on the editor, the knobs are QUANT, GATE, GROOVE and SHAPE, the keys play without writing, and **ALGORITHM** moves the playhead a bar. |
+| **SEQ** | Opens [the song](#the-song). Press it again for the pattern editor: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). On the MOD track, it opens Lanes. Held on the editor, the knobs are QUANT, GATE and SHAPE (KNOB 4), the keys play without writing, and **ALGORITHM** moves the playhead a bar. |
 | **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Play (mode, glide, bend and octave) and page 3 is Play 2 (group, low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Play 2 come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Play 2. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
 | **ENV** | Opens Envelope, then Filter, then the filter's envelope. Acid has only Envelope and Filter, and a MIDI track has none. On a drum track, the pages are the key's Envelope (attack, hold, decay, delay) and Filter, then Kit env (delay, attack, random, length) and Kit filter. |
 | **FX** | Opens Insert 1, then Insert 2, which hold the track's two effects. Next come Sends, where you set the track's sends to FX I and FX II, and then Throws. The two send effects themselves are on **GLO**. |
@@ -389,11 +389,11 @@ To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on t
 
 ### The Steps knobs
 
-With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2** to set the length in steps. It goes a step at a time up to 64, then a bar at a time up to 256. A pattern longer than four bars shows its bars four at a time: press **OCT+** past bar 4 to see bars 5 to 8. Turn **KNOB 3** to set the track scale, which is how many sixteenths a step takes, from 1/2 to 16. Turn **KNOB 4** to set the track's groove amount.
+With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2** to set the length in steps. It goes a step at a time up to 64, then a bar at a time up to 256. A pattern longer than four bars shows its bars four at a time: press **OCT+** past bar 4 to see bars 5 to 8. Turn **KNOB 3** to set the track scale, which is how many sixteenths a step takes, from 1/2 to 16.
 
 <img src="img/screen-list.png" width="240" alt="SEL on Steps: the pattern's actions (copy to empty, copy, clear, rotate, shift notes, double), then the bar's (copy, clear, duplicate)" title="The Steps list">
 
-Turn **SELECT** for the second page of knobs, Steps 2. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (QUANT) to set the quantize for live recording, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, **KNOB 3** (GROOVE) to set the groove amount and **KNOB 4** (SHAPE) to smooth the pattern's locks into ramps.
+Turn **SELECT** for the second page of knobs, Steps 2. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (QUANT) to set the quantize for live recording, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, and **KNOB 4** (SHAPE) to smooth the pattern's locks into ramps.
 
 Press **SEL** on either page for the actions. The pattern's actions come first, then the bar's, then the two pages' knobs. A row with a ▸ is a choice. Turn **ALGORITHM** to choose it, and press **SEL** to do it.
 
@@ -1120,12 +1120,12 @@ The keys play the selected track. A track with no block at a bar is silent there
 every track plays its chosen pattern round and round, so you can write patterns first and arrange them later.
 
 Press **PLAY** on the song to play from the cursor's bar. The **SEL** list has the rest: PLAY FROM TOP, LOOP FROM HERE
-and LOOP TO HERE (the cursor's bar), LOOP on or off, AT END (loop the song or stop), TEMPO, GROOVE TYPE and CLEAR SONG.
+and LOOP TO HERE (the cursor's bar), LOOP on or off, AT END (loop the song or stop), TEMPO, GROOVE TYPE, GROOVE AMOUNT and CLEAR SONG.
 While a stretch loops, a line over the bar numbers marks it.
 
 **The pattern editor** opens the block under the cursor. **PLAY** there loops that block, with the other tracks playing
 what they have at those bars. Its knobs are PATTERN, LENGTH and MOVE: MOVE takes the note (or drum hit) under the
-playhead along its row, while stopped. SCALE is in the **SEL** list. Hold **SEQ** for QUANT, GATE, GROOVE and SHAPE.
+playhead along its row, while stopped. SCALE is in the **SEL** list. Hold **SEQ** for QUANT, GATE and SHAPE (KNOB 4).
 PATTERN here chooses what you edit; it never changes the song.
 
 The conductor, throws, WEAVE and MOD tracks have no row in the song. Each plays the pattern chosen on its own page.
