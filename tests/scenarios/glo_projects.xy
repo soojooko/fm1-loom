@@ -1,16 +1,13 @@
-# GLO's projects (docs/superpowers/specs/2026-11-22-glo-projects-design.md): each slot's tempo and scene count, read
-# from its saved settings (the scene count written by every save into rsv[8])
+# GLO's projects (docs/superpowers/specs/2026-11-22-glo-projects-design.md): each slot's tempo and song bars, read
+# from its saved settings (the bars written by every save into rsv[8])
 wait 300
 bpm 122
 wait 50
-expect used 1
+block 1 1 1 1
 projsave 1
 expect slot 1 1220 1
-# a second scene (white key 2 on Arrange copies the one playing), another tempo, saved into slot 2
-tap HOME
-tapkey w1
-wait 50
-expect used 3
+# a second bar of song, another tempo, saved into slot 2
+block 2 2 1 1
 bpm 98.5
 wait 50
 projsave 2
@@ -20,8 +17,8 @@ expect projslot 2
 tap GLO
 tap SEL
 expect listopen 1
-rowval PROJ 1 = 122 bpm, 1 scene
-rowval PROJ 2 (OPEN) = 98.5 bpm, 2 scenes
+rowval PROJ 1 = 122 bpm, 1 bar
+rowval PROJ 2 (OPEN) = 98.5 bpm, 2 bars
 rowval PROJ 3 = empty
 shot glo_projects.png
 # a saved slot, nothing unsaved: loaded at once
@@ -31,9 +28,10 @@ wait 200
 expect ask 0
 expect projslot 1
 expect tempo 122
-# unsaved changes: a scene PROJ 1 never used, made new
+# unsaved changes
 tap HOME
-tapkey w1
+bpm 100
+wait 50
 expect dirty 1
 tap GLO
 tap SEL

@@ -14,7 +14,7 @@ shot proj_list.png
 tap HOME
 tap HOME
 wait 100
-expect page Arrange
+expect page Home
 # new project: slot 2 (slot 1 is taken), asked first (GLO's list)
 tap GLO
 tap SEL

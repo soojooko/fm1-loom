@@ -154,7 +154,10 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 38u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 39u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 39: the song is patterns placed on the tracks (pattern.h song_t), no scenes
+                                         *     (older: blocks made of the song's scenes, project.c song_from_scenes);
+                                         *     the patterns' bytes 4 fewer (PAT_SAVE), which tells them apart;
                                          * 38: the arp's gate (TP_AP1 6..127, 5..100 % of its period; older: short /
                                          *     medium / long, 0..2: 25 / 50 / 90 %, its locks and motion too; #50);
                                          * 37: the patterns' steps on pages (pattern.h page_t; older: 64 steps each,
@@ -251,7 +254,7 @@ typedef struct {
     uint8_t mixk[NTRK][2];              /* a kit's keys muted there (bit k: key k + 1; low byte first) */
 } settings_t;
 enum { MIX_ON, MIX_MUTE, MIX_WET };
-#define RSV_SCENES 8                    /* proj.rsv[RSV_SCENES]: the scenes used when saved (0: saved before 0.15) */
+#define RSV_BARS 8                      /* proj.rsv[RSV_BARS]: the song's bars when saved (format 39; before: scenes) */
 
 typedef struct {
     char name[NAME_LEN];
@@ -308,7 +311,7 @@ int project_load(int slot);             /* 0 = loaded; else defaults are in plac
 int project_save(int slot);             /* 0 = saved and verified; -1 = full / failed */
 void project_apply(void);               /* every value to the engine (boot, load) */
 int project_exists(int slot);
-int project_slot_info(int slot, uint16_t *tempo_x10, uint8_t *scenes);   /* a slot's tempo and scenes (as saved):
+int project_slot_info(int slot, uint16_t *tempo_x10, uint8_t *bars);     /* a slot's tempo and song bars (as saved):
                                                                            * 1, or 0 for an empty slot */
 int project_last_slot(void);            /* the slot saved or loaded last (0 when none holds a project) */
 int project_touch(int slot);            /* the loaded slot the last: its settings saved again, its count the next */

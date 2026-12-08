@@ -82,7 +82,7 @@ EV = {
     "engine, MIDI": ["param 3 0 9"], "engine, EDIT held": ["press EDIT", "turn ALGO 1", "release EDIT"],
     "sample": ["param 3 1 18"], "no sample": ["param 3 1 40"], "bank": ["samples build/gen/cuts_sizes.bin"],
     "SLICES": ["param 3 2 3"], "preset": ["tap EDIT", "turn PRESET 1"], "Program Change": ["midi C2 05 00"],
-    "pattern": ["tap SEQ", "turn PRESET 1"], "scene": ["scene 2"],
+    "pattern": ["tap SEQ", "tap SEQ", "turn PRESET 1"],
     "undo of an edit": ["tap OCT+", "wait 20", "press HOME", "tap REC", "release HOME"],
     "undo and redo": ["tap OCT+", "press HOME", "tap REC", "tap PLAY", "release HOME"],
     "undo of a sound": ["tap EDIT", "spin K3 5", "press HOME", "tap REC", "release HOME"],

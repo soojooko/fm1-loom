@@ -13,6 +13,7 @@ wait 40
 shot bass_preset.png
 tapkey 0
 tap SEQ
+tap SEQ
 tapkey w0
 tapkey w3
 tapkey w6

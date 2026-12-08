@@ -19,7 +19,7 @@ wait 60
 expect note 2 1 1 60
 release EDIT
 key w0 up
-# letting the step go closes its list: back on Steps (SELECT turns its page, not the list's rows)
+# letting the step go closes its list: back on Steps (SEQ turns its page again)
 wait 60
 key w1 down
 wait 60
@@ -29,4 +29,4 @@ key w1 up
 wait 60
 tap SEQ
 wait 60
-expect page Steps_2
+expect page Song

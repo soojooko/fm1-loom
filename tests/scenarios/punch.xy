@@ -30,6 +30,7 @@ shot punch_latched.png
 tapkey 3
 # the remembered effect on a step
 tap SEQ
+tap SEQ
 tapkey w0
 expect note 10 1 1 9
 wait 40

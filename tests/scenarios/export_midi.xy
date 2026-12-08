@@ -74,30 +74,23 @@ notes 5 1 12 1 73 C6
 pat 5 2 10
 notes 5 2 1 1 74 C4
 notes 5 2 4 1 75 D4
-scenedef 1 1 1 1 1 1 1 1 1 1
-scenedef 2 1 1 1 1 2 1 1 1 1
-scenedef 3 1 1 2 1 1 1 1 1 1
-scenemute 2 ...x......
-song 1:3 2:2 3:3
-# scene 2 mutes the kit's fifth sound
-scene 2
-tap HOME
-expect page Arrange
-key b0 down
-tapkey w4
-key b0 up
-wait 40
-expect kmute1 16
-scene 1
-wait 40
-expect kmute1 0
-songloop 0
+# bars 1-3, 4-5, 6-8: T2 carries on; T3 its other pattern from bar 6; T4 out for bars 4-5; T5 another pattern there
+block 1 1 8 1
+block 2 1 8 1
+block 3 1 5 1
+block 3 6 3 2
+block 4 1 3 1
+block 4 6 3 1
+block 5 1 3 1
+block 5 4 2 2
+block 5 6 3 1
+songend stop
 projsave 1
 backup out:export.bkp
 expect sendnotes 1
-tap HOME
+tap SEQ
 tap SEL
-row PLAY SONG
+row PLAY FROM TOP
 tap SEL
 expect playing 1
 bars 8

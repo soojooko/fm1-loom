@@ -1,5 +1,5 @@
 # the Steps list (2026-10-26): COPY TO EMPTY (the pattern with its locks into the track's first empty pattern, which
-# the scene then plays; the scene it was copied from keeps the original), CLEAR BAR (undone), CLEAR's choices, ROTATE
+# the track then plays; the one it was copied from keeps the original), CLEAR BAR (undone), CLEAR's choices, ROTATE
 # leaving the list up, each list opening on the row used last; the theme the FM-1's, kept when a project loads
 # (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
 grid 1
@@ -11,13 +11,9 @@ step 2 1 17 64 100
 lock 2 1 1 e1 30
 turn SELECT 1
 expect trk 2
-# scene 2: a copy of scene 1, the same patterns
-tap HOME
-tapkey w1
-wait 100
-expect scene 2
 tap SEQ
-expect pat2 1
+tap SEQ
+expect cur2 1
 listen
 tap SEL
 wait 200
@@ -26,9 +22,7 @@ shot copy_list.png
 tap SEL
 wait 100
 expect listopen 0
-expect pat2 2
-expect spat1.2 1
-expect spat2.2 2
+expect cur2 2
 expect note 2 2 1 60
 expect note 2 2 17 64
 expect lane 2 2 e1 1
@@ -144,7 +138,6 @@ tap SEL
 row SAVE TO
 tap SEL
 wait 100
-expect spat2.2 2
 expect theme 0
 expect sendnotes 0
 reboot

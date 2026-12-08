@@ -27,6 +27,7 @@ wait 60
 key 7 up
 key 11 up
 tap SEQ
+tap SEQ
 expect page Steps
 tap SEQ
 tapkey b3

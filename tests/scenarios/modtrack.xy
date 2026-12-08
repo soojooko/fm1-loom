@@ -20,8 +20,8 @@ wait 600
 expect trk 14
 expect page Lanes
 said Lanes
-# a new project's scene plays no MOD pattern ("-"): the page says so (not another pattern's lanes), KNOB 1 picks one
-expect smod1 0
+# a new project plays no MOD pattern ("-"): the page says so (not another pattern's lanes), KNOB 1 picks one
+expect modchosen 0
 expect modsel 0
 shot mod_none.png
 tap SEL
@@ -32,7 +32,7 @@ shot mod_none_list.png
 tap HOME
 wait 100
 spin K1 1
-expect smod1 1
+expect modchosen 1
 wait 100
 shot mod_empty.png
 # SEL: ADD LANE from the pickers (the "new lane" section)
@@ -72,7 +72,7 @@ expect modval 1 2 cut 5 40
 tapkey w4
 expect modval 1 2 cut 5 255
 # KNOB 1: the scene plays P1 (above); KNOB 2 the length (16), KNOB 3 a step a beat
-expect smod1 1
+expect modchosen 1
 turn K3 3
 wait 400
 shot mod_glide.png
@@ -252,30 +252,11 @@ shot mod_64.png
 spin K2 -48
 turn K3 -4
 tap OCT-
-# Arrange: KNOB 4 the scene's MOD pattern (with T... none: "-"); black key 11 mutes it
-tap HOME
-wait 100
-spin K4 -1
-expect smod1 0
-spin K4 1
-expect smod1 1
-tapkey b10
-expect mute 1024
-wait 200
-shot mod_arrange.png
-tapkey b10
-expect mute 0
-# a new scene: "-"
-tapkey w1
-wait 100
-expect smod2 0
-tap PLAY
 # saved and loaded
 projsave 1 mod
 reboot
 wait 400
-expect smod1 1
-expect smod2 0
+expect modchosen 1
 expect modlanes 1 2
 expect modval 1 2 cut 9 100
 expect modval 1 mst mfilt 1 255

@@ -8,7 +8,7 @@
 #include "seq.h"
 #include "fx.h"                      /* (MS_DFILT: a MOD lane on the master's drums filter) */
 
-enum { E_ON, E_OFF, E_DRUM, E_LOCK, E_BEND, E_PUNCH, E_MIDI, E_STEP, E_SCENE, E_METRO, E_PAN, E_DOFF, E_GHOST };
+enum { E_ON, E_OFF, E_DRUM, E_LOCK, E_BEND, E_PUNCH, E_MIDI, E_STEP, E_METRO, E_PAN, E_DOFF, E_GHOST };
 typedef struct {
     int kind;
     uint32_t t;
@@ -51,13 +51,12 @@ static void s_bend(void *x, int trk, int cents) { (void)x; log_ev(E_BEND, trk, c
 static void s_punch(void *x, uint32_t d, uint32_t m) { (void)x; log_ev(E_PUNCH, -1, (int)d, (int)m, 0, 0); }
 static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2) { (void)x; log_ev(E_MIDI, -1, st, d1, d2, 0); }
 static void s_step(void *x, int trk, int step) { (void)x; log_ev(E_STEP, trk, step, 0, 0, 0); }
-static void s_scene(void *x, int sc) { (void)x; log_ev(E_SCENE, -1, sc, 0, 0, 0); }
 static void s_metro(void *x, int acc) { (void)x; log_ev(E_METRO, -1, acc, 0, 0, 0); }
 static void s_pan(void *x, int trk, int pan) { (void)x; log_ev(E_PAN, trk, pan, 0, 0, 0); }
 static void s_drum_off(void *x, int trk, int sound) { (void)x; log_ev(E_DOFF, trk, sound, 0, 0, 0); }
 static void s_ghost(void *x, int trk, int sound, int vel) { (void)x; log_ev(E_GHOST, trk, sound, vel, 0, 0); }
 static const seq_sink_t sink = {s_on, s_off, s_drum, s_lock, s_bend, s_punch, s_midi, s_step,
-                                s_scene, s_metro, s_pan, s_drum_off, s_ghost, 0};
+                                s_metro, s_pan, s_drum_off, s_ghost, 0};
 
 static void fail(const char *what)
 {
@@ -71,10 +70,12 @@ static void fail(const char *what)
 }
 #define CHECK(c) do { if (!(c)) fail(#c); } while (0)
 
+static uint8_t sc_mod[4];             /* the MOD tests' choices of MOD pattern (once each a scene's) */
 static void reset(void)
 {
     int t;
     patterns_init(&P);
+    memset(sc_mod, 0, sizeof sc_mod);
     memset(par, 0, sizeof par);
     for (t = 0; t < NTRK; t++)
         par[t][TP_ENGINE] = EG_KNIT;
@@ -1106,44 +1107,14 @@ static void t_locks(void)
     printf("ok %s\n", cur);
 }
 
-static void t_scene(void)
-{
-    cur = "scene";
-    reset();
-    note(0, 0, 60, 100);
-    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
-    pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
-    start();
-    run(L16);
-    seq_cue_scene(&S, 1, 0);
-    run(20 * L16);
-    CHECK(count(E_SCENE, -1) == 1 && nth(E_SCENE, -1, 0)->a == 1 && near(nth(E_SCENE, -1, 0)->t, 16 * L16 + 8, 1));
-    CHECK(on_n(1)->a == 72 && near(on_n(1)->t, 16 * L16 + 8, 1) && S.scene == 1 && S.ppat[0] == 1);
-    /* at once */
-    seq_set_scene(&S, 0);
-    run(L16);
-    CHECK(S.scene == 0 && S.ppat[0] == 0);
-    printf("ok %s\n", cur);
-}
-
-static void t_song(void)
+static void t_song(void)           /* the song's blocks bar by bar, round at its end */
 {
     cur = "song";
     reset();
     note(0, 0, 60, 100);
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
     pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
     pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
-    P.song.len = 2;
-    P.song.loop = 1;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 2;
-    P.song.slot[1].scene = 1;
-    P.song.slot[1].rep = 1;
-    S.song_on = 1;
+    CHECK(song_place(&P.song, 0, 0, 2, 0) == 2 && song_place(&P.song, 0, 2, 1, 1) == 1 && song_len(&P.song) == 3);
     start();
     run(49 * L16);
     CHECK(on_n(0)->a == 60 && on_n(1)->a == 60 && on_n(2)->a == 72 && on_n(3)->a == 60);
@@ -1151,8 +1122,8 @@ static void t_song(void)
     printf("ok %s\n", cur);
 }
 
-/* a song slot counts bars of 16 sixteenths, whatever track 1's length: a 64-step pattern on track 1 plays two
- * bars of it under repeats 2, then the next slot (its pattern from the top); a track whose pattern stays goes on */
+/* a bar is 16 sixteenths whatever a pattern's length: a block cuts a 64-step pattern at its own end, a block going on
+ * carries its pattern on; a track with no block rests; the end back to the start starts the blocks again */
 static void t_song_bars(void)
 {
     cur = "song-bars";
@@ -1164,23 +1135,40 @@ static void t_song_bars(void)
     note(1, 0, 40, 100);
     note(1, 16, 41, 100);
     note(1, 32, 42, 100);
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
+    note(2, 0, 50, 100);              /* track 3: a pattern with notes and no block: silent */
     pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
     pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
-    P.song.len = 2;
-    P.song.loop = 1;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 2;
-    P.song.slot[1].scene = 1;
-    P.song.slot[1].rep = 1;
-    S.song_on = 1;
+    song_place(&P.song, 0, 0, 2, 0);
+    song_place(&P.song, 0, 2, 1, 1);
+    song_place(&P.song, 1, 0, 3, 0);
     start();
     run(49 * L16);
     CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 60 && on_n(1)->a == 72 && on_n(2)->a == 60);
     CHECK(near(on_n(1)->t, 32 * L16 + 16, 1) && near(on_n(2)->t, 48 * L16 + 24, 1));
-    CHECK(count(E_ON, 1) == 3 && nth(E_ON, 1, 2)->a == 42 && near(nth(E_ON, 1, 2)->t, 32 * L16 + 16, 1));
-    /* (track 2, the same pattern in both scenes, runs on through the slots: its bar 3 in slot 2) */
+    CHECK(count(E_ON, 1) == 4 && nth(E_ON, 1, 2)->a == 42 && near(nth(E_ON, 1, 2)->t, 32 * L16 + 16, 1) &&
+          nth(E_ON, 1, 3)->a == 40);
+    CHECK(count(E_ON, 2) == 0);
+    printf("ok %s\n", cur);
+}
+
+/* a block of the editor's: those bars again and again, its track playing its chosen pattern, the others as the song */
+static void t_song_block(void)
+{
+    cur = "song-block";
+    reset();
+    note(0, 0, 60, 100);
+    note(1, 0, 40, 100);
+    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+    pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
+    song_place(&P.song, 0, 0, 1, 0);
+    song_place(&P.song, 0, 1, 1, 1);
+    song_place(&P.song, 1, 1, 1, 0);
+    P.song.cur[0] = 1;
+    seq_start_block(&S, 0, 1, 0);
+    run(40 * L16);
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 72 && nth(E_ON, 0, 2)->a == 72 && count(E_ON, 1) == 3);
+    CHECK(S.bar == 1);
+    stop();
     printf("ok %s\n", cur);
 }
 
@@ -1194,11 +1182,8 @@ static void t_song_end(void)
     S.clock = SEQ_CLK_SEND;
     note(0, 0, 60, 100);
     note(0, 8, 62, 100);
-    P.song.len = 1;
-    P.song.loop = 0;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 1;
-    S.song_on = 1;
+    P.song.flags = SG_STOP;
+    song_place(&P.song, 0, 0, 1, 0);
     start();
     run_blocks(3 * 16 * L16);         /* (as engine_render: the clock goes at a stretch's end) */
     CHECK(!S.playing && count(E_ON, 0) == 2 && on_n(0)->a == 60 && on_n(1)->a == 62);
@@ -1287,15 +1272,6 @@ static void t_brain(void)
     stop();
     nev = 0;
     start();
-    /* a scene carries the brain's state */
-    P.scene[1].used = 1;
-    P.scene[1].brain_deg = (uint8_t)(int8_t)4;
-    P.scene[1].brain_key = 0;
-    P.scene[1].brain_scale = BS_MAJOR;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 0;
-    seq_set_scene(&S, 1);
-    run(17 * L16);
-    CHECK(on_n(1)->a == 67);
     printf("ok %s\n", cur);
 }
 
@@ -2495,17 +2471,15 @@ static void t_kit11(void)            /* a kit step holds all eleven sounds, and 
     kit_toggle(st(0, 0), 11);
     CHECK(!kit_has(st(0, 0), 11) && kit_has(st(0, 0), 10) && st(0, 0)->note[2] == 0 && st(0, 0)->note[3] == 0);
     {                                             /* a sound's own velocity (LANE_VEL0 + k): the snare at 50, the rest
-                                                   * the step's 100; the scene's kit mutes: the hat silent */
+                                                   * the step's 100 */
         int ln = lane_alloc(P.lane, 0, 0, (int)(LANE_VEL0 + 1u), 0);
         P.lane[ln].val[0] = 50;
-        S.kmute[0] = 1u << 2;
         nev = 0;
         start();
         run(10);
-        CHECK(count(E_DRUM, 0) == NDRUM - 2 && nth(E_DRUM, 0, 0)->a == 0 && nth(E_DRUM, 0, 0)->b == 100);
-        CHECK(nth(E_DRUM, 0, 1)->a == 1 && nth(E_DRUM, 0, 1)->b == 50 && nth(E_DRUM, 0, 2)->a == 3);
+        CHECK(count(E_DRUM, 0) == NDRUM - 1 && nth(E_DRUM, 0, 0)->a == 0 && nth(E_DRUM, 0, 0)->b == 100);
+        CHECK(nth(E_DRUM, 0, 1)->a == 1 && nth(E_DRUM, 0, 1)->b == 50 && nth(E_DRUM, 0, 2)->a == 2);
         stop();
-        S.kmute[0] = 0;
     }
     {                                             /* a sound's own pitch (LANE_TUNE0 + k): the snare 5 down, the rest
                                                    * the step's 3 up (fm1-loom#43) */
@@ -2531,7 +2505,6 @@ static void t_weave_live(void)        /* the sequencer weaves live: T1's P1 with
     note(0, 2, 60, 100);
     note(1, 1, 72, 100);                          /* T2 (the one woven in): 72 then 74 */
     note(1, 5, 74, 100);
-    S.mute = 1u << 1;                             /* (T2 itself silent) */
     S.wv_from[0] = 2;                             /* T1 weaves with T2's P1, by rhythm */
     S.wv_pat[0] = 0;
     S.wv_rule[0] = WV_RHYTHM;
@@ -2559,7 +2532,8 @@ static void t_ghost(void)
     note(0, 4, 1, 90);
     note(1, 0, 60, 70);                           /* a melodic chord on track 2 */
     st(1, 0)->note[1] = 64;
-    S.mute = 3;
+    seq_punch_key(&S, PX_MUTE, 1, -1);          /* the mute throws, both groups */
+    seq_punch_key(&S, PX_MEL + PX_MUTE, 1, -1);
     start();
     run(6 * L16);
     CHECK(count(E_DRUM, 0) == 0 && count(E_ON, 1) == 0);
@@ -2568,7 +2542,8 @@ static void t_ghost(void)
     CHECK(near(nth(E_GHOST, 0, 1)->t, 4 * L16 + 2, 3));
     CHECK(count(E_GHOST, 1) == 1 && nth(E_GHOST, 1, 0)->a == -1 && nth(E_GHOST, 1, 0)->b == 70);
     stop();
-    S.mute = 0;
+    seq_punch_key(&S, PX_MUTE, 0, -1);
+    seq_punch_key(&S, PX_MEL + PX_MUTE, 0, -1);
     nev = 0;
     start();
     run(6 * L16);
@@ -3200,7 +3175,7 @@ static void t_pattern_helpers(void)
     CHECK(a == 1 && b == 3);
     cond_ab(COND_NAB - 1, &a, &b);
     CHECK(a == 8 && b == 8);
-    CHECK(P.pat[AUX_BRAIN][0].scale == TS_4 && tp_len(&P.pat[0][0]) == 16 && P.scene[0].used);
+    CHECK(P.pat[AUX_BRAIN][0].scale == TS_4 && tp_len(&P.pat[0][0]) == 16);
     printf("ok %s\n", cur);
 }
 
@@ -3340,48 +3315,6 @@ static void t_cue_bar(void)
     printf("ok %s\n", cur);
 }
 
-/* a scene cued while playing starts at the next bar line, or (cued to the end) when track 1's pattern ends; the
- * scene playing cued takes the cue off; seq_cue_left counts the sixteenths before it */
-static void t_cue_scene(void)
-{
-    cur = "cue-scene";
-    reset();
-    tp_len_set(&P.pat[0][0], 32);                        /* track 1: two bars, in both scenes */
-    tp_len_set(&P.pat[0][1], 32);
-    note(0, 0, 60, 100);
-    pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72, pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
-    P.scene[2].used = 1;
-    P.scene[2].pat[0] = 1;
-    start();
-    run_to(T16(5) + 100);
-    CHECK(seq_cue_left(&S) == -1);
-    seq_cue_scene(&S, 1, 0);                     /* at the bar */
-    CHECK(seq_cue_left(&S) == 10);               /* sixteenths 6..15 before the bar line's */
-    run_to(T16(15) + 100);
-    CHECK(S.scene == 0 && S.cue == 1 && seq_cue_left(&S) == 0);
-    run_to(T16(16) + 100);
-    CHECK(S.scene == 1 && S.cue == 0xFF && S.ppat[0] == 1 && seq_cue_left(&S) == -1);
-    CHECK(near(on_n(1)->t, T16(16), 3) && on_n(1)->a == 72);    /* track 1 from step 1, on the bar line */
-    /* to the end: track 1's pattern, 32 steps from the bar line */
-    seq_cue_scene(&S, 0, 1);
-    run_to(T16(20) + 100);
-    CHECK(S.cue == 0 && seq_cue_left(&S) == 27);
-    run_to(T16(32) + 100);
-    CHECK(S.scene == 1 && S.cue == 0);           /* the bar line passes: still waiting */
-    run_to(T16(48) + 100);
-    CHECK(S.scene == 0 && S.cue == 0xFF);        /* track 1's end */
-    /* the scene playing: the cue is off */
-    seq_cue_scene(&S, 2, 0);
-    seq_cue_scene(&S, 0, 0);
-    CHECK(S.cue == 0xFF);
-    run_to(T16(64) + 100);
-    CHECK(S.scene == 0);
-    printf("ok %s\n", cur);
-}
-
-
 /* ---------------------------------------------------------------- a kit's hits: each sound its own chance and
  * tricks (LANE_HIT0 lanes into P.hit[]); the sounds without their own play by the step's, together */
 static int nhit_used;
@@ -3427,145 +3360,12 @@ static int ons_in(int trk, int note, uint32_t a, uint32_t b)   /* track trk's no
              ev[i].t + L16 / 2 >= T16(a) && ev[i].t + L16 / 2 < T16(b);
     return n;
 }
-/* looping a change (seq_loop_change): the song from LEAD bars before a slot to 2 bars after it, again and again.
- * Scenes 0, 1, 2 play notes 60, 61, 62 on each bar's step 1; track 2's 2-bar pattern (70, 71) in scene 0 only */
-static int bars_ok(const int *want, int n)       /* track 1's note on each bar's first sixteenth */
-{
-    int b;
-    for (b = 0; b < n; b++)
-        if (ons_in(0, want[b], (uint32_t)b * 16u, (uint32_t)b * 16u + 1u) != 1 || ons_in(0, 0, (uint32_t)b * 16u,
-                                                                                    (uint32_t)b * 16u + 16u) != 1)
-            return 0;
-    return 1;
-}
-static void loop_song(int loop)
-{
-    int k;
-    reset();
-    for (k = 0; k < 3; k++) {
-        pat_stw(&P, &P.pat[0][k], 0)->note[0] = (uint8_t)(60 + k);
-        pat_stw(&P, &P.pat[0][k], 0)->vel = 100;
-        P.scene[k].used = 1;
-        P.scene[k].pat[0] = (uint8_t)k;
-        P.scene[k].pat[1] = (uint8_t)(k ? 3 : 0);
-    }
-    tp_len_set(&P.pat[1][0], 32);
-    note(1, 0, 70, 100);
-    note(1, 16, 71, 100);
-    P.song.len = 3;
-    P.song.loop = (uint8_t)loop;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 4;
-    P.song.slot[1].scene = 1;
-    P.song.slot[1].rep = 2;
-    P.song.slot[2].scene = 2;
-    P.song.slot[2].rep = 4;
-}
-static void loop_go(int k, int lead)
-{
-    now = 0;
-    seq_loop_change(&S, k, lead);
-    seq_advance(&S, 0, &sink);
-}
-static void t_loop_change(void)
-{
-    static const int A[18] = {60, 60, 61, 61, 62, 62, 60, 60, 61, 61, 62, 62, 60, 60, 61, 61, 62, 62};
-    static const int B[8] = {60, 60, 60, 60, 60, 60, 60, 60};
-    static const int C[8] = {62, 62, 60, 60, 62, 62, 60, 60};
-    static const int D[16] = {60, 60, 60, 60, 61, 61, 62, 62, 60, 60, 60, 60, 61, 61, 62, 62};
-    cur = "loop change";
-    /* into slot 3 (scene 2), 4 bars before: scene 0's last 2 bars, scene 1's 2, scene 2's first 2; each pass the
-     * same, track 2 where it would be (its 2-bar pattern from its third bar: 70, then 71) */
-    loop_song(0);
-    loop_go(2, 4);
-    run_to(T16(18 * 16) - L16 / 2);
-    CHECK(bars_ok(A, 18));
-    CHECK(ons_in(1, 70, 0, 1) == 1 && ons_in(1, 71, 16, 17) == 1 && ons_in(1, 70, 96, 97) == 1 &&
-          ons_in(1, 71, 112, 113) == 1 && ons_in(1, 0, 32, 96) == 0);
-    CHECK(S.cl_on && S.song_on);
-    stop();
-    CHECK(!S.cl_on);
-    /* the first slot of a song that ends: no lead-in, its first 2 bars over and over (track 2 from its step 1) */
-    loop_song(0);
-    loop_go(0, 4);
-    run_to(T16(8 * 16) - L16 / 2);
-    CHECK(bars_ok(B, 8));
-    CHECK(ons_in(1, 70, 0, 1) == 1 && ons_in(1, 71, 16, 17) == 1 && ons_in(1, 70, 32, 33) == 1);
-    stop();
-    /* the first slot of a looping song: the lead-in from its end (scene 2's last 2 bars) */
-    loop_song(1);
-    loop_go(0, 2);
-    run_to(T16(8 * 16) - L16 / 2);
-    CHECK(bars_ok(C, 8));
-    stop();
-    /* 8 bars asked, 6 there (the song's start): from its top */
-    loop_song(0);
-    loop_go(2, 8);
-    run_to(T16(16 * 16) - L16 / 2);
-    CHECK(bars_ok(D, 16));
-    stop();
-    /* a plain start after it: the song from its top, no loop */
-    loop_song(0);
-    S.song_on = 1;
-    S.song_pos = 0;
-    start();
-    run_to(T16(12 * 16) - L16 / 2);
-    CHECK(!S.cl_on && ons_in(0, 61, 64, 96) == 2 && ons_in(0, 62, 96, 192) == 4 && ons_in(0, 60, 96, 192) == 0);
-    stop();
-    printf("ok %s\n", cur);
-}
-
-/* the riser (riser_plan): a slot's RISE ends at its start, its TAIL runs from there; a rise reaches back across
- * slots; none when nothing is ahead */
-static int rise_is(uint32_t six, int kind, int at, int len)
-{
-    run_to(T16(six) + L16 / 4);
-    return S.rise_kind == kind && (!kind || (S.rise_at == at && S.rise_len == len));
-}
-static void t_riser(void)
-{
-    cur = "riser";
-    reset();
-    P.scene[1].used = 1;
-    P.song.len = 3;
-    P.song.loop = 0;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 4;
-    P.song.slot[1].scene = 1;
-    P.song.slot[1].rep = 1;
-    P.song.slot[2].scene = 0;
-    P.song.slot[2].rep = 4;
-    P.song.slot[1].rise = 2;          /* 2 bars into slot 2, its tail a bar */
-    slot_tail_set(&P.song.slot[1], 2);
-    P.song.slot[2].rise = 3;          /* 4 bars into slot 3 (back across slot 2, into slot 1), its tail cut */
-    S.song_on = 1;
-    start();
-    CHECK(rise_is(0, 0, 0, 0) && rise_is(15, 0, 0, 0));
-    /* the rise into slot 3 reaches back 4 bars (slot 2 is one): from sixteenth 16; the nearer one, into slot 2,
-     * takes over at its own start */
-    CHECK(rise_is(16, 1, 0, 64) && rise_is(31, 1, 15, 64));
-    CHECK(rise_is(32, 1, 0, 32) && rise_is(63, 1, 31, 32));
-    /* slot 2 (a bar): its tail would run, but the rise into slot 3 goes on: the rise wins */
-    CHECK(rise_is(64, 1, 48, 64) && rise_is(79, 1, 63, 64));
-    CHECK(rise_is(80, 0, 0, 0) && rise_is(140, 0, 0, 0));   /* slot 3: cut, then nothing ahead (the song ends) */
-    stop();
-    CHECK(S.rise_kind == 0);
-    /* a tail: slot 2 longer now, a bar of tail from its start */
-    P.song.slot[1].rep = 8;
-    P.song.slot[2].rise = 0;
-    S.song_pos = 0;
-    start();
-    CHECK(rise_is(64, 2, 0, 16) && rise_is(79, 2, 15, 16) && rise_is(80, 0, 0, 0));
-    stop();
-    printf("ok %s\n", cur);
-}
-
 static void t_fill(void)
 {
     int n, i;
     cur = "fill";
-    /* the song: scene 0 for two bars and one more (the same scene: no change), then scene 1. NOT FILL plays bars
-     * 1 and 2, FILL bar 3 alone; track 2's 2-bar pattern plays LAST on its second pass (bar 3, cut short) */
+    /* a block of three bars, then one of an empty pattern. NOT FILL plays bars 1 and 2, FILL bar 3 alone; track 2's
+     * 2-bar pattern plays LAST on its second pass (bar 3, cut short) */
     reset();
     note(0, 0, 60, 100);
     st(0, 0)->cond = COND_NFILL;
@@ -3576,58 +3376,20 @@ static void t_fill(void)
     st(1, 0)->cond = COND_LAST;
     note(1, 16, 51, 100);
     st(1, 16)->cond = COND_LAST;
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
-    P.scene[1].pat[1] = 1;
-    P.song.len = 3;
-    P.song.loop = 1;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 2;
-    P.song.slot[1].scene = 0;
-    P.song.slot[1].rep = 1;
-    P.song.slot[2].scene = 1;
-    P.song.slot[2].rep = 1;
-    S.song_on = 1;
+    song_place(&P.song, 0, 0, 3, 0);
+    song_place(&P.song, 0, 3, 1, 1);
+    song_place(&P.song, 1, 0, 3, 0);
+    song_place(&P.song, 1, 3, 1, 1);
     start();
     run_to(T16(48) - L16 / 2);
     CHECK(ons_in(0, 60, 0, 48) == 2 && ons_in(0, 60, 32, 48) == 0);
     CHECK(ons_in(0, 62, 0, 48) == 1 && ons_in(0, 62, 44, 45) == 1);
     CHECK(ons_in(1, 0, 0, 48) == 1 && ons_in(1, 50, 32, 33) == 1);
-    /* the song's loop back to scene 0 is a change too: bar 4 (scene 1, empty) is its fill bar; bar 5 is scene 0's
-     * first again */
+    /* round again: bar 5 is the block's first again */
     run_to(T16(80) - L16 / 2);
     CHECK(ons_in(0, 60, 64, 80) == 1);
     stop();
-    /* a scene cued to the bar line: FILL from the cue to the bar line (step 5 is before it, step 13 after) */
-    reset();
-    note(0, 4, 60, 100);
-    st(0, 4)->cond = COND_FILL;
-    note(0, 12, 62, 100);
-    st(0, 12)->cond = COND_FILL;
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
-    start();
-    run_to(T16(6) + L16 / 2);
-    seq_cue_scene(&S, 1, 0);
-    run_to(T16(16) - L16 / 2);
-    CHECK(ons_in(0, 60, 0, 16) == 0 && ons_in(0, 62, 12, 13) == 1);
-    stop();
-    /* cued to the pattern's end (32 steps): the last 16 sixteenths */
-    reset();
-    tp_len_set(&P.pat[0][0], 32);
-    note(0, 8, 60, 100);
-    st(0, 8)->cond = COND_FILL;
-    note(0, 24, 62, 100);
-    st(0, 24)->cond = COND_FILL;
-    P.scene[1].used = 1;
-    P.scene[1].pat[0] = 1;
-    start();
-    run_to(T16(2) + L16 / 2);
-    seq_cue_scene(&S, 1, 1);
-    run_to(T16(32) - L16 / 2);
-    CHECK(ons_in(0, 60, 0, 32) == 0 && ons_in(0, 62, 24, 25) == 1);
-    stop();
-    /* no change coming: FILL and LAST never, NOT FILL always */
+    /* the song empty (no block to end): FILL and LAST never, NOT FILL always */
     reset();
     note(0, 0, 60, 100);
     st(0, 0)->cond = COND_FILL;
@@ -3639,18 +3401,12 @@ static void t_fill(void)
     run_to(T16(64) - L16 / 2);
     CHECK(ons_in(0, 60, 0, 64) == 0 && ons_in(0, 61, 0, 64) == 0 && ons_in(0, 62, 0, 64) == 4);
     stop();
-    /* FILL 50 %: a change every bar (two scenes on the same pattern), about half of them */
+    /* FILL 50 %: a block's last bar every bar, about half of them */
     reset();
     note(0, 0, 60, 100);
     st(0, 0)->cond = COND_FILL + 2;
-    P.scene[1].used = 1;
-    P.song.len = 2;
-    P.song.loop = 1;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 1;
-    P.song.slot[1].scene = 1;
-    P.song.slot[1].rep = 1;
-    S.song_on = 1;
+    song_place(&P.song, 0, 0, 1, 0);
+    song_place(&P.song, 0, 1, 1, 0);
     start();
     for (n = 0, i = 0; i < 300; i++) {           /* (a bar at a time: the log would fill) */
         run_to(T16(16 * i + 16) - L16 / 2);
@@ -3669,14 +3425,8 @@ static void t_hit_fill(void)
     note(0, 12, 1, 100);
     note(0, 12, 3, 100);
     hit_set(0, 12, 3, COND_FILL, 0, 0, 0, 0);
-    P.scene[1].used = 1;
-    P.song.len = 2;
-    P.song.loop = 1;
-    P.song.slot[0].scene = 0;
-    P.song.slot[0].rep = 2;
-    P.song.slot[1].scene = 1;
-    P.song.slot[1].rep = 2;
-    S.song_on = 1;
+    song_place(&P.song, 0, 0, 2, 0);
+    song_place(&P.song, 0, 2, 2, 0);
     start();
     run_to(T16(64) - L16 / 2);
     CHECK(hits_of(1, 0, ~0u) == 4 && hits_of(3, 0, ~0u) == 2);
@@ -3900,7 +3650,9 @@ static int mod_lane(int pat, int len, int scale, int sc, int tgt, int param, int
     int k;
     md_len_set(&P.mod[pat], len);
     P.mod[pat].scale = (uint8_t)scale;
-    P.scene_mod[sc] = (uint8_t)(pat + 1);
+    sc_mod[sc] = (uint8_t)(pat + 1);
+    if (!sc)
+        P.song.mod = sc_mod[0];
     k = mod_lane_add(P.lane, pat, tgt, param, glide);
     if (k < 0)
         fail("mod_lane_add");
@@ -4240,56 +3992,30 @@ static void t_mod_over_lock(void)
     mrun(8 * L16);
     CHECK(lock_val(0, TP_CUT, 8 * L16) == 70);            /* the MOD lane wins over the lock */
     CHECK(locks_in(0, TP_CUT, 10, 8 * L16) == 0);
-    S.mute |= 1u << MOD_BIT;                               /* muted: the pattern's lock plays again */
-    mrun(8 * L16);
-    CHECK(lock_val(0, TP_CUT, 16 * L16) == 10);
+    P.song.mod = 0;                                        /* no MOD pattern: the pattern's lock plays again */
+    mrun(10 * L16);
+    CHECK(lock_val(0, TP_CUT, 18 * L16) == 10);
     CHECK(P.lane[l].val[3] == 10);                         /* (the pattern's lane is as it was) */
     printf("ok %s\n", cur);
 }
 static void t_mod_scene(void)
 {
     int k, k2;
-    cur = "mod scene";
-    reset();
-    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 0);           /* 10 20 30 40, a bar each, in scenes 1 and 2 */
-    for (int i = 0; i < 4; i++)
-        P.lane[k].val[i] = (uint8_t)(10 * (i + 1));
-    P.scene[1] = P.scene[0];
-    P.scene_mod[1] = 1;
-    k2 = mod_lane(1, 4, TS_16, 2, 1, TP_RES, 0);          /* scene 3: another pattern, another target */
-    P.lane[k2].val[0] = 77;
-    P.scene[2] = P.scene[0];
-    P.song.len = 3;
-    P.song.slot[0].scene = 0, P.song.slot[0].rep = 2;
-    P.song.slot[1].scene = 1, P.song.slot[1].rep = 2;
-    P.song.slot[2].scene = 2, P.song.slot[2].rep = 2;
-    S.song_on = 1;
-    start();
-    mrun(6 * BAR + 100);
-    CHECK(lock_val(0, TP_CUT, BAR + 100) == 20);
-    CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 30);       /* the next slot, the same MOD pattern: it carries on */
-    CHECK(lock_val(0, TP_CUT, 3 * BAR + 100) == 40);
-    CHECK(lock_val(1, TP_RES, 4 * BAR + 100) == 77);       /* scene 3's pattern, from its step 1 */
-    CHECK(lock_val(0, TP_CUT, 4 * BAR + 300) == LOCK_NONE);   /* what it doesn't target: the knob's again */
-    CHECK(locks_in(0, TP_CUT, 4 * BAR + 300, 6 * BAR - 100) == 0);
-    CHECK(lock_val(1, TP_RES, 6 * BAR + 300) == LOCK_NONE);   /* the song round again: scene 1's from its step 1 */
-    CHECK(lock_val(0, TP_CUT, 6 * BAR + 100) == 10);
-    /* a scene cued with the same MOD pattern: no restart; with another (the same target): carries on from the value */
+    cur = "mod switch";
+    /* the same MOD pattern chosen again: no restart; another (the same target): carries on from the value */
     reset();
     k = mod_lane(0, 8, TS_16, 0, 0, TP_CUT, 1);           /* P1: 0 .. 80 over 8 bars */
     P.lane[k].val[0] = 0;
     P.lane[k].val[7] = 70;
-    P.scene[1] = P.scene[0];
-    P.scene_mod[1] = 1;
+    sc_mod[1] = 1;
     k2 = mod_lane(1, 4, TS_16, 2, 0, TP_CUT, 1);          /* P2 on the same target: its first value on step 3 */
     P.lane[k2].val[2] = 120;
-    P.scene[2] = P.scene[0];
     start();
     mrun(2 * BAR + 100);
-    seq_cue_scene(&S, 1, 0);
+    P.song.mod = sc_mod[1];
     mrun_to(4 * BAR + 100);
     CHECK(abs(lock_val(0, TP_CUT, 4 * BAR + 100) - 40) <= 1);   /* scene 2 at bar 3: P1 went on (4 bars of 7) */
-    seq_cue_scene(&S, 2, 0);
+    P.song.mod = sc_mod[2];
     mrun_to(5 * BAR + 300);
     CHECK(abs(lock_val(0, TP_CUT, 5 * BAR + 300) - 50) <= 2);   /* P2: from P1's value (50), no jump */
     CHECK(locks_in(0, TP_CUT, 5 * BAR - 300, 5 * BAR + 300) <= 2);
@@ -4300,7 +4026,7 @@ static void t_mod_scene(void)
 static void t_mod_mute_none(void)
 {
     int k, v;
-    cur = "mod mute none";
+    cur = "mod none";
     reset();
     par[0][TP_CUT] = 50;
     k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 1);
@@ -4310,28 +4036,15 @@ static void t_mod_mute_none(void)
     mrun(BAR);
     v = seq_mod_value(&S, 0, TP_CUT);                      /* (the value playing: the UI's) */
     CHECK(v >= 58 && v <= 62 && v == lock_val(0, TP_CUT, now));
-    S.mute |= 1u << MOD_BIT;                               /* muted half way up: the knob's value again */
-    mrun(300);
-    CHECK(lock_val(0, TP_CUT, now) == LOCK_NONE && seq_mod_value(&S, 0, TP_CUT) == -1);
-    mrun_to(BAR + BAR / 2);
-    CHECK(locks_in(0, TP_CUT, BAR + 300, BAR + BAR / 2) == 0);
-    S.mute &= ~(1u << MOD_BIT);                            /* unmuted: from the knob's value on to the next value */
-    mrun(300);
-    CHECK(abs(lock_val(0, TP_CUT, now) - 50) <= 1);
-    mrun_to(BAR + 3 * BAR / 4);
-    CHECK(abs(lock_val(0, TP_CUT, now) - 75) <= 2);        /* half way from 50 to 100 */
-    mrun_to(2 * BAR + 300);
-    CHECK(lock_val(0, TP_CUT, now) == 100);
-    /* "-": a scene with no MOD pattern; the knob's value again */
+    /* "-": no MOD pattern; the knob's value again */
     reset();
     k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 0);
     P.lane[k].val[0] = 33;
-    P.scene[1] = P.scene[0];
-    P.scene_mod[1] = 0;
+    sc_mod[1] = 0;
     start();
     mrun(BAR);
     CHECK(lock_val(0, TP_CUT, BAR) == 33);
-    seq_cue_scene(&S, 1, 0);
+    P.song.mod = sc_mod[1];
     mrun(3 * BAR);
     CHECK(lock_val(0, TP_CUT, 2 * BAR + 300) == LOCK_NONE);
     CHECK(locks_in(0, TP_CUT, 2 * BAR + 300, 4 * BAR) == 0);
@@ -4400,26 +4113,24 @@ static void t_mod_leave(void)
     k = mod_lane(0, 4, TS_16, 0, MODT_MST, MS_DFILT, 1);  /* scene 1: the drums' filter 61 -> 20 over 2 bars */
     P.lane[k].val[0] = 61;
     P.lane[k].val[2] = 20;
-    P.scene[1] = P.scene[0];
     k2 = mod_lane(1, 4, TS_16, 1, 0, TP_CUT, 1);           /* scene 2: another pattern, on T1's cutoff only */
     P.lane[k2].val[0] = 30;
     P.lane[k2].val[3] = 90;
-    P.scene[2] = P.scene[0];
-    P.scene_mod[2] = 0;                                    /* scene 3: none */
+    sc_mod[2] = 0;                                    /* scene 3: none */
     start();
     mrun(BAR);
     CHECK(abs(lock_val(MODT_MST, MS_DFILT, now) - 40) <= 2);
-    seq_cue_scene(&S, 1, 0);
+    P.song.mod = sc_mod[1];
     mrun_to(2 * BAR + 300);
     CHECK(lock_val(MODT_MST, MS_DFILT, now) == LOCK_NONE);   /* the knob's at the switch */
     mrun_to(6 * BAR);
     CHECK(locks_in(MODT_MST, MS_DFILT, 2 * BAR + 300, 6 * BAR) == 0);   /* and it stays */
     CHECK(lock_val(0, TP_CUT, 6 * BAR) >= 30);
     mrun_to(6 * BAR + 300);
-    seq_cue_scene(&S, 0, 0);                               /* scene 1 again (at bar 8): its glide from its step 1 */
+    P.song.mod = sc_mod[0];                               /* scene 1 again (at bar 8): its glide from its step 1 */
     mrun_to(7 * BAR + 300);
     CHECK(lock_val(MODT_MST, MS_DFILT, now) == 61 && lock_val(0, TP_CUT, now) == LOCK_NONE);
-    seq_cue_scene(&S, 2, 0);                               /* "-" (at bar 9): both the knobs' */
+    P.song.mod = sc_mod[2];                               /* "-" (at bar 9): both the knobs' */
     mrun_to(8 * BAR + 300);
     CHECK(lock_val(MODT_MST, MS_DFILT, now) == LOCK_NONE);
     mrun_to(12 * BAR);
@@ -4463,7 +4174,6 @@ int main(void)
     t_phase();
     t_cue_bar();
     t_flam();
-    t_cue_scene();
     t_weave();
     t_timing();
     t_scale();
@@ -4490,8 +4200,6 @@ int main(void)
     t_components();
     t_cond();
     t_fill();
-    t_loop_change();
-    t_riser();
     t_locks();
     t_kit11();
     t_hit_cond();
@@ -4502,10 +4210,10 @@ int main(void)
     t_hit_velocity();
     t_hit_rec();
     t_weave_live();
-    t_scene();
     t_ghost();
     t_song();
     t_song_bars();
+    t_song_block();
     t_song_end();
     t_brain();
     t_arp();

@@ -157,10 +157,107 @@ void patterns_init(patterns_t *P)
         P->weave[k].len = 16;
     for (k = 0; k < NLANE; k++)
         P->lane[k].used = 0;
-    P->scene[0].used = 1;             /* scene 1: pattern 1 on every track (pat[] is already 0) */
-    P->song.len = 0;
-    P->song.loop = 1;
-    modpats_init(P);
+    modpats_init(P);                  /* (the song empty, going round; pattern 1 chosen everywhere: zeroed) */
+}
+
+/* ------------------------------------------------------------- the song --- */
+int pat_bars(const tpat_t *p)
+{
+    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};   /* a step in half sixteenths */
+    int from, to, h;
+    pat_loop(p, &from, &to);
+    h = (to - from) * HALVES[p->scale < NTS ? p->scale : TS_1];
+    return (h + 31) / 32;
+}
+int song_at(const song_t *sg, int row, int bar, int *from, int *to)
+{
+    int a = bar, b, v;
+    if ((unsigned)bar >= NBARS || (unsigned)row >= NROWS)
+        return -1;
+    while (a >= 0 && bar_get(sg, row, a) == BAR_CONT)
+        a--;
+    v = a < 0 ? 0 : bar_get(sg, row, a);
+    if (!v || v >= BAR_CONT)
+        return -1;
+    for (b = bar + 1; b < NBARS && bar_get(sg, row, b) == BAR_CONT; b++)
+        ;
+    if (from)
+        *from = a;
+    if (to)
+        *to = b;
+    return v - 1;
+}
+int song_len(const song_t *sg)
+{
+    int n = 0;
+    for (int row = 0; row < NTRK; row++)
+        for (int bar = NBARS - 1; bar >= n; bar--)
+            if (bar_get(sg, row, bar)) {
+                n = bar + 1;
+                break;
+            }
+    return n;
+}
+/* bars from bar on, bars of them or as many as are empty (past `own`: the block's own end); the cells written */
+static int fill_on(song_t *sg, int row, int bar, int bars, int own)
+{
+    int n = 1;
+    while (n < bars && bar + n < NBARS && (bar + n < own || !bar_get(sg, row, bar + n)))
+        bar_set(sg, row, bar + n++, BAR_CONT);
+    return n;
+}
+int song_place(song_t *sg, int row, int bar, int bars, int pat)
+{
+    int n;
+    if ((unsigned)bar >= NBARS || (unsigned)row >= NROWS || (unsigned)pat >= NPATT || bar_get(sg, row, bar))
+        return 0;
+    n = fill_on(sg, row, bar, bars, 0);
+    bar_set(sg, row, bar, pat + 1);
+    return n;
+}
+void song_remove(song_t *sg, int row, int bar)
+{
+    int from, to;
+    if (song_at(sg, row, bar, &from, &to) < 0)
+        return;
+    while (to > from)
+        bar_set(sg, row, --to, 0);
+}
+int song_resize(song_t *sg, int row, int bar, int bars)
+{
+    int from, to, n;
+    if (song_at(sg, row, bar, &from, &to) < 0)
+        return 0;
+    n = fill_on(sg, row, from, bars < 1 ? 1 : bars, to);
+    while (to > from + n)
+        bar_set(sg, row, --to, 0);
+    return n;
+}
+int song_shift(song_t *sg, int row, int bar, int d)
+{
+    int from, to, p = song_at(sg, row, bar, &from, &to);
+    if (p < 0 || (d > 0 ? to >= NBARS || bar_get(sg, row, to) : from <= 0 || bar_get(sg, row, from - 1)))
+        return 0;
+    if (d > 0) {
+        bar_set(sg, row, to, BAR_CONT);
+        bar_set(sg, row, from + 1, p + 1);
+        bar_set(sg, row, from, 0);
+    } else {
+        bar_set(sg, row, from - 1, p + 1);
+        bar_set(sg, row, from, BAR_CONT);
+        bar_set(sg, row, to - 1, 0);
+    }
+    return 1;
+}
+void song_repair(song_t *sg)
+{
+    for (int row = 0; row < NROWS; row++)
+        for (int bar = 0, open = 0; bar < NBARS; bar++) {
+            int v = bar_get(sg, row, bar);
+            if (v > BAR_CONT || (v == BAR_CONT && !open))
+                bar_set(sg, row, bar, v = 0);
+            open = v != 0;
+        }
 }
 
 /* ---------------------------------------------------------- the MOD track --- */
@@ -170,7 +267,7 @@ void modpats_init(patterns_t *P)
         md_len_set(&P->mod[k], 16);
         P->mod[k].scale = TS_1;
     }
-    zero(P->scene_mod, sizeof P->scene_mod);
+    zero(P->spare, sizeof P->spare);
 }
 int mod_lanes(const lane_t *L, int pat, uint8_t *out)
 {

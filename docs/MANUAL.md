@@ -17,7 +17,7 @@ To see it played first, watch the [LOOM-8 video](https://www.youtube.com/watch?v
 - [Sounds](#sounds)
 - [Effects](#effects)
 - [Players](#players)
-- [Arrange, scenes and the song](#arrange-scenes-and-the-song)
+- [The song](#the-song)
 - [The aux tracks](#the-aux-tracks)
 - [Mix and master](#mix-and-master)
 - [Saving](#saving)
@@ -77,12 +77,10 @@ keys 1 to 11.
    comes back.
 
    <img src="img/screen-throws.png" width="240" alt="The throws&#x27; page: the two octaves of the keyboard, drums below and melodic above, with the effect held lit" title="Throws">
-7. **A scene.** Press **HOME**. White key 1 is the scene you're playing. Press white key 2 to copy it into a new
-   scene. Now change something. Mute the drums with black key 1, or go to T2's Steps and turn **KNOB 1** to P2 for
-   a new pattern. Press white keys 1 and 2 to switch between your scenes. While it plays, the new scene waits for
-   the next bar. Press its key again to switch right away.
+7. **A song.** Press **SEQ** until you see the song. Turn **KNOB 1** to put a pattern on the bar, and **KNOB 2** to
+   make the block longer. Move the cursor with **ALGORITHM** and the track with **SELECT**, and place more blocks.
+   Press **PLAY**.
 
-   <img src="img/screen-arrange.png" width="240" alt="Arrange: each track&#x27;s pattern with its playhead, scene 2 playing; knobs tempo, groove, amount, the track's pattern" title="Arrange">
 8. **Save.** Press **SAVE**.
 
 Next, hold a step to see its velocity, length, chance and pitch. Hold a step and press
@@ -172,7 +170,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | put an effect on a track | Press **FX** to open Insert 1. Turn **SELECT** once for Insert 2. Turn **PRESETS** to step to the next effect, or press **SEL** and choose one from the list. Use the knobs to set its three values and the mix. For details, see [Effects](#effects). |
 | use the send effects | Press **FX** and turn **SELECT** to Sends to set the track's sends. To set up the send effects themselves, press **GLO** and turn **SELECT** past Mix to FX I or FX II. You can also reach them from the Sends page's **SEL** list. On those pages, turn **PRESETS** to choose the effect and **KNOB 4** to set its return. |
 | put an effect on the whole mix | Press **GLO** and turn **SELECT** to Master FX. Turn **PRESETS** to choose the effect and **KNOB 4** to set the mix. |
-| play | Press **PLAY** to start every track from step 1. To start from the bar on screen, hold **SEQ** on Steps and press **PLAY**. |
+| play | On the song, **PLAY** plays from the cursor's bar. On the pattern editor, it loops the block you are editing. Press it twice quickly to start from the top. |
 | record live | Hold **REC** and press **PLAY**. Recording starts from step 1 straight away, or after the count-in if you set one. With COUNT on "first note", nothing moves until you play, and your first note lands on step 1. |
 | record while playing | While it plays, hold **REC** and play. LOOM-8 records for as long as you hold **REC**. To leave recording on, hold **REC** and press **PLAY**. |
 | record a knob's motion | While it plays, on a sound page, hold **REC** and turn the knob. The motion is recorded for as long as you hold **REC**. |
@@ -183,10 +181,9 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key in the lower octave for the drums, or in the upper octave for the melodic tracks. To record throws into the THROW track, hold **REC** while it plays. <!-- hint: press FX; turn SELECT; white 1-16 --> |
 | make a new scene | Press **HOME** and press an empty white key. It becomes a copy of the scene that is playing. Press **OCT+** to put scenes 17 to 32 on the white keys. <!-- hint: press HOME; white 2 --> |
 | clear a scene | On Arrange, hold the scene's white key for about a second. LOOM-8 asks first. |
-| switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "pattern end". <!-- hint: press HOME; white 2 --> |
-| mute a track | On Mix, tap its black key to turn its sound off. Its notes keep playing, so its reverb and echoes ring out. The mute stays on whichever scene plays. To take the track out of one scene's arrangement instead, press its black key on Arrange. Its notes stop in that scene. <!-- hint: press GLO; black 1 --> |
+| mute a track | On Mix, tap its black key to turn its sound off. Its notes keep playing, so its reverb and echoes ring out. To leave a track out of part of the song, remove its blocks there. <!-- hint: press GLO; black 1 --> |
 | hear only a track's reverb and echoes | On Mix, hold **SEL** and tap the track's black key. Its own sound goes off, but its sends to FX I and FX II stay on, so you hear only the wet sound. To bring it back, do it again or tap the key. <!-- hint: press GLO; black 1 --> |
-| mute one drum sound | On Mix, hold the kit track's black key and press white keys 1 to 11 to turn those sounds off in every scene. To mute a sound's notes in one scene only, do the same on Arrange. <!-- hint: press GLO; black 1; white 1-11 --> |
+| mute one drum sound | On Mix, hold the kit track's black key and press white keys 1 to 11 to turn those sounds off. <!-- hint: press GLO; black 1; white 1-11 --> |
 | sweep the mix or the drums with a filter | Press **GLO** and turn **SELECT** to Master filter. Turn **KNOB 3** left for a low-pass on the whole mix, or right for a high-pass. Use **KNOB 1** the same way for the drums alone and **KNOB 2** for the synths. Each filter is off in the middle. <!-- hint: press GLO; turn SELECT, KNOB 3 --> |
 | make the whole mix pump with the kick | Press **GLO**, turn **SELECT** to Master out and turn **KNOB 4** (pump). Press **SEL** to choose what drives it and how fast it swells back. <!-- hint: press GLO; turn SELECT, KNOB 4 --> |
 | solo a track | On Mix, hold its black key to mute the other tracks at the mixer, and let go to bring them back. Hold several keys to solo those tracks together. To keep the solo after you let go, tap the key twice, and it stays on other pages too. To end it, tap any track's black key on Mix. <!-- hint: press GLO; black 1 --> |
@@ -205,11 +202,11 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 
 | Control | What it does |
 | --- | --- |
-| **PLAY** | Starts and stops. On the piano roll (**SEQ** on T1 to T8), it starts from the playhead; press it twice quickly to start from step 1. Elsewhere every track starts from step 1. On the conductor's and the throws' Steps, hold **SEQ** and press **PLAY** to start from the bar on screen. If you change a track's scale or length, it stays in time with the others. On the Song page, it plays the song from the selected slot; hold **SEQ** and press **PLAY** there to loop the change into it. Hold **REC** and press **PLAY** to record live. |
+| **PLAY** | Starts and stops. On the song it plays from the cursor's bar; on the pattern editor it loops the block you are editing, from the playhead; other pages do what the SEQ page you left would. Press it twice quickly to start from the top. If you change a track's scale or length, it stays in time with the others. Hold **REC** and press **PLAY** to record live. |
 | **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
-| **HOME** | Opens Arrange. On Arrange, it opens the Song page. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **ALGORITHM** changes scenes, **PRESETS** moves between Arrange and Song, and turning a knob puts it back to its default. On Arrange, holding **HOME** and turning **KNOB 1** sets the tempo in tenths instead. When LOOM-8 asks a question, **HOME** means no. |
-| **SEQ** | Opens Steps: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). Press it again for a second page of knobs. On the MOD track, it opens Lanes. Hold it on the piano roll as a shift key: the keys play without writing, **ALGORITHM** moves the playhead a bar, and **OCT−** / **OCT+** move the whole pattern an octave. On the Song page, it loops the change into the selected slot. |
+| **HOME** | Opens its page, which is empty for now. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob puts it back to its default. On the HOME page, held with **KNOB 1**, it sets the tempo in tenths. |
+| **SEQ** | Opens [the song](#the-song). Press it again for the pattern editor: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). On the MOD track, it opens Lanes. Held on the editor, the knobs are QUANT, GATE, GROOVE and SHAPE, the keys play without writing, and **ALGORITHM** moves the playhead a bar. |
 | **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Play (mode, glide, bend and octave) and page 3 is Play 2 (group, low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Play 2 come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Play 2. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
 | **ENV** | Opens Envelope, then Filter, then the filter's envelope. Acid has only Envelope and Filter, and a MIDI track has none. On a drum track, the pages are the key's Envelope (attack, hold, decay, delay) and Filter, then Kit env (delay, attack, random, length) and Kit filter. |
 | **FX** | Opens Insert 1, then Insert 2, which hold the track's two effects. Next come Sends, where you set the track's sends to FX I and FX II, and then Throws. The two send effects themselves are on **GLO**. |
@@ -218,8 +215,8 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **GLO** | Opens the GLO page you had open last, or Mix the first time. Press it again on a GLO page for the next one: FX I, FX II, Master EQ, Master FX, Master filter, Master out, LFO (the shared LFO), Setup and Status, then round to Mix. |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On the piano roll the view moves with them; on a drum track, which has no octaves, they go back or on a bar. On the conductor's and the throws' Steps, they show the bar before or after. Hold **SEQ** and press them to move the pattern an octave. In step record, hold **REC** and press them to clear the step. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
-| **SELECT** | Chooses the track. On the piano roll, it chooses the row (go to another page, such as **HOME**, to change track). On the MOD track's Lanes page, it chooses the lane first. Hold **HOME** and turn it to set the tempo. In a list, it moves up and down. |
-| **ALGORITHM** | Depends on the page. Hold **HOME** and turn it to change scenes. Hold **SEQ** on the piano roll to move the playhead a bar. With another page button held it does nothing. Otherwise, on the piano roll it moves the playhead, or with a note's key held it sets the note's length; on the Engine page it changes the engine; in a list it changes the row's value. Elsewhere it does nothing yet. |
+| **SELECT** | Chooses the track. On the song it chooses the row (T1 to T8). On the piano roll, it chooses the note or drum row (change track on the song). On the MOD track's Lanes page, it chooses the lane first. Hold **HOME** and turn it to set the tempo. In a list, it moves up and down. |
+| **ALGORITHM** | Depends on the page. On the song it moves the cursor a bar, four bars with **SEQ** held. On the piano roll it moves the playhead (a bar with **SEQ** held), or with a note's key held sets the note's length. On the Engine page it changes the engine; in a list it changes the row's value. With another page button held it does nothing. |
 | **PRESETS** | With a page button held (**HOME**, **SEQ**, **EDIT**, **ENV**, **FX**, **LFO**, **ARP** or **GLO**), it moves through that button's pages, round both ways. Otherwise, it picks the preset of whatever the page shows: the track's sound (on a drum track's piano roll, its kit), a drum key, an effect (it stops at the list's first and last), a filter type, a scene. On the conductor's Steps it changes the pattern, and on the MOD track's Lanes page the lane's shape. |
 | **KNOB 1–4** | Set the four values at the bottom of the screen. Hold **HOME** and turn one to put it back to its default (see below). |
 
@@ -366,7 +363,7 @@ A change is the song moving to another scene, or a scene you cue on Arrange whil
 with the same scene as the one before it isn't a change, and the end of a song that doesn't loop is one. When you cue
 a scene for the next bar line, the rest of the bar you are in is the fill. When no change is coming, FILL and LAST
 steps don't play and NOT FILL steps always do. To hear a fill again and again while you write it, loop the change on
-the Song page. For details, see [Scenes and the song](#arrange-scenes-and-the-song).
+the Song page. For details, see [The song](#the-song).
 
 A cell shows its note, two notes one above the other, or the first note and how many more there are ("+2"). A
 chord shows its name with its bass note underneath. If the name is too long for the cell, it is shortened: CM7
@@ -1106,71 +1103,39 @@ Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or
   - **oct down** and **oct up** on Players page 3 set how far a note may stray from the step's own octave. They count the octaves below it and above it, 0 to 3 each. At 0 and 0, every note stays in the step's octave. At 1 and 1, notes spread over three octaves around it. A step's own octave is its note's, shown under its **on**. To move a pattern's notes, hold **SEQ** and press **OCT-** or **OCT+**. A step with no note set uses C4.
 
 The arp and the strum play the track's steps too. The arp plays a step's notes for as long as the step lasts, together with any keys you hold. Give the step a longer **LENGTH** for more notes. The strum plays a step with a chord in its direction and roll, and every note ends with the step. A step with one note strums the strum's chord from that note, just as a key does. When you change the player, or turn its hold off with no key down, it lets go of whatever it was holding.
-## Arrange, scenes and the song
+## The song
 
-Press **HOME** to see the whole arrangement. Each row is a track, with its pattern and a playhead. A small meter at
-the left of each row shows what the track plays. For COND and THROW, the meter lights while one of their steps
-plays. Muted tracks are dimmed. The scene number is at the right. When you cue a scene, its number appears beside
-the current one with the beats left until it starts, and its key blinks.
+Press **SEQ** to see the song. Press it again for the pattern editor of the track you were on: the two screens work the
+same way. In the song, patterns are blocks placed on tracks T1 to T8, left to right in bars of 16 sixteenths. The
+screen shows 8 bars at a time and the song holds 128.
 
-The 16 white keys are scenes 1 to 16. Press **OCT+** to put scenes 17 to 32 on them, and **OCT−** to go back. The dots at the right show all 32 scenes, with a mark beside the ones the keys hold now. The keys follow the scene that is playing.
+- **SELECT** chooses the track and **ALGORITHM** moves the cursor a bar. Hold **SEQ** and turn **ALGORITHM** to move
+  four bars.
+- **KNOB 1** (PATTERN) places a block on an empty bar, changes the pattern of the block under the cursor, or removes it
+  (turn it down to "-"). A new block is as long as its pattern.
+- **KNOB 2** (BARS) sets how long the block is. A pattern shorter than its block goes round inside it.
+- **KNOB 3** (MOVE) moves the block along its track. Another block, or the end of the song, stops it.
 
-- While stopped, press a scene's key to switch to it at once.
-- While playing, press a scene's key and it starts at the next bar line. Press its key again to switch at once, or press the playing scene's key to cancel the cue.
-- To make a key wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "pattern end".
-  The tracks can have different lengths and drift apart, so T1's pattern sets the scene's length. On a 64-step T1,
-  that's up to four bars.
-- Choose COPY SCENE in the **SEL** list to copy the scene that is playing. Switch to another scene and choose PASTE SCENE to make it the same. It gets the copied scene's patterns, mutes, conductor key and weave. While playing, you hear the change at the next bar.
-- Turn **PRESETS** to cue the next scene for the next bar in the same way. It steps through the scenes you've
-  made and skips the empty ones, so a turn never makes a new scene.
-- Press an empty scene's key to turn it into a copy of the scene that is playing.
-- Hold a white key for a second to clear that scene. The playing scene keeps going while LOOM-8 asks you to
-  confirm. Holding an empty scene's key does nothing.
+The keys play the selected track. A track with no block at a bar is silent there. While the song has no blocks at all,
+every track plays its chosen pattern round and round, so you can write patterns first and arrange them later.
 
-The black keys mute notes in the scene that is playing. Mutes are part of the arrangement, and each scene keeps its own. Keys 1 to 8 mute the tracks, 9 mutes the conductor, 10 mutes the throws and 11 the MOD track. When you mute a track, its notes stop and what it was playing rings out. On a kit track, the black key mutes it when you let go. To mute the kit's sounds one by one in this scene, hold its black key and press white keys 1 to 11. A lit key means that sound is playing. The first four kit tracks each have their own sound mutes, and the row shows how many are off. A muted sound still drives the pump, and its key still plays when you press it. To change scenes from any page, hold **HOME** and turn **ALGORITHM**.
+Press **PLAY** on the song to play from the cursor's bar. The **SEL** list has the rest: PLAY FROM TOP, LOOP FROM HERE
+and LOOP TO HERE (the cursor's bar), LOOP on or off, AT END (loop the song or stop), TEMPO, GROOVE TYPE and CLEAR SONG.
+While a stretch loops, a line over the bar numbers marks it.
 
-The Mix page has mutes of its own, for playing live. They mute a track's sound at the mixer, not its notes, and scenes don't change them. For details, see [Mix and master](#mix-and-master). A track can be muted both ways at once.
+**The pattern editor** opens the block under the cursor. **PLAY** there loops that block, with the other tracks playing
+what they have at those bars. Its knobs are PATTERN, LENGTH and MOVE: MOVE takes the note (or drum hit) under the
+playhead along its row, while stopped. SCALE is in the **SEL** list. Hold **SEQ** for QUANT, GATE, GROOVE and SHAPE.
+PATTERN here chooses what you edit; it never changes the song.
 
-<img src="img/screen-song.png" width="240" alt="The Song page: S1, S1 and S2 in a row, a bar each, looping" title="The song">
+The conductor, throws, WEAVE and MOD tracks have no row in the song. Each plays the pattern chosen on its own page.
+FILL and LAST conditions play in the last bar of the track's block.
 
-The knobs on Arrange:
+Mute tracks on the Mix page (**GLO**): see [Mix and master](#mix-and-master). MIDI CC 9 sets the same mute.
 
-- **KNOB 1** sets the tempo. To set tenths, hold **HOME** and turn it.
-- **KNOB 2** sets the groove type: swing, lilt, weave, stretch, drunk, jitter, accent, lazy, push pull, sway or
-  swell.
-- **KNOB 3** sets the groove amount of the selected track's pattern, from −99 to 99 (the same as GROOVE on Steps).
-- **KNOB 4** sets the selected track's pattern in this scene ("T2 PAT"). Turn **ALGORITHM** to choose the track. While playing, the new pattern comes in at the track's next bar line. Use it to set a scene's patterns track by track without leaving Arrange. With the MOD track chosen, it sets the scene's MOD pattern ("MOD PAT"), or none ("-").
-
-The last row, MD, is the MOD track. It shows the scene's MOD pattern and where it is.
-
-To set the click, hold **REC** while stopped and turn **KNOB 1** (CLICK).
-
-Turn **SELECT** for the Song page. Press a white key to add that scene after the selected slot. Press **OCT+** for
-scenes 17 to 32. The knobs move to the new slot, which plays as many bars as the one before it. The first slot
-plays four.
-
-- Turn **KNOB 1** to choose the slot.
-- Turn **KNOB 2** to change its scene.
-- Turn **KNOB 3** to set how many bars it plays, from 1 to 64. A bar is always 16 sixteenths, whatever the patterns' lengths, so a 64-step pattern takes four bars.
-- Turn **KNOB 4** to choose whether the song loops or stops at the end.
-
-The MOD track follows the song's scenes too. If a slot's scene plays a different MOD pattern, that pattern starts from step 1, and if it plays the same one, the pattern carries on. So a sweep can span a 32-bar slot and go on through the next.
-
-Press **PLAY** on the Song page to play the song from the selected slot. To play it from the top, choose PLAY SONG in the **SEL** list. As the song plays, a bar along the bottom of the playing slot fills up over its bars. In the **SEL** list you can also insert the scene that is playing (INSERT SLOT), repeat the selected slot right after itself (DUPLICATE SLOT), delete a slot or clear the song.
-
-To work on a change, loop it. Select the slot the change goes into, hold **SEQ** and press **PLAY**. LOOM-8 plays the
-4 bars before that slot and its first 2 bars, then goes back and plays them again until you press **PLAY**. Every track
-starts where it would be in the song, so fills, LAST steps and throws come out as they will in the song, and you
-hear each edit on the next time around. Notes still held end when the loop goes back, and the effects' tails ring
-on. To loop 2 or 8 bars before the change instead, set LOOP LEAD-IN in the **SEL** list. Before the first slot, the
-loop takes its bars from the end of the song if the song loops; if it doesn't, the loop plays only the first 2 bars.
-
-A slot can have a riser: noise that rises in pitch and level into the slot's first beat. Select the slot and set RISER
-in the **SEL** list to 1, 2 or 4 bars. RISER TAIL sets what happens after the change: the riser stops at once (cut),
-or falls away over a beat, a bar or 2 bars as its sound closes down. The riser also feeds FX II more and more as it
-rises, so set FX II to a reverb for it to wash out. A slot with a riser shows a small rising mark at its left. When
-two risers overlap, the one into the nearer slot plays. Risers play in the song, and in a loop of the change, so you
-can hear one as often as you like while you set it.
+A project saved before the song screen is converted when it loads: its song's scenes become blocks (up to 128 bars),
+and with no song, the scene it opened on becomes one block. Its patterns are all kept. Risers, and scenes the song
+never played, are gone.
 
 ## The aux tracks
 

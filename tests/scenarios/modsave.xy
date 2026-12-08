@@ -5,7 +5,7 @@ wait 300
 preset 2 acid_line acid
 knob 2 cut 40
 tap HOME
-spin K1 12
+bpm 132
 wait 50
 expect tempo 132
 # ALGORITHM to the MOD track (after WEAVE), its Lanes page

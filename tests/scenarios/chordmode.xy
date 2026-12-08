@@ -53,6 +53,7 @@ tap EDIT
 wait 60
 expect page Engine
 tap SEQ
+tap SEQ
 wait 60
 expect page Steps
 tapkey 11

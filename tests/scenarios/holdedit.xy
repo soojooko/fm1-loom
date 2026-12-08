@@ -27,6 +27,7 @@ expect page Engine
 expect par2.engine 1
 # on Steps ALGORITHM is free: no track, no engine
 tap SEQ
+tap SEQ
 expect page Steps
 turn ALGO 1
 turn ALGO -1

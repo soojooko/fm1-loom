@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* LOOM-8 data model: tracks, patterns, steps, lanes (parameter locks), scenes and the song.
+/* LOOM-8 data model: tracks, patterns, steps, lanes (parameter locks) and the song.
  *
  * Plain data, no pointers, so a pattern copies with an assignment and the project stores the bytes
  * (X0X's rule). The UI edits these in place from the main loop while the sequencer reads them in the
@@ -20,9 +20,13 @@ enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /*
 #define MOD_STEPS 256                 /* a MOD pattern's most steps (format 37; before: 64) */
 #define SN 4                          /* notes a step may hold */
 #define NKITM 4                       /* kit tracks a scene keeps sound mutes for (the first four kits) */
-#define NSCENE 32                     /* two pages of the 16 white keys (OCT on Arrange and Song) */
-#define NSONG 64                      /* scene slots in the song */
-#define SONG_BARS 64                  /* the most bars a song slot plays */
+#define NBARS 128                     /* the song's bars (16 sixteenths each) */
+#define NROWS 11                      /* the song's rows: T1-T8, then COND, THROW, MOD (kept, not shown or played yet) */
+#define BAR_CONT 9                    /* a bar of the song: 0 empty, 1..8 a block starts with pattern 1..8, 9 it goes on */
+/* up to format 38 the song was 64 slots of 32 scenes (project.c makes blocks of them) */
+#define NSCENE 32
+#define NSONG 64
+#define SONG_BARS 64
 #define NLANE 96                      /* parameter lock lanes (the whole project) */
 #define NDRUM 11                      /* drumline keys: the black keys (a model instance each) */
 #define PPS 24                        /* ticks a step (a sixteenth at scale 1): nudge and lengths count in these */
@@ -222,27 +226,57 @@ typedef struct {
     wv_step_t st[WV_NSTEP];
 } wvpat_t;                            /* 18 bytes */
 
-typedef struct {                      /* (two bytes: the scene and the bars in their low bits, as saved before the riser;
-                                       * a project without one has the high bits 0) */
-    uint8_t scene : 5;                /* 0..NSCENE-1 */
-    uint8_t rise : 2;                 /* a riser into this slot: 0 off, 1 bar, 2 bars, 4 bars (RISE_BARS) */
-    uint8_t tail_hi : 1;              /* its tail after the slot's start (slot_tail): cut, 1 beat, 1 bar, 2 bars */
-    uint8_t rep : 7;                  /* 1..SONG_BARS bars (16 sixteenths each, whatever the patterns' lengths; a project
-                                       * saved before counted track 1's spans: its value now reads as bars) */
+typedef struct {                      /* (formats up to 38: a song slot) */
+    uint8_t scene : 5;
+    uint8_t rise : 2;
+    uint8_t tail_hi : 1;
+    uint8_t rep : 7;
     uint8_t tail_lo : 1;
 } song_slot_t;
 _Static_assert(sizeof(song_slot_t) == 2, "a song slot is two bytes in the project");
-static inline int slot_tail(const song_slot_t *sl) { return sl->tail_hi << 1 | sl->tail_lo; }
-static inline void slot_tail_set(song_slot_t *sl, int v) { sl->tail_hi = (uint8_t)(v >> 1 & 1), sl->tail_lo = (uint8_t)(v & 1); }
-#define NRISE 4
-#define NTAIL 4
 
-typedef struct {
-    uint8_t len;                      /* slots used, 0 = empty */
-    uint8_t loop;                     /* 1 = loop, 0 = stop at the end */
+typedef struct {                      /* (formats up to 38: the song after the scenes) */
+    uint8_t len;
+    uint8_t loop;
     uint8_t rsv[2];
     song_slot_t slot[NSONG];
+} oldsong_t;
+typedef struct {                      /* (formats up to 38: what song_t's place held) */
+    scene_t scene[NSCENE];
+    oldsong_t song;
+} oldarr_t;                           /* 964 bytes */
+
+/* the song (format 39): patterns placed on the tracks, a block a run of bars. While it holds no block on T1-T8 it is
+ * empty, and every track plays its chosen pattern (cur), as COND and THROW always do. The UI edits it while the
+ * sequencer reads it: every field a byte */
+#define SG_STOP 1u                    /* flags: at the song's end it stops (else it goes round) */
+#define SG_LOOP 2u                    /* the stretch loop_from .. loop_to - 1 loops */
+typedef struct {
+    uint8_t grid[NROWS][NBARS / 2];   /* 4 bits a bar, the even bar the low ones: 0, 1..8, BAR_CONT */
+    uint8_t cur[NSEQT];               /* each sequenced track's chosen pattern (the one SEQ edits) */
+    uint8_t weave;                    /* the WEAVE track's pattern */
+    uint8_t mod;                      /* the MOD track's pattern + 1, 0 none */
+    uint8_t flags;                    /* SG_* */
+    uint8_t loop_from, loop_to;       /* the looped stretch: bars from .. to - 1 */
+    uint8_t color[NTRK];              /* (kept for later: a track's colour picked, 0 its own) */
+    uint8_t rsv[964 - NROWS * (NBARS / 2) - NSEQT - 5 - NTRK];
 } song_t;
+_Static_assert(sizeof(song_t) == 964 && sizeof(oldarr_t) == 964, "the song takes the scenes' and old song's place");
+static inline int bar_get(const song_t *sg, int row, int bar) { return sg->grid[row][bar >> 1] >> ((bar & 1) * 4) & 15; }
+static inline void bar_set(song_t *sg, int row, int bar, int v)
+{
+    uint8_t *b = &sg->grid[row][bar >> 1];
+    *b = (uint8_t)(bar & 1 ? (*b & 0x0Fu) | (unsigned)v << 4 : (*b & 0xF0u) | (unsigned)v);
+}
+/* the block at (row, bar): its pattern 0..7 and its bars *from .. *to - 1; -1 none there (from, to: untouched) */
+int song_at(const song_t *sg, int row, int bar, int *from, int *to);
+int song_len(const song_t *sg);       /* the bars up to the last block's end on T1-T8 (0: empty) */
+/* a block of pattern pat at bar, bars long, cut at the next block and the song's end: its bars (0: bar is taken) */
+int song_place(song_t *sg, int row, int bar, int bars, int pat);
+void song_remove(song_t *sg, int row, int bar);                  /* the block at bar, gone */
+int song_resize(song_t *sg, int row, int bar, int bars);         /* its length (cut as song_place): the bars now, 0 none */
+int song_shift(song_t *sg, int row, int bar, int d);   /* the block at bar a bar on (d > 0) or back: 1; 0 blocked */
+void song_repair(song_t *sg);         /* a loaded one: no values past BAR_CONT, no BAR_CONT with no block before it */
 
 /* a kit hit's own condition and tricks (as a step's: cond, comp / cval, comp2 / cval2); the project keeps the distinct
  * ones (patterns_t hit[]), the LANE_HIT0 lanes point at them. All zero: a free entry (a hit as plain is no entry) */
@@ -306,12 +340,12 @@ typedef struct {
     page_t page[NPAGE];               /* the patterns' steps (format 37 on) */
     wvpat_t weave[NPATT];             /* the WEAVE track's patterns */
     lane_t lane[NLANE];
-    scene_t scene[NSCENE];
-    song_t song;
+    song_t song;                      /* format 39 (before: 32 scenes, then the song of slots: oldarr_t) */
     hit_t hit[NHIT];                  /* the kits' hit settings (format 18 on; an older store: none) */
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
-    uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
+    uint8_t spare[32];                /* (up to 38: each scene's MOD pattern; the last 4 are not saved: PAT_SAVE) */
 } patterns_t;
+#define PAT_SAVE (sizeof(patterns_t) - 4u)   /* the bytes a project keeps: shorter than before 39, which tells them apart */
 /* a track pattern's steps, only ever through these. pat_st reads step i of tp (one of P's patterns): a quarter with
  * no page reads as empty steps (STEP_NONE). pat_stw is for writing it: a quarter with no page takes a free one
  * (zeroed, under plat_lock: the interrupt's live recording takes them too); with none free, a scratch step whose writes
@@ -335,10 +369,11 @@ int pat_hold(patterns_t *P, int q);                         /* a free page into 
  * page left empty). The caller moves the locks */
 int pat_copy(patterns_t *P, tpat_t *dst, const tpat_t *src);
 int pat_pages_free(const patterns_t *P);                    /* the pool's free pages */
+int pat_bars(const tpat_t *p);        /* the whole bars one pass of the pattern lasts (at least 1) */
 /* the lock the page allocator takes (the app's plat_lock; a test's own) */
 uint32_t pat_lock(void);
 void pat_unlock(uint32_t f);
-void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, no scene playing one */
+void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, none playing */
 /* a MOD pattern's lanes (up to NMODL, in the pool's order): their indexes into out, the count */
 int mod_lanes(const lane_t *L, int pat, uint8_t *out);
 int mod_lane_find(const lane_t *L, int pat, int tgt, int param);   /* -1 none */
@@ -361,7 +396,7 @@ int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape);
 int mod_lane_retarget(lane_t *L, int k, int tgt, int param);
 
 void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, no groove, note length half a step */
-void patterns_init(patterns_t *P);    /* everything empty, scene 1 used with pattern 1 on every track */
+void patterns_init(patterns_t *P);    /* everything empty: no blocks, pattern 1 chosen on every track */
 /* lanes */
 /* the lane holding step's values (its page: step / 64; its value then val[LV(step)]), -1 none. A lane of no steps (a
  * random pattern's pool, a MOD lane, slice points) is the first page's: step 0 */

@@ -1,0 +1,103 @@
+# MOVE (KNOB 3) on the piano roll (2026-12-08): the note under the playhead along its row, the playhead with it, stopped
+# by another note and by the pattern's ends; a drum's hit too. SEQ held: QUANT, GATE, GROOVE, SHAPE
+wait 300
+expect page Steps
+track 2
+pat 2 1 16
+notes 2 1 1 2 90 60
+notes 2 1 7 1 100 60
+wait 60
+expect rollpos 1
+# the row picked: middle C's (SELECT, from F#4; a key would rewrite the note)
+turn SELECT 6
+expect rollnote 60
+expect note 2 1 1 60
+# a step a click, the playhead with it
+turn K3 1
+expect note 2 1 1 0
+expect note 2 1 2 60
+expect rollpos 2
+expect slen 2 2 8
+# stopped by the note on step 7 (this one two steps long: it stops on step 5)
+turn K3 9
+expect note 2 1 5 60
+expect note 2 1 7 60
+expect rollpos 5
+expect slen 2 5 8
+shot melodic.png
+turn K3 -9
+expect note 2 1 1 60
+expect rollpos 1
+turn K3 -1
+expect note 2 1 1 60
+# the cursor inside a long note moves it too, keeping its place in it
+turn ALGO 1
+turn K3 2
+expect note 2 1 3 60
+expect rollpos 4
+turn K3 -2
+turn ALGO -1
+expect rollpos 1
+# through a step it shares with another note (that step's length shows), past it with its own again
+notes 2 1 4 3 100 67
+wait 60
+turn K3 3
+expect noteat 2 1 4 2 60
+expect slen 2 4 12
+turn K3 1
+expect note 2 1 5 60
+expect slen 2 5 8
+expect note 2 1 4 67
+expect slen 2 4 12
+# no note on the row at the playhead: nothing
+turn ALGO 5
+expect rollpos 10
+turn K3 3
+expect rollpos 10
+expect note 2 1 5 60
+# the pattern's end
+turn ALGO -3
+expect rollpos 7
+turn K3 20
+expect note 2 1 16 60
+expect rollpos 16
+# ---- a kit (T1): the hit of the row picked, past other sounds, stopped by its own
+track 1
+pat 1 1 16
+turn ALGO 1
+expect rollpos 1
+tapkey b0
+expect note 1 1 1 1
+turn ALGO 2
+tapkey b1
+turn ALGO 2
+tapkey b0
+turn ALGO -4
+expect rollpos 1
+turn SELECT -1
+expect rollrow 1
+turn K3 9
+expect note 1 1 1 0
+expect note 1 1 4 1
+expect rollpos 4
+turn K3 -2
+expect note 1 1 2 1
+expect rollpos 2
+shot drums.png
+# ---- KNOB 4 is SCALE here; GROOVE is with SEQ held, and letting go stays on the page
+expect groove1 100
+press SEQ
+turn K3 5
+release SEQ
+expect groove1 105
+expect page Steps
+expect note 1 1 2 1
+# held without a turn: past a moment the other knobs show, and letting go stays too
+press SEQ
+wait 400
+shot held.png
+release SEQ
+expect page Steps
+# a quick tap still turns the page
+tap SEQ
+expect page Song

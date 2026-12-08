@@ -1,4 +1,4 @@
-# C3 (docs/superpowers/specs/2026-10-21-midi-cc-map-design.md): fixed channels, the CC map in and out, scenes by MIDI
+# C3 (docs/superpowers/specs/2026-10-21-midi-cc-map-design.md): fixed channels, the CC map in and out
 wait 300
 # fixed channels: channel 3 is T3 whichever track is selected (T2 here); MIDI OUT on by default
 projnew
@@ -54,7 +54,7 @@ wait 3000
 param 3 51 1
 
 # channel 12: the track selected (T2 after ALGO 1), played and not sent back out either; channels 9, 10 and 11:
-# no notes (0x50, note 80: outside the master's scene notes 36-67, so it picks no scene either)
+# no notes
 track 2
 expect trk 2
 wait 3000
@@ -74,7 +74,6 @@ midi 99 50 64
 midi 9A 50 64
 wait 20
 expect voices 0
-expect scene 1
 # MIDI OUT off on T3: the FM-1's own key sends nothing (the count stays)
 param 3 51 0
 play 3 64 on
@@ -223,20 +222,20 @@ expect par3.48 80
 # mutes as the Mix page's: T3 by CC 9, the kit's sound 2 by CC 17
 projnew
 midi B2 09 7F
-wait 20
-expect mute 4
+wait 60
+expect amute 4
 midi B2 09 7F
-wait 20
-expect mute 4
+wait 60
+expect amute 4
 midi B2 09 00
-wait 20
-expect mute 0
+wait 60
+expect amute 0
 midi B0 11 7F
-wait 20
-expect kmute1 2
+wait 60
+expect mixk1 2
 midi B0 11 00
-wait 20
-expect kmute1 0
+wait 60
+expect mixk1 0
 # a kit sound's pan and level (sound 2: par 52 + 20 + 6 = 78, + 7 = 79)
 midi B0 51 00
 midi B0 67 5A
@@ -269,29 +268,25 @@ expect par1.90 40
 
 # CC 9 on a kit track (T1): its mute, as the Mix page's
 midi B0 09 7F
-wait 20
-expect mute 1
+wait 60
+expect amute 1
 midi B0 09 00
-wait 20
-expect mute 0
+wait 60
+expect amute 0
 
-# a kit sound's mutes on the first four kits only (Arrange's): T4 is the fourth kit here, T5 the fifth, ignored
+# a kit's sound mutes on any kit (the Mix page's): the fifth kit's too
 projnew
 param 2 0 8
 param 3 0 8
 param 4 0 8
 param 5 0 8
 wait 20
-midi B3 11 7F
-wait 20
-expect kmute4 2
-midi B3 11 00
-wait 20
-expect kmute4 0
 midi B4 11 7F
-wait 20
-expect kmute4 0
-expect kmute1 0
+wait 60
+expect mixk5 2
+midi B4 11 00
+wait 60
+expect mixk5 0
 
 # CC OUT: on in a new project; a knob turned by hand sends its CC; a CC in sends nothing
 projnew
@@ -485,132 +480,4 @@ expect_out USB BA 14 78
 ccreset
 turn K4 1
 wait 20
-expect ccouts 0
-
-# scenes: Program Change and notes 36-67 on channel 11, as Arrange's white keys; SCENES OUT starts off
-projnew
-# scene 1 (a new project)
-
-# a hand pick sends nothing with SCENES OUT off (the default): proves cc_out_scene checks the switch itself, not
-# just the quiet flag (a MIDI pick would be quiet regardless, so that alone wouldn't prove it)
-ccreset
-tap HOME
-expect page Arrange
-tapkey w1
-wait 40
-expect scene 2                 # scene 2 (hand-picked)
-expect ccouts 0                # SCENES OUT off: nothing sent
-
-ccreset
-midi CA 02
-wait 40
-expect scene 3                 # scene 3
-midi 9A 25 64
-wait 40
-expect scene 2                 # scene 2
-expect ccouts 0                # SCENES OUT off: nothing sent either way
-
-# turn SCENES OUT on (Setup's SEL list; tap HOME closes the list, tap SEL would not)
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-expect page Mix
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-expect page Setup
-tap SEL
-row PROGRAM CHANGE OUT
-turn ALGO 1
-tap HOME
-tap GLO
-tap GLO
-expect page Mix
-
-# playing: cued for the next bar (SCENES SWITCH next bar); its landing stays quiet (came in over MIDI, SCENES OUT on)
-ccreset
-tap PLAY
-wait 100
-midi CA 04
-wait 20
-expect scene 2                 # scene 2 (still; the cue hasn't landed)
-wait 2200
-expect scene 5                 # scene 5
-expect ccouts 0                # quiet: this scene came in over MIDI
-tap PLAY
-
-# a scene picked on the FM-1 goes out as its Program Change (scene 1: CA 00; 0xCA = 202), SCENES OUT on
-ccreset
-tap HOME
-expect page Arrange
-tapkey w0
-wait 40
-expect scene 1                 # scene 1
-expect ccouts 1                # (ccreset doesn't clear the last packet: prove one really went out)
-expect ccst 202
-expect ccd1 0
-
-# the two switches are independent: CC OUT off, SCENES OUT still on, a hand pick still sends its Program Change
-tap GLO
-expect page Mix
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-expect page Setup
-tap SEL
-row CC OUT
-turn ALGO -1
-tap HOME
-tap GLO
-tap GLO
-expect page Mix
-ccreset
-tap HOME
-expect page Arrange
-tapkey w1
-wait 40
-expect scene 2                 # scene 2
-expect ccouts 1                # CC OUT off doesn't touch SCENES OUT's own send
-expect ccst 202
-expect ccd1 1
-
-# ignore rules (SCENES OUT on): none of these touch the scene playing or send anything
-ccreset
-midi CA 20                     # Program Change 32: out of range
-wait 40
-expect scene 2                 # scene 2 (unchanged)
-expect ccouts 0
-ccreset
-midi 9A 44 64                  # note 68: out of range
-wait 40
-expect scene 2                 # scene 2 (unchanged)
-expect ccouts 0
-ccreset
-midi 9A 23 64                  # note 35: below the range
-wait 40
-expect scene 2                 # scene 2 (unchanged)
-expect ccouts 0
-ccreset
-midi 9A 25 00                  # note 37, velocity 0: a note off
-wait 40
-expect scene 2                 # scene 2 (unchanged)
-expect ccouts 0
-ccreset
-midi C9 02                     # Program Change on channel 10, not the master's 11
-wait 40
-expect scene 2                 # scene 2 (unchanged)
 expect ccouts 0

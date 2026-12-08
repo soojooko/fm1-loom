@@ -50,21 +50,21 @@ tap EDIT
 tap EDIT
 tap EDIT
 wait 400
-said Levels, page 4 of 6. T3 knit, P1, S1: osc 2 0%, sub 0%, noise 0%, analog 00
+said Levels, page 4 of 6. T3 knit, P1: osc 2 0%, sub 0%, noise 0%, analog 00
 tap EDIT
 tap EDIT
 tap EDIT
 tap EDIT
 tap EDIT
 wait 400
-said Mod, page 3 of 6. T3 knit, P1, S1: sync off, sweep 0 st, cross 00, sub sine
+said Mod, page 3 of 6. T3 knit, P1: sync off, sweep 0 st, cross 00, sub sine
 tap EDIT
 tap EDIT
 tap EDIT
 tap EDIT
 tap EDIT
 wait 400
-said Osc 2, page 2 of 6. T3 knit, P1, S1: interval 0 st, fine 0 ct, wave same
+said Osc 2, page 2 of 6. T3 knit, P1: interval 0 st, fine 0 ct, wave same
 # the knobs turn what they show
 spin K1 7
 expect par3.x1 71
@@ -235,6 +235,7 @@ tap EDIT
 expect page Engine
 # a lock editor's pages follow knit's order: a step held, EDIT, EDIT again: Osc 2's interval
 knob 3 engine knit
+tap SEQ
 tap SEQ
 expect page Steps
 step 3 1 1 60 100

@@ -21,6 +21,7 @@ wait 40
 shot random_players3.png
 # the pool picker: hold a step, SEQ; the keys toggle C and E
 tap SEQ
+tap SEQ
 key w0 down
 tap SEQ
 key w0 up

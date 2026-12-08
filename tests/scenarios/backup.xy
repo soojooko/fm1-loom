@@ -3,15 +3,15 @@
 # put back: the first tempo, also after a restart. Refused while playing (STOP FIRST) and when the file is damaged.
 wait 300
 tap HOME
-expect page Arrange
-spin K1 20
+expect page Home
+bpm 140
 wait 40
 expect tempo 140
 tap SAVE
 wait 100
 expect dirty 0
 backup out:loom.bkp
-spin K1 -40
+bpm 100
 wait 40
 expect tempo 100
 tap SAVE

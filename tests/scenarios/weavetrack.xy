@@ -32,6 +32,7 @@ tap PLAY
 weavesteps 1
 expect weave 1 5 0x002 8
 tap SEQ
+tap SEQ
 wait 100
 shot wvt_steps.png
 key w8 down

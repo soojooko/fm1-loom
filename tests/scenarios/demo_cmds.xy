@@ -1,5 +1,5 @@
 # the song commands tools/demos/*.xy use (app/host.c): knobs by name, presets by name, patterns, drum strings,
-# notes by name, tricks, chances, locks, scenes, the song and its playback by bars, the master, throws, stats
+# notes by name, tricks, chances, locks, the song and its playback by bars, the master, throws, stats
 wait 300
 # knob: names for parameters and values (an engine, a filter type, a drum key's model and mode, a sample)
 knob 3 engine slice
@@ -44,12 +44,10 @@ chance 2 1 5 1:2
 nudge 2 1 5 -3
 lock 2 1 1 cut 40
 steps 2 1
-# scenes, mutes and the song: scene 1 then scene 2 (track 2 muted), once each, no loop
-scenedef 1 1 1
-scenedef 2 1 1
-scenemute 2 .x
-song 1:1 2:1
-songloop 0
+# the song: a bar with T1 and T2, then a bar with T1 alone, once, no loop
+block 1 1 2 1
+block 2 1 1 1
+songend stop
 mst comp 40
 mst level 90
 expect mst.level 90
@@ -66,14 +64,14 @@ expect mst.pump 21
 groove swing
 bpm 120
 tap HOME
-tap HOME
+tap SEQ
 expect page Song
 stats reset
 tap PLAY
 expect playing 1
-expect scene 1
+expect songpos 1
 bars 1.5
-expect scene 2
+expect songpos 2
 throw stutter on perc
 bars 0.25
 throw stutter off perc

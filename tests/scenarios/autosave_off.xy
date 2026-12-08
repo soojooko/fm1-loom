@@ -22,6 +22,7 @@ wait 100
 shot aoff_setup.png
 expect dirty 0
 tap SEQ
+tap SEQ
 tapkey w2
 wait 4500
 expect dirty 1

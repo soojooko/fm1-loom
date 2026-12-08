@@ -4,7 +4,7 @@ tapkey b0
 turn ALGO 4
 tapkey b0
 tap HOME
-spin K1 10
+bpm 130
 wait 50
 expect tempo 130
 expect dirty 1

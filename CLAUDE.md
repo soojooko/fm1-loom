@@ -82,7 +82,7 @@ sh tests/run_tests.sh    # about 5.5 min; 161 ok, all passed
    - ALGO is then free for the user's own plans. Exceptions the user confirmed: inside an open SEL list ALGO still changes the highlighted row's value (`list_change`); on the Engine page (P_ENGINE, a non-aux track) ALGO changes the engine directly, with no EDIT hold (the user's idea; `A_ENGINE` replaces the sound with the new engine's first preset, so a stray turn loses the sound; not undoable as far as checked). Hold EDIT on a kit's EDIT pages stays: keys play instead of writing steps (`kit_edit_steps`).
    - Also update the spoken/help texts that say SELECT page / ALGO track (`enc_line`, `page_footer`, `CARD`, `docs/MANUAL.md`) and `docs/HINTS-REMOVED.md`.
    - Tests: 92 of 126 `tests/scenarios/*.xy` use `turn SELECT` (257 times, mostly page turns) and `turn/spin ALGO` (191 times, mostly track steps); they need converting, and the new mapping needs its own tests.
-2. Replace the scene-based song building with patterns placed directly on tracks, like a classic DAW.
+2. Replace the scene-based song building with patterns placed directly on tracks, like a classic DAW. (Design agreed 2026-12-08: "Song on SEQ, no scenes" below.)
 
 ## SEQ as a piano roll (the user's spec, 2026-12-07; built as 0.6, see the end of this section)
 
@@ -108,16 +108,70 @@ Same LOOM-8 patterns underneath; only the way they are entered changes.
   - Tests: the simulator has `grid 1` (host build only, no firmware bytes) giving T1-T8 the old grid; 32 of 128 scenarios use it (30 whole, `midisteprec`/`pagebuttons` in part), mostly testing held-step features that have no UI on T1-T8 for now. When those get a home, move the tests to it.
 - Earlier open list (now answered or covered above): how to place/remove a note; how to change track on SEQ (proposed: hold SEQ + SELECT); what the knobs show; the existing white-key step features (step edit, locks, tricks, chord mode, step record); playhead while playing and after stop; layout A or B.
 
-## Next session (planned 2026-12-07)
+## Song on SEQ, no scenes (the user's spec, agreed 2026-12-08; built as 0.11; next version 0.12)
 
-**Topic: HOME and the song, without scenes** (goal 2). The user wants to change completely how HOME works and remove scenes; patterns get placed directly on tracks, like a classic DAW. **Discuss and show mockups first; no code until the user agrees on a design.**
+**The user's direction (2026-12-08): the song screen and the piano roll are one family.** "Aim for as much cohesion and unified UI as we can between these two screens": patterns on one, notes on the other, both are blocks; later features (move, copy ...) should work the same on both. The user wants memory used efficiently and will accept design changes for it; measured: sharing the two editors' drawing code would save only about 150-300 B of flash and no RAM (`draw_roll` 1,270 B, `draw_song` 952 B), so it was not done.
 
-1. Read the code and report in plain language what scenes and the Song page hold today (patterns per track, mutes, conductor key, weave, MOD pattern, song slots) and what needs a new home or can go.
-2. Measure the room first: RAM is the tight one (1,680 B free, 1,656 B must stay: about 24 B to spare), so an arrangement must reuse the memory scenes and song use now. Flash has about 10 KB free.
-3. Agree the HOME screen with mockups. The user's earlier idea: SELECT moves vertically (tracks), ALGO horizontally (song position).
-4. Then the saved-project format: bump the version, migrate old projects (scenes to patterns), with `migrate*.xy`-style tests.
+**Added and built 2026-12-08 (after the first screenshots; `tests/scenarios/songscreen.xy`, `movenotes.xy`; flashed as part of 0.11)**
+- One scrolling rule for both (`view_follow`): the cursor moves freely in the middle half, a quarter of the columns each side (4 of 16 steps, 2 of 8 bars).
+- Knobs. Song: PATTERN, BARS, **MOVE**, (empty). Piano roll: PATTERN, LENGTH, **MOVE**, (empty; SCALE went into the editor's SEL list, the user's choice). **GROOVE is with SEQ held** on the roll: QUANT, GATE, GROOVE, SHAPE. The song's SEQ-held knobs are empty. The held set shows after 300 ms (`SEQ_ALT_MS`) or at once when used; releasing then changes no page. The aux tracks' step pages keep PATTERN, LENGTH, SCALE, GROOVE.
+- MOVE: the note (a drum's hit) or block under the cursor, a step / bar a click, the cursor with it; stopped by another one on its row or by the ends; roll: stopped playback only. A note passing through a step it shares shows that step's length and velocity (the data model has one per step) and gets its own back past it; stopping there keeps the step's. Drum sounds' own velocity, chance, tricks and pitch move with the hit; parameter locks stay (they are automation).
+- Song controls: SELECT T1-T8, ALGO a bar (SEQ held: 4), clamped at the ends; PATTERN places / changes / removes (a block still at its pattern's length follows the new pattern's), BARS resizes from the start, the cursor kept on the block.
 
-**Parked, not for that session unless asked:** step features on T1-T8 have no home (velocity, chance, locks, tricks, chord mode); a cheat sheet from the two removed-text docs; `docs/MANUAL.md`'s tutorial and page text, `tests/fixtures/make_*.xy` and `tools/demos/*` still use the old knobs; yes/no questions don't show their answer keys (SEL yes, HOME no); 32 tests still use `grid 1`; contextual knobs on SEQ; SEQ + SELECT to change track.
+**BUILT: 0.11 (2026-12-08). The user flashed it, said it works and had it committed on `song-on-seq` (not pushed, not merged into `main`: start new work from this branch).** Identity FM-1_10001100, build id 7858573D; installer `app/build/site`, way back `app/build/site-0.10`. All tests pass (157 ok, 3 skipped lines: no node / emcc); image 580,604 of 597,948 B, RAM free 1,720 B (64 B over the 1,656 kept). Projects saved by 0.11 (format 39) do not open in 0.10.
+- Since the first screenshots: SCALE moved off knob 4 into the editor's SEL list (the user), the song's SEL list (PLAY FROM TOP, LOOP FROM / TO HERE, LOOP, AT END, TEMPO, GROOVE TYPE, CLEAR SONG), the editor opens the block at the song cursor, `migrate39.xy` (fixture `store_v38.bin` from a 0.10 build), the tests converted (scene-only ones deleted).
+- HOME held + KNOB 1 on the HOME page = tempo in tenths.
+- Known limits / not done: browser export code changed but never built (no emcc); live record with EXTEND cannot grow a pattern past its block; parts of `docs/MANUAL.md` outside the song chapter and control table still describe scenes and old knobs, and `docs/img` has no new screenshots; PRESETS does nothing on the song screen; spoken hints still say "hold a button for help".
+- Done: format 39 + migration (`song_from_scenes` in `app/project.c`), `song_t` in `app/seq/pattern.h` (11 rows x 128 bars in the old scenes' and song's place; saved length `PAT_SAVE` is 4 B shorter to tell formats apart), the sequencer (`arr_apply`, `song_wrap`, `seq_start_song`, `seq_start_block`), scenes / Song slots / risers removed everywhere, the song screen (`draw_song` in `app/pages.c`), a blank HOME.
+- Claude's choices while building (tell the user): while the song has no blocks, every track plays its chosen pattern (as before scenes went); PLAY on other pages does what the last SEQ page would; the power-on page is still the piano roll; old projects: a pattern with nothing in it gets no block.
+
+Goal 2. Scenes and the Song page go completely; patterns are placed directly on tracks, like a classic DAW. It lives on **SEQ, not HOME** (the user: semantically it is sequencing, and it frees HOME for later features). Mockups (hand-drawn): `app/build/mockups_home/` (`song_agreed.png` is the song screen; `seq_sheet.png` shows the page flip, but its song knobs and the earlier `home_*.png` are superseded). Work on a new branch off `seq-piano-roll`.
+
+**SEQ's two pages**
+- A tap on SEQ from elsewhere opens page 1, the song; again, page 2, the piano roll (the usual page cycling). If two taps to the roll annoys the user, later: remember the last SEQ page, as GLO does.
+- Page 1 (song): rows **T1-T8 only**, 8 bars across, a bar ruler, blocks in the track's colour with "P1".."P8", a cursor (one bar of one track), the playhead line, the looped stretch marked on the ruler. SELECT = track (vertical), ALGO = bar (horizontal); the view scrolls.
+- Page 1's knobs: **KNOB 1 PATTERN** and **KNOB 2 BARS**, nothing else. KNOBs 3-4 and all four SEQ-held knobs stay **empty on purpose**, kept for later editing features. Everything infrequent goes in the **SEL list**.
+- Placing is by knob only (the keys just play the track's sound): PATTERN at the cursor "-" (empty) or P1..P8; turning it on an empty bar places a block, on a block changes the whole block's pattern, to "-" removes the block. BARS = the block's length from its start.
+- Page 1's SEL list: TEMPO, GROOVE TYPE, AT END (loop / stop), LOOP FROM HERE, LOOP TO HERE, LOOP on/off, PLAY FROM TOP, CLEAR SONG (asks), ALL NOTES OFF, RANDOMIZE PRESETS.
+- Page 2 (piano roll): as built in 0.10, knobs PATTERN, LENGTH, SCALE, GROOVE. **SEQ held: the knobs become QUANT, GATE, GROOVE, SHAPE** (today's "Steps 2" page, which goes away as a page). The knobs swap only after a short hold (no flicker on a tap), and releasing SEQ after a knob turn must not change page. SEQ held keeps its other jobs (ALGO a bar, OCT the pattern's octave, keys play without writing, PRESETS turns the page).
+- The roll edits the block under the song cursor on that track, its playhead starting at the cursor's place in it. Its PATTERN knob only chooses what is being edited; it never changes the song (placing is page 1's job). On an empty spot it picks any pattern without placing it.
+
+**PLAY (the user's choice)**
+- Page 1: the song from the cursor's bar. With LOOP on, it loops the marked stretch (**loop a stretch is wanted in the first version**).
+- Page 2: loops the block being edited (an empty spot: the pattern's length in whole bars), the other tracks playing what they have there, starting at the playhead. The edited track plays the pattern on screen.
+
+**Details confirmed by the user 2026-12-08** (building started that day on branch `song-on-seq`, off `seq-piano-roll`)
+- A new block is as long as its pattern in whole bars (at least 1), shorter if the next block is closer.
+- Song page, SEQ held + ALGO: 4 bars.
+- The scenes' note mutes (black keys) go; muting live is the Mix page's mutes only (it has kit-sound mutes too), and silence in the song is an empty stretch. (Claude's call for MIDI CC 9: it follows the Mix mute.)
+- HOME for now: **nearly empty** (the top bar and a blank screen). Its held shortcuts stay (undo, redo, HOME+SELECT tempo, throws; HOME+ALGO scenes goes).
+
+**CO, TH, MD, WEAVE (aux tracks): no rows in the song** (agreed). Their features stay; each plays one pattern of its own, chosen on its page, through the whole song, so they cannot be arranged for now. Conductor key and scale: one for the project. Memory is reserved for CO/TH/MD rows later.
+
+**Goes:** scenes (32), the song slot list, risers and their tail, LOOP LEAD-IN / loop-a-change, SWITCH SCENES AT, COPY/PASTE/CLEAR SCENE, scene switching over MIDI (Program Change, ch 11 notes 36-67) and SCENES OUT, "N scenes" in GLO's project list (show bars or nothing), the "S1" in the header. **Changes meaning:** the FILL / LAST step conditions ("the bar before a scene change") become the last bar of the track's block.
+
+**Wanted later, not in the first version** (plan for the room, do not build): move blocks along a track and between tracks; delete, duplicate, copy, paste; a track colour picker from the existing theme inks; more knob functions on page 1. Note for the user: patterns belong to a track, so moving a block to another track means copying its notes into a free pattern of that track. There are 8 patterns per track.
+
+**Facts and constraints** (measured on 0.10)
+- RAM free 1,680 B, 1,656 must stay (about 24 B spare); image 587,624 of 597,948 B. `pats` is in the pool, so it must not grow.
+- Reuse `scene[32]` (832 B) + `song` (132 B) + `scene_mod[32]` (32 B) = 996 B (`app/seq/pattern.h`; `scene_mod` is not next to the other two: `hit`, `mod` come between).
+- Proposed store: 4 bits per bar per row (0 empty, 1-8 a block starts with P1-P8, 9 it goes on), 11 rows x **128 bars** = 704 B (about 4 min at 120 BPM). The other 292 B: loop from/to, at-end, the aux tracks' pattern choices, and spare for track colours and later features (so they need no second format change).
+- Undo: `U_ARR` in `app/ui.c` (song + scenes + weave) becomes the arrangement.
+- Format 38 -> 39 with migration (`app/project.c`; use `loom_io_buf` as scratch, as `pages_from_old` does): song slots become blocks (muted tracks empty), cut at 128 bars; no song: the starting scene as one block; conductor key and the aux patterns from the starting scene. Lost: risers, scenes not in the song, per-scene key / MOD changes. The patterns themselves are all kept.
+- Also touches: `seq.c` (bar_end, scene_read, to_change, riser_plan, cl_*, mod_want), `engine.c` (C_SCENE, riser), `midicc.c`, `render.c` / `web.c` (export renders scenes and slots), `host.c`, the screen reader's texts, `docs/MANUAL.md`.
+- Tests built on scenes (`scenes`, `scenesknob`, `sceneclear`, `songprog`, `songend`, `riser`, `loopchange`, `fillcond`, and others in passing) need rewriting or removal; add a `migrate39.xy` and tests for the new screen. Run `tests/host/dsp_hash.sh save` before touching `engine.c`.
+
+**Build order** (check the size lines at each step; offer nothing for flashing until the last)
+1. Branch; baseline build, tests, sizes, DSP hash.
+2. The store, format 39 and its migration; the sequencer plays the arrangement; scene and Song UI removed; migration tests.
+3. The song screen, drawing only: show the user simulator screenshots before going on.
+4. Song controls: cursor, PATTERN / BARS, the SEL list, undo.
+5. SEQ's page flip, the roll following the cursor, the SEQ-held knobs.
+6. PLAY: from the cursor, the roll's block loop, the loop stretch.
+7. HOME placeholder, header, MIDI, export, screen reader, manual.
+8. Tests, package 0.11 (way back: `app/build/site`'s 0.10 copied to `app/build/site-0.10` first); tell the user what changed, what to try, how to go back.
+
+**Parked, not for this build unless asked:** step features on T1-T8 have no home (velocity, chance, locks, tricks, chord mode); a cheat sheet from the two removed-text docs; `docs/MANUAL.md`'s tutorial and page text, `tests/fixtures/make_*.xy` and `tools/demos/*` still use the old knobs; yes/no questions don't show their answer keys (SEL yes, HOME no); 32 tests still use `grid 1`; contextual knobs on SEQ; SEQ + SELECT to change track.
 
 ## Licence
 

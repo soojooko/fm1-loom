@@ -32,15 +32,15 @@ notes 4 1 3 2 100 G3
 notes 4 1 7 2 100 F#3
 pat 3 1 16
 pat 4 1 16
-scenedef 1 1 1 1 1 1 1 1 1 1
-song 1:2
-songloop 0
+block 3 1 2 1
+block 4 1 2 1
+songend stop
 projsave 1
 backup out:export.bkp
 wav export_ref.wav
-tap HOME
+tap SEQ
 tap SEL
-row PLAY SONG
+row PLAY FROM TOP
 tap SEL
 expect playing 1
 bars 2

@@ -23,20 +23,21 @@ expect trk 8
 turn SELECT 1
 expect trk 11
 tap SEQ
+tap SEQ
 expect trk 8
 tap GLO
 turn SELECT 3
 expect trk 1
-# Arrange: its rows (T1-T8, COND, THROW, MD): ALGORITHM passes WEAVE, which has no row there
+# HOME: SELECT through the tracks as elsewhere (its rows went with the scenes)
 tap HOME
-expect page Arrange
+expect page Home
 track 1
 expect trk 1
 turn SELECT -1
 expect trk 14
-expect page Arrange
+expect page Home
 turn SELECT -1
-expect trk 10
+expect trk 13
 turn SELECT 1
 expect trk 14
 turn SELECT 1

@@ -8,11 +8,10 @@
  *         n -= k;
  *     }
  *
- * Ten sequenced tracks (1-8, brain, punch), each on its own pattern (the scene's), with its
- * own step counter, length and scale. A cued scene starts at the next bar line (16 sixteenths of the
- * transport) or, cued to the end, when track 1's pattern wraps (or every 16 steps if it is shorter): with the
- * tracks phasing there is no common end, so track 1's pattern is the scene's length. The song counts bars. Time is counted in
- * ticks (PPS a sixteenth) at the tempo, swung and grooved per track.
+ * Ten sequenced tracks (1-8, brain, punch), each on its own pattern, with its own step counter, length and
+ * scale. The song (pattern.h song_t) places patterns on T1-T8 in bars of 16 sixteenths; while it is empty each
+ * track plays its chosen pattern, and a pattern picked comes in at the next bar line. Time is counted in ticks
+ * (PPS a sixteenth) at the tempo, swung and grooved per track.
  *
  * Step components run here: pulse and hold stall the counter, multiply ratchets, velocity fixes,
  * ramps and random move the note along the brain's scale pass by pass, portamento glides, bend writes
@@ -94,14 +93,13 @@ typedef struct {
     void (*punch)(void *ctx, uint32_t drum_mask, uint32_t mel_mask);   /* the live FX state changed */
     void (*midi)(void *ctx, uint8_t status, uint8_t d1, uint8_t d2);
     void (*step)(void *ctx, int trk, int step);                    /* UI playheads */
-    void (*scene)(void *ctx, int scene);                           /* a scene started */
     void (*metro)(void *ctx, int accent);                          /* a metronome click (accent: the bar) */
     void (*pan)(void *ctx, int trk, int pan);                      /* the arp's stereo: the track's pan offset
                                                                     * -64..63 for its next notes (0 = centre) */
     void (*drum_off)(void *ctx, int trk, int sound);               /* a drum's key / step ends (gated and loop play
                                                                     * modes stop; the engine's drumline_release) */
-    void (*ghost)(void *ctx, int trk, int sound, int vel);         /* a muted track's step that would have played (the
-                                                                    * scene's mute or a mute throw): each drum sound of it
+    void (*ghost)(void *ctx, int trk, int sound, int vel);         /* a muted track's step that would have played (a
+                                                                    * mute throw): each drum sound of it
                                                                     * (sound 0..), or once for a melodic track (sound -1),
                                                                     * at the step's velocity. Nothing sounds: it keys the
                                                                     * master's pump (a silent kick can drive it) */
@@ -235,16 +233,18 @@ typedef struct {                      /* a player (per track; the arp's clock ru
 } player_t;
 
 typedef struct {
-    patterns_t *P;                    /* the project's patterns, lanes, scenes, song */
+    patterns_t *P;                    /* the project's patterns, lanes, song */
     uint8_t (*par)[NTP_ALL];          /* each track's parameters (NALLTRK of them): TP_PLAYER.., TP_BRAIN, mutes */
     volatile uint8_t playing;
-    volatile uint8_t scene;           /* the scene playing */
-    volatile uint8_t cue;             /* the scene cued, 0xFF none */
-    volatile uint8_t cue_end;         /* it waits for track 1's pattern to end, not the next bar line */
-    volatile uint8_t song_on;         /* the song decides the scenes */
-    volatile uint8_t song_pos, song_rep;
-    volatile uint8_t ppat[NSEQT];     /* each track's pattern (the scene's, or cued per track) */
-    volatile uint16_t mute;           /* bit t */
+    volatile uint8_t bar;             /* the song's bar playing */
+    volatile uint8_t rest;            /* bit t: T1-T8 with no block at this bar, silent */
+    volatile uint8_t block_on;        /* a block loop (SEQ's pattern editor): bars block_from .. block_to - 1 again and */
+    volatile uint8_t block_from, block_to;   /* again, */
+    volatile uint8_t edit_trk;        /* this track playing its chosen pattern there (0xFF none) */
+    volatile uint8_t req_bar, req_load;      /* a start's bar; a project loaded (seq_song_load) */
+    uint8_t bar_left[NSEQT];          /* bars left of the track's block, this one counted (0: none): FILL, LAST */
+    uint8_t six_in_bar;               /* the sixteenth of the bar being played, 0..15 */
+    volatile uint8_t ppat[NSEQT];     /* each track's pattern (its block's, its chosen one, or cued) */
     volatile uint8_t ext, clock, send_notes;   /* clock: SEQ_CLK_* */
     volatile uint8_t metronome;       /* 0 off, 1 while recording, 2 on */
     volatile uint8_t rec;             /* live recording: the keys write steps */
@@ -285,12 +285,10 @@ typedef struct {
     uint32_t step_tick;               /* sixteenths since start (the metronome, the arp grid) */
     uint8_t metro_beat;
     /* added runtime */
-    volatile uint16_t kmute[NKITM];   /* the scene's kit sounds muted, per kit track (pattern.h scene_t) */
     volatile uint8_t loop_free;       /* a loop throw let go: the track goes on from where the loop left it (0: back in
                                        * time, where it would be had it never looped) */
     volatile uint8_t crop_dirty;      /* a queued loop was applied to a pattern: the main loop marks the project unsaved */
     volatile uint8_t pcue[NSEQT];     /* a pattern cued per track, 0xFF none */
-    volatile uint8_t req_scene;       /* seq_set_scene: apply now, 0xFF none */
     volatile uint32_t kq[32];         /* the keys from the main loop, played in the interrupt */
     volatile uint8_t kq_w, kq_r;
     uint8_t heard[32];                /* (interrupt) a key of the FM-1's: the note its press played, through the
@@ -303,12 +301,6 @@ typedef struct {
     uint8_t bar16;                    /* the sixteenth of the bar, 0..15 */
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
-    uint16_t to_change;               /* sixteenths to the next scene change, this one counted (0 none): FILL, LAST */
-    volatile uint8_t rise_kind;       /* the riser (a song slot's RISE and TAIL): 0 none, 1 rising, 2 its tail */
-    volatile uint16_t rise_at, rise_len;   /* the sixteenths of it gone (this one's start) and its length */
-    volatile uint8_t cl_on, cl_slot, cl_lead;   /* looping a change (seq_loop_change): on, the song's slot it goes
-                                       * into, the bars before it */
-    uint8_t cl_left;                  /* the loop's bar lines to come before it jumps back */
     uint8_t ext_six;                  /* external clock: ticks into the sixteenth */
     uint8_t brain_seen[4];            /* the BRAIN track's E1..E4 last read */
     uint32_t punch_sent_d, punch_sent_m;
@@ -333,7 +325,6 @@ typedef struct {
     volatile uint8_t wv_from[NSEQT], wv_pat[NSEQT], wv_rule[NSEQT];
     volatile uint16_t wv_live, wv_rec;
     volatile uint16_t wv_always;      /* the tracks whose weave plays always (PLAYS always: set up = on) */
-    uint8_t wv_ppat;                  /* the WEAVE track's pattern playing (the scene's) */
     uint8_t wv_left[NSEQT];           /* sixteenths each track's recorded weave still lasts */
     uint8_t wv_rec_at[NSEQT];         /* recording: the step a held weave started on (0xFF none) */
     /* the look-ahead (engine.c): the sequencer run a block ahead of the sound, its calls queued and played at their
@@ -348,7 +339,6 @@ typedef struct {
      * values (proj.master: where a glide on one starts) */
     uint8_t mod_pat, mod_pos, mod_six, mod_n, mod_own, mod_held, mod_hn, mod_new;
     volatile uint8_t mod_edit;        /* (the UI) the MOD lanes' values, glide or the pattern edited: planned again now */
-    uint8_t mod_muted;                /* the MOD track's mute as last seen (its end: the lanes planned again) */
     uint8_t mod_lane[NMODL];
     uint16_t mod_tgt[NMODL], mod_hq[4], mod_epoch;
     const uint8_t *mst;
@@ -366,16 +356,13 @@ void seq_start(seq_t *s, int from_start);
 void seq_start_at(seq_t *s, int trk, int step);   /* from the top, but from track trk's step (0..): every track from
                                                   * the step it would be on then, in its loop */
 void seq_stop(seq_t *s);
-/* looping a change: the song from lead bars (2 / 4 / 8) before slot k's start to CL_AFTER bars after it, again and
- * again (each pass a start from there: the notes held end, the effects' tails ring on); seq_stop ends it */
-#define CL_AFTER 2
-void seq_loop_change(seq_t *s, int k, int lead);
 void seq_continue(seq_t *s);
 void seq_ext_clock(seq_t *s);                  /* one 24-ppqn tick */
-void seq_cue_scene(seq_t *s, int scene, int at_end);   /* at the next bar line, or at the end of track 1's
-                                                          * pattern (now, if stopped) */
-int seq_cue_left(const seq_t *s);              /* sixteenths before the cued scene's (0: the next), -1 none */
-void seq_set_scene(seq_t *s, int scene);       /* now: the scene's patterns, mutes, brain */
+void seq_start_song(seq_t *s, int bar);        /* the song from that bar (the looped stretch: inside it) */
+/* the block loop: trk's block at bar (none there: its pattern's bars from bar) again and again, trk playing its chosen
+ * pattern, from its step `step`; the others what the song has there */
+void seq_start_block(seq_t *s, int trk, int bar, int step);
+void seq_song_load(seq_t *s);                  /* a project loaded: its chosen patterns */
 void seq_bar_go(seq_t *s, int trk, int go, int from, int to);   /* jump to step GO and play the loop FROM .. TO (to 0 = all), at the next bar line (at once while stopped) */
 void seq_cue_pattern(seq_t *s, int trk, int pat);   /* one track's pattern at its wrap */
 float seq_tempo(const seq_t *s);

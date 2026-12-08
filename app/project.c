@@ -37,15 +37,17 @@ uint8_t proj_slot;
 #define NSTREAM (PROJ_NOBJ - 1)
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
 #define STREAM_CAP ((uint32_t)NSTREAM * (PLAT_STORE_MAX - 4u) - (STREAM_HDR - 4u))
-#define RAW_LEN sizeof(patterns_t)
-/* formats 18..31: the store without the MOD track (pats.mod, pats.scene_mod, last: an empty MOD track then) */
+#define RAW_LEN PAT_SAVE
+/* formats 37, 38 (and 32..36 once their patterns are on pages): the whole struct, scenes and song where song_t is */
+#define RAW_LEN38 ((uint32_t)sizeof(patterns_t))
+/* formats 18..31: the store without the MOD track (pats.mod, pats.spare, last: an empty MOD track then) */
 #define RAW_LEN31 ((uint32_t)offsetof(patterns_t, mod))
 /* formats 12..17: without the kits' hit settings too (pats.hit, before them: none then) */
 #define RAW_LEN17 (RAW_LEN31 - sizeof pats.hit)
 /* format 10 (0.5-beta): the same store but 16 scenes of scene10_t, the song after them */
-#define RAW_LEN10 (RAW_LEN17 - sizeof pats.scene + NSCENE10 * sizeof(scene10_t))
+#define RAW_LEN10 (RAW_LEN17 - NSCENE * sizeof(scene_t) + NSCENE10 * sizeof(scene10_t))
 /* format 11: 32 scenes of scene11_t (one kit mute mask for every kit) */
-#define RAW_LEN11 (RAW_LEN17 - sizeof pats.scene + NSCENE * sizeof(scene11_t))
+#define RAW_LEN11 (RAW_LEN17 - NSCENE * sizeof(scene_t) + NSCENE * sizeof(scene11_t))
 /* before format 37 every pattern held its 64 steps (776 bytes: the steps, then the settings): the store then was this
  * one's less the page lists (every older length above, less PAT_GROW). load_stream moves it to pages (pages_from_old) */
 #define OLD_TPAT 776u
@@ -54,8 +56,8 @@ uint8_t proj_slot;
 typedef char pats_then[(offsetof(patterns_t, page) == sizeof pats.pat && sizeof pats.page == NPAGE * 768u &&
                         PAT_GROW == NSEQT * NPATT * NQUART && TPAT_SET == 8u) ? 1 : -1];
 typedef char scene_sizes[(sizeof(scene10_t) == 18 && sizeof(scene11_t) == 20 && sizeof(scene_t) == 26) ? 1 : -1];
-typedef char songs_apart[(NSCENE10 * sizeof(scene10_t) + sizeof(song_t) <= NSCENE * sizeof(scene_t) &&
-                          NSCENE * sizeof(scene11_t) + sizeof(song_t) <= NSCENE * sizeof(scene_t)) ? 1 : -1];   /* (an
+typedef char songs_apart[(NSCENE10 * sizeof(scene10_t) + sizeof(oldsong_t) <= NSCENE * sizeof(scene_t) &&
+                          NSCENE * sizeof(scene11_t) + sizeof(oldsong_t) <= NSCENE * sizeof(scene_t)) ? 1 : -1];   /* (an
                                                    * old song's bytes end before the new song's start) */
 static uint8_t load_format;                       /* the format of the project being loaded (10, 11: migrated) */
 static uint8_t migrated = 0xFF;                   /* the slot loaded from an older format and not saved since (0xFF
@@ -63,7 +65,8 @@ static uint8_t migrated = 0xFF;                   /* the slot loaded from an old
                                                    * beside the old format's patterns */
 #define FORMAT_OK(f) ((f) >= 10u && (f) <= PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];
-typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.scene_mod == RAW_LEN &&
+_Static_assert(!(offsetof(patterns_t, song) & 3u), "the old scenes where song_t is: aligned");
+typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.spare == RAW_LEN38 &&
                        offsetof(patterns_t, hit) + sizeof pats.hit == RAW_LEN31) ? 1 : -1];   /* (the MOD track after the
                                                    * hits, nothing between: an older store is its prefix) */   /* (lz.c packs up to 16 MB; the header's length is a u32) */
 /* the settings object (format 15 on): the settings before the tracks as they are (SET_HDR), the packed tracks' length,
@@ -696,32 +699,24 @@ static void patterns_clamp(void)
         if (h->cond >= COND_END)
             h->cond = 0;
     }
-    for (k = 0; k < NSCENE; k++) {
-        scene_t *sc = &pats.scene[k];
-        for (t = 0; t < NSEQT; t++)
-            if (sc->pat[t] >= NPATT)
-                sc->pat[t] = 0;
-        if (sc->brain_scale >= NBS)
-            sc->brain_scale = 0;
-        if (sc->brain_key >= 12)
-            sc->brain_key = 0;
-    }
     for (k = 0; k < NPATT; k++) {                     /* the MOD track: 1..64 steps, a sixteenth .. a bar each */
         if (md_len(&pats.mod[k]) < 1 || md_len(&pats.mod[k]) > MOD_STEPS)
             md_len_set(&pats.mod[k], 16);
         if (pats.mod[k].scale < TS_1 || pats.mod[k].scale >= NTS)
             pats.mod[k].scale = TS_1;
     }
-    for (k = 0; k < NSCENE; k++)
-        if (pats.scene_mod[k] > NPATT)
-            pats.scene_mod[k] = 0;
-    if (pats.song.len > NSONG)
-        pats.song.len = NSONG;
-    for (k = 0; k < NSONG; k++) {
-        if (pats.song.slot[k].rep < 1)
-            pats.song.slot[k].rep = 1;
-        if (pats.song.slot[k].rep > SONG_BARS)
-            pats.song.slot[k].rep = SONG_BARS;
+    {
+        song_t *sg = &pats.song;
+        song_repair(sg);
+        for (t = 0; t < NSEQT; t++)
+            if (sg->cur[t] >= NPATT)
+                sg->cur[t] = 0;
+        sg->weave %= NPATT;
+        if (sg->mod > NPATT)
+            sg->mod = 0;
+        sg->flags &= SG_STOP | SG_LOOP;
+        if (sg->loop_to > NBARS || sg->loop_from >= sg->loop_to)
+            sg->loop_from = sg->loop_to = 0, sg->flags &= (uint8_t)~SG_LOOP;
     }
 }
 
@@ -908,26 +903,97 @@ static int st_get(void *ctx)
  * format 11's one mask for every kit, each kit's), the song moved after them */
 static void migrate_old(int fmt)
 {
-    uint8_t *sc = (uint8_t *)pats.scene;
+    oldarr_t *arr = (oldarr_t *)(void *)&pats.song;
+    uint8_t *sc = (uint8_t *)arr->scene;
     const uint32_t osz = fmt == 10 ? sizeof(scene10_t) : sizeof(scene11_t), on = fmt == 10 ? NSCENE10 : NSCENE;
-    memcpy(&pats.song, sc + on * osz, sizeof pats.song);   /* (apart: songs_apart) */
+    memcpy(&arr->song, sc + on * osz, sizeof arr->song);   /* (apart: songs_apart) */
     for (int i = (int)on - 1; i >= 0; i--) {             /* (from the last: each moves up, over none not yet read) */
         scene11_t o;
         memset(&o, 0, sizeof o);
         memcpy(&o, sc + (uint32_t)i * osz, osz);          /* (format 10's: the same fields, no kmute) */
-        memset(&pats.scene[i], 0, sizeof pats.scene[i]);
-        memcpy(pats.scene[i].pat, o.pat, NSEQT);
-        pats.scene[i].used = o.used;
-        pats.scene[i].mute = o.mute;
-        pats.scene[i].brain_key = o.brain_key;
-        pats.scene[i].brain_scale = o.brain_scale;
-        pats.scene[i].brain_deg = o.brain_deg;
-        pats.scene[i].weave = o.weave;
+        memset(&arr->scene[i], 0, sizeof arr->scene[i]);
+        memcpy(arr->scene[i].pat, o.pat, NSEQT);
+        arr->scene[i].used = o.used;
+        arr->scene[i].mute = o.mute;
+        arr->scene[i].brain_key = o.brain_key;
+        arr->scene[i].brain_scale = o.brain_scale;
+        arr->scene[i].brain_deg = o.brain_deg;
+        arr->scene[i].weave = o.weave;
         for (int k = 0; k < NKITM; k++)
-            pats.scene[i].kmute[k] = o.kmute;
+            arr->scene[i].kmute[k] = o.kmute;
     }
     if (on < NSCENE)
-        memset(&pats.scene[on], 0, (NSCENE - on) * sizeof pats.scene[0]);
+        memset(&arr->scene[on], 0, (NSCENE - on) * sizeof arr->scene[0]);
+}
+
+/* ---- scenes to blocks (before format 39) ----------------------------------------------------- */
+static int pattern_sounds(int t, int p)           /* track t's pattern p holds something to play */
+{
+    const tpat_t *tp = &pats.pat[t][p];
+    if (proj.trk[t].par[TP_PLAYER] % NPL == PL_RAND)   /* (a random track plays its pool with no step set) */
+        return 1;
+    for (int k = 0; k < tp_len(tp); k++) {
+        unsigned g = tp->pg[(unsigned)k / PAGE_STEPS % NQUART];
+        if (!g || g > NPAGE)                      /* (not clamped yet: patterns_clamp comes after) */
+            continue;
+        const step_t *st = &pats.page[g - 1].st[(unsigned)k % PAGE_STEPS];
+        if (!step_empty(st) || st->comp || st->comp2)
+            return 1;
+    }
+    return 0;
+}
+/* bar `bar` of the song as scene s plays it: each of T1-T8 its pattern (muted, or empty: nothing), the block going on
+ * while the pattern stays the same */
+static void bar_from_scene(const scene_t *s, int bar, uint8_t *was)
+{
+    for (int t = 0; t < NTRK; t++) {
+        int p = s->pat[t] % NPATT;
+        if ((s->mute >> t & 1u) || !pattern_sounds(t, p))
+            continue;
+        bar_set(&pats.song, t, bar, bar && bar_get(&pats.song, t, bar - 1) && was[t] == p ? BAR_CONT : p + 1);
+        was[t] = (uint8_t)p;
+    }
+}
+/* a store of before format 39 (32 scenes and the song of slots where song_t is now, each scene's MOD pattern in
+ * spare): the song's slots become blocks, as many bars as fit (NBARS); with no slots, the scene the project opened on
+ * becomes one block. Each track's chosen pattern, WEAVE's, MOD's and the conductor's key are that scene's. Gone: the
+ * risers, the scenes the song never played. io_buf (its stream read) holds the old ones meanwhile */
+static void song_from_scenes(void)
+{
+    oldarr_t *old = (oldarr_t *)(void *)io_buf;
+    uint8_t *mods = io_buf + sizeof *old, was[NTRK] = {0};
+    song_t *sg = &pats.song;
+    memcpy(old, sg, sizeof *old);
+    memcpy(mods, pats.spare, NSCENE);
+    memset(sg, 0, sizeof *sg);
+    memset(pats.spare, 0, sizeof pats.spare);
+    const int sc0 = proj.scene < NSCENE && old->scene[proj.scene].used ? proj.scene : 0;
+    const scene_t *s0 = &old->scene[sc0];
+    for (int t = 0; t < NSEQT; t++)
+        sg->cur[t] = s0->pat[t] % NPATT;
+    sg->weave = s0->weave % NPATT;
+    sg->mod = mods[sc0] <= NPATT ? mods[sc0] : 0;
+    proj.trk[AUX_BRAIN].par[TP_E2] = s0->brain_key % 12u;
+    proj.trk[AUX_BRAIN].par[TP_E3] = s0->brain_scale % NBS;
+    const int len = old->song.len < NSONG ? old->song.len : NSONG;
+    if (len) {
+        sg->flags = old->song.loop ? 0 : SG_STOP;
+        for (int k = 0, bar = 0; k < len; k++) {
+            int rep = old->song.slot[k].rep;
+            rep = rep < 1 ? 1 : rep > SONG_BARS ? SONG_BARS : rep;
+            for (; rep && bar < NBARS; rep--, bar++)
+                bar_from_scene(&old->scene[old->song.slot[k].scene], bar, was);
+        }
+    } else {
+        int n = 1;
+        for (int t = 0; t < NTRK; t++)
+            if (!(s0->mute >> t & 1u) && pattern_sounds(t, s0->pat[t] % NPATT)) {
+                int b = pat_bars(&pats.pat[t][s0->pat[t] % NPATT]);
+                n = b > n ? b : n;
+            }
+        for (int bar = 0; bar < n && bar < NBARS; bar++)
+            bar_from_scene(s0, bar, was);
+    }
 }
 
 /* a byte copy that may overlap (no memmove in the firmware) */
@@ -976,23 +1042,27 @@ static int load_stream(int n, uint32_t prev)
     st_in_t s = {0, n, STREAM_HDR, plen, prev};
     lz_src_t src = {st_get, &s};
     uint32_t then = len + PAT_GROW;                /* (a store of before format 37: its length now) */
-    if (n < (int)STREAM_HDR || (len != RAW_LEN && then != RAW_LEN && then != RAW_LEN31 && then != RAW_LEN17 &&
-                                then != RAW_LEN10 && then != RAW_LEN11) || plen > STREAM_CAP)
+    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN38 && then != RAW_LEN38 && then != RAW_LEN31 &&
+                                then != RAW_LEN17 && then != RAW_LEN10 && then != RAW_LEN11) || plen > STREAM_CAP)
         return -1;                                /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
     stored_known[stream_obj[0]] = !(prev & 1u);
     stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
     if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
         return -1;
-    if (len != RAW_LEN) {                         /* (before format 37: to pages) */
+    if (len == RAW_LEN) {
+        packed_len = plen;
+        return 0;
+    }
+    if (len != RAW_LEN38) {                       /* (before format 37: to pages) */
         pages_from_old(len);
         len = then;
         if (load_format > 36u)
             load_format = 36u;
     }
-    if (len != RAW_LEN)                           /* (an older store: no MOD track) */
+    if (len != RAW_LEN38)                         /* (an older store: no MOD track) */
         modpats_init(&pats);
-    if (len != RAW_LEN && len != RAW_LEN31)       /* (an older one: no hit settings) */
+    if (len != RAW_LEN38 && len != RAW_LEN31)     /* (an older one: no hit settings) */
         memset(pats.hit, 0, sizeof pats.hit);
     if (len == RAW_LEN31 && load_format > 31u)
         load_format = 31u;
@@ -1002,6 +1072,9 @@ static int load_stream(int n, uint32_t prev)
         load_format = len == RAW_LEN10 ? 10u : 11u;
         migrate_old(load_format);
     }
+    if (load_format > 38u)
+        load_format = 38u;
+    song_from_scenes();
     packed_len = plen;
     return 0;
 }
@@ -1320,7 +1393,7 @@ int project_save(int slot)
     proj.clock = seq.clock;
     proj.send_notes = seq.send_notes;
     proj.metronome = seq.metronome;
-    proj.scene = seq.scene;
+    proj.scene = 0;                              /* (before 39: the scene to open on) */
     return project_write(slot);
 }
 /* the project as it is in proj and pats, into its slot (project_save takes the sequencer's live values first; a
@@ -1361,12 +1434,9 @@ static uint32_t slot_count(int slot)
 static void count_next(void)
 {
     uint32_t c = ++count_max;
-    uint8_t ns = 0;
     for (uint32_t i = 0; i < 4u; i++)
         proj.rsv[4 + i] = (uint8_t)(c >> (8u * i));
-    for (int s = 0; s < NSCENE; s++)              /* (GLO's list reads it from the header: RSV_SCENES) */
-        ns = (uint8_t)(ns + (pats.scene[s].used != 0));
-    proj.rsv[RSV_SCENES] = ns;
+    proj.rsv[RSV_BARS] = (uint8_t)song_len(&pats.song);   /* (GLO's list reads it from the header) */
 }
 int project_last_slot(void)
 {
@@ -1413,7 +1483,7 @@ static uint32_t slot_reads;                           /* (the simulator's count:
 #endif
 #define SLOT_HEAD ((uint32_t)offsetof(settings_t, master))   /* the raw header: magic .. rsv */
 static uint16_t slot_tempo[NPROJ];
-static uint8_t slot_scenes[NPROJ];
+static uint8_t slot_bars[NPROJ];
 int project_exists(int slot)
 {
     int n;
@@ -1426,21 +1496,21 @@ int project_exists(int slot)
 #endif
     n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, SLOT_HEAD);
     n = n >= (int)SLOT_HEAD && get32(io_buf) == PROJ_MAGIC && FORMAT_OK(get32(io_buf + 4));
-    if (n) {                                      /* (the tempo and scenes for GLO's list, read with it) */
+    if (n) {                                      /* (the tempo and bars for GLO's list, read with it) */
         const uint8_t *t = io_buf + offsetof(settings_t, tempo_x10);
         slot_tempo[slot] = (uint16_t)(t[0] | t[1] << 8);
-        slot_scenes[slot] = io_buf[offsetof(settings_t, rsv) + RSV_SCENES];
+        slot_bars[slot] = get32(io_buf + 4) >= 39u ? io_buf[offsetof(settings_t, rsv) + RSV_BARS] : 0;
     }
     slot_known |= (uint8_t)(1u << slot);
     slot_have = (uint8_t)(n ? slot_have | 1u << slot : slot_have & ~(1u << slot));
     return n;
 }
-int project_slot_info(int slot, uint16_t *tempo_x10, uint8_t *scenes)
+int project_slot_info(int slot, uint16_t *tempo_x10, uint8_t *bars)
 {
     if (!project_exists(slot))
         return 0;
     *tempo_x10 = slot_tempo[slot];
-    *scenes = slot_scenes[slot];
+    *bars = slot_bars[slot];
     return 1;
 }
 
@@ -1793,7 +1863,7 @@ void project_apply(void)
     seq.send_notes = proj.send_notes;
     seq.loop_free = (uint8_t)((proj.rsv[2] & 8u) != 0);   /* (pages.c LOOP_FREE: a loop throw let go drifts) */
     seq.metronome = proj.metronome;
-    engine_scene(proj.scene < NSCENE ? proj.scene : 0, 0);
+    engine_song_load();                                   /* (each track's pattern, WEAVE, the chord) */
     engine_metronome(proj.metronome);
     engine_pool_fresh();                                  /* (what fitted when it was saved fits again) */
 }

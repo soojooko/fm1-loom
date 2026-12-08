@@ -2,10 +2,9 @@
 /* LOOM-8's MIDI CC map: a CC on a track's channel (its own, 1-8, unless set: engine_ch_tracks), 9 / 10 (FX I / II)
  * or 11 (the master) while no track is set to them, or any other channel (the instrument track selected, inst_trk)
  * sets a parameter as its knob would, scaled onto the parameter's range; a track's CC
- * is also recorded into its own lane while recording. Channel 11's Program Change and notes 36-67 pick scenes 1-32.
- * The other way: a mapped value changed by hand (a knob, a SEL list row) goes out as its CC, with CC OUT on; a scene
- * change as its Program Change, with SCENES OUT on. The packets come from engine.c's ring (raw, from the interrupt),
- * looked up here in the main loop. Part of app.c's unity build, after ui.c: is_aux, is_drum, inst_trk, set_tp. */
+ * is also recorded into its own lane while recording. CC 9 is the track's mute at the Mix page.
+ * The other way: a mapped value changed by hand (a knob, a SEL list row) goes out as its CC, with CC OUT on. The
+ * packets come from engine.c's ring (raw, from the interrupt), looked up here in the main loop. Part of app.c's unity build, after ui.c: is_aux, is_drum, inst_trk, set_tp. */
 
 #define CC_NONE 0xFFu                         /* (the map's "nothing here") */
 #define CC_MUTE 0xFEu                         /* the track's mute, not a parameter */
@@ -71,20 +70,17 @@ static void cc_master(int m, int v)
     mark_dirty();
 }
 static uint8_t cc_ksend[NTRK][2] = {[0 ... NTRK - 1] = {64, 64}};   /* a kit's last CC 91 / 93 (the offsets' base) */
-static void cc_mute(int t, int on)            /* as Arrange's black key: the note mute now, in the scene playing
-                                              * (the Mix page's audio mutes have no CC: CC 9 stays the note mute,
-                                              * the one a scene changes and CC 9 out reports) */
+static void cc_mute(int t, int on)            /* the Mix page's mute (the scenes' note mutes are gone) */
 {
-    if ((int)(seq.mute >> t & 1u) != on) {
-        set_mute(t, on);
-        say(on ? "MUTED" : "UNMUTED", TRACK_NAME[t]);
+    if ((proj.mixm[t] == MIX_MUTE) != on) {
+        mix_put(t, on ? MIX_MUTE : MIX_ON);
+        mix_say(t);
     }
 }
-static void cc_kmute(int t, int snd, int on)  /* a kit's sound, as Arrange's (the first four kits) */
+static void cc_kmute(int t, int snd, int on)  /* a kit's sound, muted at the mixer */
 {
-    int k = kit_slot(t);
-    if (k >= 0 && (int)(seq.kmute[k] >> snd & 1u) != on)
-        kit_sound_mute(t, snd);
+    if ((mix_keys(t) >> snd & 1) != on)
+        mix_sound(t, snd);
 }
 static void cc_kit_send(int t, int which, int v)   /* every sound's send moved by the CC's change: eleven lanes for
                                                     * one knob, so this move is not recorded (a kit sound's own
@@ -139,15 +135,6 @@ static void cc_track(int t, int cc, int v)
             }
             return;
         }
-}
-static uint8_t cc_scene_quiet = 0xFF;         /* the last scene asked for over MIDI: its landing is not sent back
-                                                * out; cleared the moment any scene change is seen (ui_frame) */
-static void cc_scene(int n)                   /* as a white key on Arrange: made if unused, cued by SCENES SWITCH */
-{
-    if (n < 0 || n >= NSCENE)
-        return;
-    cc_scene_quiet = (uint8_t)n;               /* quiet for whichever scene lands next, even this one again */
-    scene_go(n, proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR);
 }
 /* ---- the keys from MIDI in ---- */
 /* A note for the track on the screen (its own channel, or 12 to 16) does here, in the main loop, what a key on the
@@ -209,16 +196,10 @@ static void cc_in(uint32_t pkt)
     int st = (int)(pkt >> 8 & 0xFFu), ch = st & 15, ty = st & 0xF0, d1 = (int)(pkt >> 16 & 0x7Fu),
         v = (int)(pkt >> 24 & 0x7Fu);
     int m = engine_ch_tracks(ch);              /* (0: FX I's, FX II's or the master's) */
-    if (ty == 0xC0) {                         /* Program Change: on the master's channel, the scene */
-        if (!m && ch == CH_MASTER)
-            cc_scene(d1);
+    if (ty == 0xC0)                           /* (Program Change picked scenes: nothing now) */
         return;
-    }
     if (ty == 0x90 || ty == 0x80) {
-        if (!m && ch == CH_MASTER) {                /* the master's channel's notes 36-67: scenes 1-32 */
-            if (ty == 0x90 && v && d1 >= 36 && d1 <= 67)
-                cc_scene(d1 - 36);
-        } else                                /* a track's note: the main loop's key (step record, chord mode, the
+        if (m || ch != CH_MASTER)             /* a track's note: the main loop's key (step record, chord mode, the
                                                * notes a step writes) */
             key_midi(ch, d1, ty == 0x90 && v, v);
         return;
@@ -308,26 +289,18 @@ static void cc_out_master(int m)              /* master_knob, the master's list 
         if (CC_MST[i].m == m)
             cc_send(0xB0 | CH_MASTER, CC_MST[i].cc, cc_from(proj.master[m], 0, master_max(m)));
 }
-/* ui_frame: a track's note mute changed, however (Arrange, a scene, a CC in): CC 9 on its channel, 127 muted, 0 not,
- * with CC OUT on and the track's MIDI OUT on, so a controller's mute pads follow (#31). A mute that came in by CC 9
+/* ui_frame: a track's mute at the mixer changed, however (the Mix page, a CC in): CC 9 on its channel, 127 muted, 0
+ * not, with CC OUT on and the track's MIDI OUT on, so a controller's mute pads follow (#31). A mute that came in by CC 9
  * goes back out too: the same value in again changes nothing */
 static uint16_t cc_mute_sent = 0xFFFFu;       /* (0xFFFF: boot, nothing sent yet: the first look only notes them) */
 static void cc_out_mutes(void)
 {
-    uint16_t m = seq.mute, d = (uint16_t)(m ^ cc_mute_sent);
-    if (cc_mute_sent == 0xFFFFu)
-        d = 0;
+    uint16_t m = 0, d;
+    for (int t = 0; t < NTRK; t++)
+        m |= (uint16_t)((proj.mixm[t] == MIX_MUTE) << t);
+    d = cc_mute_sent == 0xFFFFu ? 0 : (uint16_t)(m ^ cc_mute_sent);
     cc_mute_sent = m;
     for (int t = 0; t < NTRK && d; t++)
         if ((d >> t & 1u) && (proj.trk[t].par[TP_CHAN] & 1u))
             cc_send(0xB0 | tp_midi_ch(proj.trk[t].par, t), 9, (m >> t & 1u) ? 127 : 0);
-}
-static void cc_out_scene(int n)               /* ui_frame: the scene playing changed */
-{
-    int q = cc_scene_quiet == n;
-    cc_scene_quiet = 0xFF;                     /* quiet lives only till the next scene change, of any kind */
-    if (q)
-        return;
-    if (proj.rsv[2] & SCENES_OUT)              /* its own switch: CC OUT does not govern this (SCENES OUT alone) */
-        cc_out(0xC0 | CH_MASTER, n, 0);
 }

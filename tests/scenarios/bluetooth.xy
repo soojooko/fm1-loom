@@ -148,6 +148,7 @@ said NO DEVICE computer connected
 ble disconnect
 # a pairing's code: the header shows it on every page, the reader says it digit by digit
 tap SEQ
+tap SEQ
 passkey 42613
 wait 100
 said PIN 0 4 2 6 1 3

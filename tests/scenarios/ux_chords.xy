@@ -9,6 +9,7 @@ expect par3.0 1
 wait 60
 shot c02_preset.png
 tap SEQ
+tap SEQ
 press SEQ
 key 7 down
 key 11 down

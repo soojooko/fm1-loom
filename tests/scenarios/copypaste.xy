@@ -59,35 +59,3 @@ tap SEL
 row SOUND FILTER
 row KIT FILTER
 tap HOME
-# scene 1 copied, scene 2 (a copy, T2 on P3) gets scene 1 back
-scenedef 1 1 1
-scenedef 2 1 3
-tap HOME
-tapkey w0
-wait 50
-tap SEL
-row COPY SCENE
-tap SEL
-tapkey w1
-wait 50
-expect scene 2
-expect spat2.2 3
-tap SEL
-row PASTE SCENE
-tap SEL
-wait 50
-expect spat2.2 1
-expect spat1.2 1
-# a song slot duplicated after itself
-song 1:2 2:1
-tap HOME
-expect page Song
-expect songlen 2
-tap SEL
-row DUPLICATE SLOT
-tap SEL
-wait 50
-expect songlen 3
-expect slotsc1 1
-expect slotsc2 1
-expect slotsc3 2

@@ -50,7 +50,6 @@ volatile uint32_t eng_acid_lite_count;
 volatile uint32_t eng_punch_drum, eng_punch_mel;
 volatile float eng_pump_db;
 volatile float eng_clip;
-volatile uint8_t eng_scene_now, eng_scene_cue = 0xFF;
 int16_t eng_scope[SCOPE_N];
 volatile uint32_t eng_scope_w;
 volatile uint16_t eng_quiet;
@@ -244,7 +243,7 @@ static void guard_apply(void)
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR): type:4 | a:8 | b:8 | c:12 (C_PARAM: b
  * the parameter's low eight bits, c its value and, at bit 8, its ninth: synth.h NTP) */
 enum { C_PARAM, C_ALL, C_KEY, C_KEYS_OFF, C_PUNCH, C_BRAIN_KEY, C_MASTER, C_PANIC,
-       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_NOP };     /* at most sixteen: the type is four bits */
+       C_METRO, C_TEMPO, C_GROOVE, C_SONG, C_POOL, C_NOP };     /* at most sixteen: the type is four bits */
 #define CQ 512u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -328,11 +327,7 @@ void engine_groove(int type)
     if (type >= 0 && type < NGROOVE)
         cq_put(C_GROOVE, (uint32_t)type, 0, 0);
 }
-void engine_scene(int scene, int when)
-{
-    if (scene >= 0 && scene < NSCENE)
-        cq_put(C_SCENE, (uint32_t)scene, (uint32_t)(when == SCENE_END ? 2 : when == SCENE_BAR), 0);
-}
+void engine_song_load(void) { cq_put(C_SONG, 0, 0, 0); }
 void engine_transport(int what)                 /* the sequencer's flags: written from any context */
 {
     switch (what) {
@@ -753,11 +748,6 @@ static void s_step(void *x, int trk, int step)
     if (trk >= 0 && trk < NSEQT)
         eng_step[trk] = (uint8_t)step;
 }
-static void s_scene(void *x, int scene)
-{
-    (void)x;
-    eng_scene_now = (uint8_t)scene;
-}
 static void s_metro(void *x, int accent)
 {
     (void)x;
@@ -775,7 +765,7 @@ static void s_metro(void *x, int accent)
  * stopped and on an external clock (its ticks fire the steps: nothing to see ahead), and on the block that starts
  * the transport (then ahead from the next). The keys stay live: seq_keys_live at the block's start. What the
  * sequencer reads from the main loop (a knob it uses, a stop, a scene now) reaches the sound a block later. */
-enum { LA_NOTE_ON, LA_NOTE_OFF, LA_DRUM, LA_LOCK, LA_BEND, LA_PUNCH, LA_MIDI, LA_STEP, LA_SCENE, LA_METRO, LA_PAN,
+enum { LA_NOTE_ON, LA_NOTE_OFF, LA_DRUM, LA_LOCK, LA_BEND, LA_PUNCH, LA_MIDI, LA_STEP, LA_METRO, LA_PAN,
        LA_DRUM_OFF, LA_GHOST, LA_CUT };
 typedef struct { uint16_t at; uint8_t kind, trk; int16_t a, b; uint32_t c; } la_ev_t;
 #define LA_N 192                                          /* (the demos: 37..51 a block; stress, every voice busy: 171) */
@@ -862,12 +852,6 @@ static void r_step(void *x, int trk, int step)
     if (!e) { SINK.step(x, trk, step); return; }
     e->a = (int16_t)step;
 }
-static void r_scene(void *x, int scene)
-{
-    la_ev_t *e = la_put(LA_SCENE, 0);
-    if (!e) { SINK.scene(x, scene); return; }
-    e->a = (int16_t)scene;
-}
 static void r_metro(void *x, int accent)
 {
     la_ev_t *e = la_put(LA_METRO, 0);
@@ -894,7 +878,7 @@ static void r_ghost(void *x, int trk, int sound, int vel)
 }
 static const seq_sink_t REC = {
     .note_on = r_note_on, .note_off = r_note_off, .drum = r_drum, .lock = r_lock, .bend = r_bend, .punch = r_punch,
-    .midi = r_midi, .step = r_step, .scene = r_scene, .metro = r_metro, .pan = r_pan, .drum_off = r_drum_off,
+    .midi = r_midi, .step = r_step, .metro = r_metro, .pan = r_pan, .drum_off = r_drum_off,
     .ghost = r_ghost, .ctx = 0};
 /* the queued calls at frame at, from *i on, through the sink */
 static void la_play(uint32_t at, uint32_t *i)
@@ -911,7 +895,6 @@ static void la_play(uint32_t at, uint32_t *i)
         case LA_PUNCH: SINK.punch(0, e->c, (uint32_t)(uint16_t)e->a | (uint32_t)(uint16_t)e->b << 16); break;
         case LA_MIDI: SINK.midi(0, (uint8_t)(e->a & 0xFF), (uint8_t)((e->a >> 8) & 0xFF), (uint8_t)e->b); break;
         case LA_STEP: SINK.step(0, t, e->a); break;
-        case LA_SCENE: SINK.scene(0, e->a); break;
         case LA_METRO: SINK.metro(0, e->a); break;
         case LA_PAN: SINK.pan(0, t, e->b); break;
         case LA_DRUM_OFF: SINK.drum_off(0, t, e->a); break;
@@ -924,7 +907,7 @@ static void la_play(uint32_t at, uint32_t *i)
 /* named members: the sequencer may grow its sink at the end without this changing */
 static const seq_sink_t SINK = {
     .note_on = s_note_on, .note_off = s_note_off, .drum = s_drum, .lock = s_lock, .bend = s_bend, .punch = s_punch,
-    .midi = s_midi, .step = s_step, .scene = s_scene, .metro = s_metro, .pan = s_pan, .drum_off = s_drum_off,
+    .midi = s_midi, .step = s_step, .metro = s_metro, .pan = s_pan, .drum_off = s_drum_off,
     .ghost = s_ghost, .ctx = 0};
 
 /* the performance state of every instrument track from the punch masks and the bends: once a stretch */
@@ -1006,11 +989,8 @@ static void midi_in(uint32_t pkt)
         ty = 0x80;
     if (ty == 0x90 || ty == 0x80) {
         int m = engine_ch_tracks(ch);
-        if (!m && ch == CH_MASTER) {                /* the master's channel: notes pick scenes (midicc.c) */
-            if (ty == 0x90)
-                ccq_put(pkt);
-        } else {                                    /* played and recorded on every track on the channel, not sent
-                                                     * back out (seq_key_midi) */
+        if (m || ch != CH_MASTER) {                 /* (the master's channel's notes: nothing) */
+            /* played and recorded on every track on the channel, not sent back out (seq_key_midi) */
             for (int t = 0; t < NTRK; t++)
                 if (m >> t & 1)
                     seq_key_midi(&seq, t, d1, ty == 0x90, d2);
@@ -1063,12 +1043,7 @@ static void drain(void)
         case C_METRO: seq.metronome = (uint8_t)a; break;
         case C_TEMPO: seq.bpm = (float)v * 0.1f; break;
         case C_GROOVE: seq.groove_type = (uint8_t)a; break;
-        case C_SCENE:
-            if (b)
-                seq_cue_scene(&seq, (int)a, b == 2);
-            else
-                seq_set_scene(&seq, (int)a);
-            break;
+        case C_SONG: seq_song_load(&seq); break;
         default: break;
         }
     }
@@ -1568,76 +1543,6 @@ static void mst_finish(void)
     for (; mst_modm; mst_modm &= mst_modm - 1u)           /* and the MOD track's values */
         master_set(MST, __builtin_ctz(mst_modm), mst_modv[__builtin_ctz(mst_modm)]);
 }
-/* the riser (a song slot's RISE and TAIL, seq.c riser_plan): noise through a band-pass, rising evenly in dB (-40 to 0)
- * and in pitch (250 Hz to 12 kHz) to the slot's start, then its tail falling to silence with the band closing; into the
- * melodic bus (after its filter) and, rising with it, FX II. Its place in the rise or tail runs on by the samples and
- * is held to the sequencer's sixteenth; the band's coefficients every 16 samples. A tail only after a rise */
-#define RS_LEVEL 0.35f                                    /* its top, into the melodic bus */
-#define RS_SEND 0.5f                                      /* into FX II at its top */
-static struct { float p, ic1, ic2, gain; uint32_t rnd; uint8_t kind; } rs;
-static void riser_run(float *l, float *r, float *snd, uint32_t n)
-{
-    int kind = seq.playing ? seq.rise_kind : 0;
-    uint32_t i, j;
-    float len = (float)(seq.rise_len ? seq.rise_len : 1u), six = 44100.0f * 15.0f / seq_tempo(&seq);
-    float lo = (float)seq.rise_at / len, hi = ((float)seq.rise_at + 1.0f) / len, dp = 1.0f / (six * len);
-    float ic1 = rs.ic1, ic2 = rs.ic2, gain = rs.gain;
-    uint32_t rnd = rs.rnd ? rs.rnd : 0x2545F491u;
-    if (kind == 2 && rs.kind == 0)                        /* (a tail with no rise before it: none) */
-        kind = 0;
-    if (!kind && gain < 1e-5f) {
-        rs.kind = 0;
-        rs.gain = 0.0f;
-        rs.ic1 = rs.ic2 = 0.0f;
-        return;
-    }
-    if (kind != rs.kind)                                  /* (a rise, or its tail, from its place now) */
-        rs.p = lo;
-    rs.kind = (uint8_t)kind;
-    for (i = 0; i < n; i += 16) {
-        uint32_t m = n - i < 16u ? n - i : 16u;
-        float p = rs.p, db, hz, g, k = 0.6f, a1, a2, a3, want, step, send;
-        if (p < lo) p = lo;
-        if (p > hi) p = hi;
-        if (p > 1.0f) p = 1.0f;
-        if (kind == 1) {
-            db = -40.0f + 40.0f * p;
-            hz = 250.0f * fm_exp2f(p * 5.585f);           /* (x48: 12 kHz) */
-            send = RS_SEND * p;
-        } else {
-            db = -60.0f * p;
-            hz = 12000.0f * fm_exp2f(-p * 5.585f);
-            send = RS_SEND * (1.0f - p);
-        }
-        want = kind ? RS_LEVEL * fm_db2lin(db) : 0.0f;
-        step = (want - gain) / (float)m;
-        g = fm_tanf(3.14159265f * hz / 44100.0f);
-        a1 = 1.0f / (1.0f + g * (g + k));
-        a2 = g * a1;
-        a3 = g * a2;
-        for (j = 0; j < m; j++) {
-            float x, v1, v2, v3, y;
-            rnd = rnd * 1664525u + 1013904223u;
-            x = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
-            v3 = x - ic2;
-            v1 = a1 * ic1 + a2 * v3;
-            v2 = ic2 + a2 * ic1 + a3 * v3;
-            ic1 = 2.0f * v1 - ic1;
-            ic2 = 2.0f * v2 - ic2;
-            gain += step;
-            y = k * v1 * gain;                            /* (k: the band's peak at unity) */
-            l[i + j] += y;
-            r[i + j] += y;
-            snd[i + j] += y * send;
-        }
-        rs.p = p + dp * (float)m;
-    }
-    rs.ic1 = fm_flush(ic1);
-    rs.ic2 = fm_flush(ic2);
-    rs.gain = gain;
-    rs.rnd = rnd;
-}
-
 static void render_sub(uint32_t n, uint32_t at)
 {
     uint32_t arg = n & 0xFFu, pt, ps;
@@ -1762,8 +1667,6 @@ static void render_sub(uint32_t n, uint32_t at)
         add_in(s2, mix_r + at, n);
         PD_LAP(PD_MELF, ps);
     }
-    if (seq.rise_kind || rs.kind || rs.gain != 0.0f)
-        riser_run(mel_l, mel_r, s2, n);                   /* the riser: after the melodic filter, into FX II */
     for (t = 0; t < NTRK; t++)                            /* the synth's meters, into the common ones */
         if (!eng_drum[t]) {
             float v = (float)synth_peak[t] * (1.0f / 16383.5f);
@@ -2005,7 +1908,6 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
         PROF_ADD(PR_SEQ, pt);
     }
     snd_n = n;                                           /* this block's sends: the next block's effects' */
-    eng_scene_cue = seq.cue;
     eng_pump_db = master_pump_db(MST);
     eng_clip = master_clip_depth(MST);
     PROF_T(po);

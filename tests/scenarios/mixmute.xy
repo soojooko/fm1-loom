@@ -1,4 +1,4 @@
-# the Mix page's mutes are the mixer's (audio), apart from the scenes' (notes, Arrange's): a black key's tap mutes a
+# the Mix page's mutes are the mixer's (audio): a black key's tap mutes a
 # track's audio (its dry and its sends), SEL held + a tap leaves its sends alone (wet only), again: on; a kit's black
 # key held + white keys mutes its keys' audio one by one; a hold solos (the others muted at the mixer). Scene changes
 # leave them; they are the project's (kept over a save and a restart); Arrange's black keys are still the note mutes.
@@ -17,7 +17,6 @@ wait 400
 said MUTED T3
 expect mix3 1
 expect amute 4
-expect mute 0
 # SEL held + a tap: T5 wet only (said; SEL's release opens no list); again: on
 press SEL
 tapkey b4
@@ -99,30 +98,6 @@ wait 900
 expect amute 251
 key b2 up
 wait 40
-expect amute 4
-# scene changes leave them (scene 2 cued and played; Arrange's black key: the scene's note mute, the mixer's as it was)
-scenedef 2 1 1 1 1 1 1 1 1 1 1
-tap HOME
-expect page Arrange
-tapkey w1
-wait 40
-expect scene 2
-expect mix3 1
-expect mix5 2
-expect mixk1 1
-expect amute 4
-expect awet 16
-tapkey b1
-wait 40
-expect mute 2
-expect mix2 0
-expect amute 4
-tapkey b1
-wait 40
-expect mute 0
-tapkey w0
-wait 40
-expect scene 1
 expect amute 4
 # saved with the project, kept over a restart
 projsave 1

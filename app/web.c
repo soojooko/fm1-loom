@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LOOM-8's own exports for the browser build (app.h APP_WEB; base/web/emu/emu_web.c includes this at its end): the
  * WAV export page's worker (app/web/export) restores a backup, sends the sample bank as the backup page does (LOOM-8's
- * SysEx, F0 7D 46 4C: samples.c), opens a slot and plays its song or a scene to the end (render.c). */
+ * SysEx, F0 7D 46 4C: samples.c), opens a slot and plays its song to the end (render.c). */
 #define WEB_EXPORT __attribute__((used, visibility("default")))
 
 static uint8_t x_sx[1024];                       /* a SysEx frame from the page (F0 .. F7) */
@@ -18,7 +18,7 @@ WEB_EXPORT int loom_x_sx(uint32_t n)             /* the frame in loom_x_sx_buf t
 WEB_EXPORT uint8_t *loom_x_out(void) { return hsx_out; }          /* the app's answers, F0 .. F7 frames */
 WEB_EXPORT uint32_t loom_x_out_len(void) { return hsx_n; }
 WEB_EXPORT void loom_x_out_clear(void) { hsx_n = hsx_lost = 0; }
-WEB_EXPORT uint32_t loom_x_slot(int slot)        /* a slot's tempo_x10 | scenes << 16, 0 for an empty one */
+WEB_EXPORT uint32_t loom_x_slot(int slot)        /* a slot's tempo_x10 | song bars << 16, 0 for an empty one */
 {
     uint16_t tx;
     uint8_t ns;
@@ -31,7 +31,7 @@ static void x_settle(void)                       /* a transport stopping or star
         run_ms(1);
     ring_r = ring_w;
 }
-WEB_EXPORT int loom_x_open(int slot)             /* slot's song slots, -1 empty */
+WEB_EXPORT int loom_x_open(int slot)             /* slot's song bars, -1 empty */
 {
     int r = loom_render_open(slot);
     x_settle();
@@ -46,7 +46,7 @@ WEB_EXPORT int loom_x_start(int scene, int loops)   /* scene < 0: the song; its 
 /* the MIDI file's notes (render.c render_midi): loom_x_midi_song sets what to write and gives its bars; then for each
  * of its slots a track's notes, 12 bytes each at loom_x_midi_ev (at, len: u32, 384 a quarter; note, velocity) */
 WEB_EXPORT int loom_x_midi_song(int scene, int loops) { return render_song(scene, loops); }
-WEB_EXPORT int loom_x_midi_slots(void) { return pats.song.len; }
+WEB_EXPORT int loom_x_midi_slots(void) { return song_len(&pats.song); }   /* (a "slot": a bar) */
 WEB_EXPORT int loom_x_midi(int trk, int slot) { return render_midi(trk, slot); }
 WEB_EXPORT const void *loom_x_midi_ev(void) { return rm_ev; }
 WEB_EXPORT int loom_x_playing(void) { return loom_render_playing(); }

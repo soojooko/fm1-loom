@@ -26,6 +26,7 @@ expect par2.e1 40
 turn SELECT -1
 expect trk 1
 tap SEQ
+tap SEQ
 tapkey w0
 expect note 1 1 1 1
 press HOME

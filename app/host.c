@@ -223,7 +223,6 @@ static void sb_bend(void *x, int t, int c) { (void)x; (void)t; (void)c; }
 static void sb_punch(void *x, uint32_t a, uint32_t b) { (void)x; (void)a; (void)b; }
 static void sb_midi(void *x, uint8_t a, uint8_t b, uint8_t c) { (void)x; (void)a; (void)b; (void)c; }
 static void sb_step(void *x, int t, int s) { (void)x; (void)t; (void)s; }
-static void sb_scene(void *x, int s) { (void)x; (void)s; }
 static void sb_metro(void *x, int a) { (void)x; (void)a; }
 static void sb_pan(void *x, int t, int p) { (void)x; (void)t; (void)p; }
 static void sb_drum_off(void *x, int t, int s) { (void)x; (void)t; (void)s; }
@@ -232,7 +231,7 @@ static void seq_bench(int bars, const char *file)
 {
     static const seq_sink_t NUL = {.note_on = sb_note_on, .note_off = sb_note_off, .drum = sb_drum, .lock = sb_lock,
                                    .bend = sb_bend, .punch = sb_punch, .midi = sb_midi, .step = sb_step,
-                                   .scene = sb_scene, .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off,
+                                   .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off,
                                    .ghost = sb_ghost, .ctx = 0};
     static seq_t c;
     double per[16] = {0}, tot = 0.0, worst = 0.0;
@@ -299,7 +298,7 @@ static void seq_fire(int reps, int six)
 {
     static const seq_sink_t NUL = {.note_on = sb_note_on, .note_off = sb_note_off, .drum = sb_drum, .lock = sb_lock,
                                    .bend = sb_bend, .punch = sb_punch, .midi = sb_midi, .step = sb_step,
-                                   .scene = sb_scene, .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off,
+                                   .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off,
                                    .ghost = sb_ghost, .ctx = 0};
     static seq_t c, c0;
     uint32_t k = 0, guard = 0;
@@ -506,10 +505,24 @@ int app_expect(const char *what, int *got)
     }
     if (!strcmp(what, "playing"))
         *got = seq.playing;
-    else if (!strcmp(what, "scene"))
-        *got = seq.scene + 1;
-    else if (!strcmp(what, "mute"))                 /* the scene's note mutes (bit t-1 for track t) */
-        *got = seq.mute;
+    else if (!strcmp(what, "songpos"))              /* the song's bar playing, from 1 */
+        *got = seq.bar + 1;
+    else if (!strcmp(what, "rest"))                 /* T1-T8 with no block at that bar (bit t-1) */
+        *got = seq.rest;
+    else if (!strcmp(what, "songbars"))             /* the song's length in bars */
+        *got = song_len(&pats.song);
+    else if (!strcmp(what, "cursorbar"))            /* the song screen's cursor, from 1 */
+        *got = ui.song_bar + 1;
+    else if ((!strncmp(what, "block", 5) || !strncmp(what, "blen", 4)) && strchr(what, '.')) {   /* blockT.B: the pattern
+                                                     * at track T's bar B (0 none); blenT.B: that block's bars */
+        const int len = what[1] == 'l' && what[2] == 'e';
+        int t = atoi(what + (len ? 4 : 5)) - 1, b = atoi(strchr(what, '.') + 1) - 1, from = 0, to = 0, pt;
+        if (t < 0 || t >= NROWS || b < 0 || b >= NBARS)
+            return 0;
+        pt = song_at(&pats.song, t, b, &from, &to);
+        *got = pt < 0 ? 0 : len ? to - from : pt + 1;
+    } else if (!strncmp(what, "cur", 3) && isnum(what + 3))   /* curT: track T's chosen pattern, from 1 */
+        *got = pats.song.cur[(atoi(what + 3) - 1) % NSEQT] + 1;
     else if (!strcmp(what, "amute") || !strcmp(what, "awet")) {   /* the engine's audio mutes (the Mix page's, a
                                                      * solo's others): muted, wet only (bit t-1 for track t) */
         *got = 0;
@@ -564,6 +577,10 @@ int app_expect(const char *what, int *got)
         *got = roll_at(sel_trk()) + 1;
     else if (!strcmp(what, "rollfirst"))            /* the first step its grid shows, from 1 */
         *got = ui.roll_first + 1;
+    else if (!strcmp(what, "songfirst"))            /* the first bar the song screen shows, from 1 */
+        *got = ui.song_first + 1;
+    else if (!strncmp(what, "groove", 6) && isnum(what + 6))   /* grooveT: track T's pattern's groove, + 100 */
+        *got = tpat((atoi(what + 6) - 1) % NSEQT)->groove + 100;
     else if (!strcmp(what, "rollnote"))             /* the note whose row it has picked */
         *got = ui.roll_note;
     else if (!strcmp(what, "rollrow"))              /* a kit's: the sound whose row it is, from 1 */
@@ -575,20 +592,12 @@ int app_expect(const char *what, int *got)
         if (t < 0 || t >= NSEQT)
             return 0;
         *got = tp_len(tpat(t));
-    } else if (!strcmp(what, "pat2"))               /* track 2's pattern in the scene playing, from 1 */
-        *got = pats.scene[seq.scene % NSCENE].pat[1] + 1;
-    else if (!strncmp(what, "spat", 4) && strchr(what, '.')) {   /* spatS.T: scene S's pattern for track T, both
-                                                     * from 1 */
-        int sc = atoi(what + 4) - 1, t = atoi(strchr(what, '.') + 1) - 1;
-        if (sc < 0 || sc >= NSCENE || t < 0 || t >= NSEQT)
-            return 0;
-        *got = pats.scene[sc].pat[t] + 1;
     } else if (!strcmp(what, "modpat"))             /* the MOD pattern playing, from 1 (0 none) */
         *got = seq.mod_pat < NPATT ? seq.mod_pat + 1 : 0;
     else if (!strcmp(what, "modpos"))               /* its step, from 1 */
         *got = seq.mod_pos + 1;
-    else if (!strncmp(what, "smod", 4) && isnum(what + 4))   /* smodS: scene S's MOD pattern (0 none) */
-        *got = pats.scene_mod[(atoi(what + 4) - 1) & (NSCENE - 1)];
+    else if (!strcmp(what, "modchosen"))            /* the MOD pattern chosen (0 none) */
+        *got = pats.song.mod;
     else if (!strncmp(what, "live", 4) && strchr(what, '.')) {   /* liveT.P: a lock's (or a MOD lane's) value on the
                                                      * parameter now, -1 none */
         int t = atoi(what + 4) - 1, p = param_of(strchr(what, '.') + 1);
@@ -602,11 +611,7 @@ int app_expect(const char *what, int *got)
         if (k == NMS)
             return 0;
         *got = host_mst_live[k];
-    } else if (!strcmp(what, "songlen"))            /* the song's slots */
-        *got = pats.song.len;
-    else if (!strncmp(what, "slotsc", 6))          /* slotscN: song slot N's scene, both from 1 */
-        *got = pats.song.slot[(atoi(what + 6) - 1) & (NSONG - 1)].scene + 1;
-    else if (!strcmp(what, "theme"))              /* the theme (THEME_*) */
+    } else if (!strcmp(what, "theme"))             /* the theme (THEME_*) */
         *got = theme_ix();
     else if (!strcmp(what, "listopen"))             /* a SEL list up */
         *got = lst.open;
@@ -649,20 +654,6 @@ int app_expect(const char *what, int *got)
         *got = tr ? h.comp : h.cond;
     } else if (!strcmp(what, "lanes"))              /* the lanes in use */
         *got = lane_count(pats.lane);
-    else if (!strncmp(what, "kmute", 5))           /* kmute (the first kit's) or kmuteK (kit K's, from 1): the scene's
-                                                     * kit sounds muted (bit k: sound k + 1) */
-        *got = seq.kmute[(what[5] ? atoi(what + 5) - 1 : 0) & (NKITM - 1)];
-    else if (!strcmp(what, "songpos"))              /* the song slot playing, from 1 */
-        *got = seq.song_pos + 1;
-    else if (!strcmp(what, "chloop"))               /* a change looping (SEQ + PLAY on Song): its bars before, 0 none */
-        *got = seq.cl_on ? seq.cl_lead : 0;
-    else if (!strcmp(what, "rise"))                 /* the riser now: 0 none, 1 rising, 2 its tail */
-        *got = seq.rise_kind;
-    else if (!strcmp(what, "chleft"))               /* (its bar lines to come before it jumps back) */
-        *got = seq.cl_left;
-    else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
-        for (int i = *got = 0; i < NSCENE; i++)
-            *got |= pats.scene[i].used << i;
     else if (!strcmp(what, "voices"))
         *got = eng_voices;
     else if (!strncmp(what, "held", 4) && isnum(what + 4) && atoi(what + 4) >= 1 && atoi(what + 4) <= NTRK) {
@@ -881,11 +872,11 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         return 1;
     if (!strcmp(what, "step")) {                    /* expect step T VALUE: the playhead of track T (0-based) */
         host_fails += expect_val(what, eng_step[(atoi(a) - 1) % NSEQT], b);
-    } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 SCENES: slot S's summary (GLO's list) */
+    } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 BARS: slot S's summary (GLO's list) */
         uint16_t tx = 0;
         uint8_t ns = 0;
         int have = project_slot_info(atoi(a) - 1, &tx, &ns), bad = !have || tx != atoi(b) || ns != atoi(c);
-        printf("%s slot %s: %s, tempo_x10 %u, scenes %u\n", bad ? "FAIL" : "  ok", a, have ? "saved" : "empty",
+        printf("%s slot %s: %s, tempo_x10 %u, bars %u\n", bad ? "FAIL" : "  ok", a, have ? "saved" : "empty",
                (unsigned)tx, (unsigned)ns);
         host_fails += bad;
     } else if (!strcmp(what, "page")) {             /* expect page NAME ('_' for a space: Play_2) */
@@ -1874,11 +1865,10 @@ static int song_cmd(const char *cmd)
         pats.weave[p].st[s].m0 = (uint8_t)m;
         pats.weave[p].st[s].m1 = (uint8_t)(m >> 8);
         pats.weave[p].st[s].len = (uint8_t)atoi(w[4]);
-    } else if (!strcmp(cmd, "sceneweave")) {        /* sceneweave N PAT: scene N plays the WEAVE track's PAT */
-        int sc = atoi(w[1]) - 1;
-        if (sc < 0 || sc >= NSCENE || n < 3 || atoi(w[2]) < 1 || atoi(w[2]) > NPATT)
-            host_die("sceneweave N PAT", "");
-        pats.scene[sc].weave = (uint8_t)(atoi(w[2]) - 1);
+    } else if (!strcmp(cmd, "weavesel")) {          /* weavesel PAT: the WEAVE track plays PAT */
+        if (n < 2 || atoi(w[1]) < 1 || atoi(w[1]) > NPATT)
+            host_die("weavesel PAT", "");
+        pats.song.weave = (uint8_t)(atoi(w[1]) - 1);
     } else if (!strcmp(cmd, "weave")) {             /* weave T DST A B RULE: pattern DST = A woven with B */
         static const char *const RN[NWV] = {"bars", "steps", "rhythm", "pitch"};
         tpat_t *d = pat_or_die(w[1], w[2]), *a = pat_or_die(w[1], w[3]), *b = pat_or_die(w[1], w[4]);
@@ -1948,35 +1938,34 @@ static int song_cmd(const char *cmd)
             host_die("patloop T PAT FROM TO", "");
         tp->lstart = (uint8_t)(atoi(w[3]) - 1);
         tp->lend = (uint8_t)atoi(w[4]);
-    } else if (!strcmp(cmd, "scenedef")) {          /* scenedef N P1 .. P10 */
-        int sc = atoi(w[1]) - 1;
-        if (sc < 0 || sc >= NSCENE)
-            host_die("no scene", w[1]);
-        for (t = 0; t < NSEQT; t++)
-            pats.scene[sc].pat[t] = (uint8_t)(n > 2 + t && atoi(w[2 + t]) > 0 ? (atoi(w[2 + t]) - 1) % NPATT : 0);
-        pats.scene[sc].used = 1;
-        pats.scene[sc].brain_key = seq.brain_key;
-        pats.scene[sc].brain_scale = seq.brain_scale;
-    } else if (!strcmp(cmd, "scenemute")) {         /* scenemute N MASK */
-        int sc = atoi(w[1]) - 1;
-        uint16_t m = 0;
-        if (sc < 0 || sc >= NSCENE || n < 3)
-            host_die("scenemute N MASK", "");
-        for (t = 0; t <= MOD_BIT && w[2][t]; t++)
-            if (w[2][t] == 'x')
-                m |= (uint16_t)(1u << t);
-        pats.scene[sc].mute = m;
+    } else if (!strcmp(cmd, "block")) {             /* block T BAR BARS PAT: a block on the song (what was there goes) */
+        int tr = atoi(w[1]) - 1, b = n > 2 ? atoi(w[2]) - 1 : -1, bars = n > 3 ? atoi(w[3]) : 0,
+            pt = n > 4 ? atoi(w[4]) - 1 : -1;
+        if (n < 5 || tr < 0 || tr >= NTRK || b < 0 || b >= NBARS || bars < 1 || pt < 0 || pt >= NPATT)
+            host_die("block T BAR BARS PAT", "");
+        for (int i = b; i < b + bars && i < NBARS; i++)
+            song_remove(&pats.song, tr, i);
+        song_place(&pats.song, tr, b, bars, pt);
+    } else if (!strcmp(cmd, "choose")) {            /* choose T PAT: track T's chosen pattern (stopped) */
+        int tr = atoi(w[1]) - 1, pt = n > 2 ? atoi(w[2]) - 1 : -1;
+        if (tr < 0 || tr >= NSEQT || pt < 0 || pt >= NPATT)
+            host_die("choose T PAT", "");
+        pattern_pick(tr, pt);
+        run_ms(1);
+    } else if (!strcmp(cmd, "cursor")) {            /* cursor BAR: the song screen's */
+        ui.song_bar = (uint8_t)((n > 1 ? atoi(w[1]) - 1 : 0) % NBARS);
+        run_ms(1);
     } else if (!strcmp(cmd, "track")) {             /* track N: track N picked, as ALGORITHM picks it (14: MOD) */
         t = atoi(w[1]) - 1;
         if (t < 0 || t > AUX_MOD)
             host_die("track N (1..14)", "");
         track_select(t);
         run_ms(1);
-    } else if (!strcmp(cmd, "scenemod")) {          /* scenemod N PAT|- */
-        int sc = atoi(w[1]) - 1, pt = n > 2 && strcmp(w[2], "-") ? atoi(w[2]) : 0;
-        if (sc < 0 || sc >= NSCENE || n < 3 || pt < 0 || pt > NPATT)
-            host_die("scenemod N PAT|-", "");
-        pats.scene_mod[sc] = (uint8_t)pt;
+    } else if (!strcmp(cmd, "modsel")) {            /* modsel PAT|-: the MOD pattern playing */
+        int pt = n > 1 && strcmp(w[1], "-") ? atoi(w[1]) : 0;
+        if (n < 2 || pt < 0 || pt > NPATT)
+            host_die("modsel PAT|-", "");
+        pats.song.mod = (uint8_t)pt;
     } else if (!strcmp(cmd, "modpat")) {            /* modpat PAT LEN [SCALE] */
         static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
         int pt = atoi(w[1]) - 1;
@@ -2062,30 +2051,17 @@ static int song_cmd(const char *cmd)
             pats.lane[j].val[LV(st)] = !strcmp(w[i + 1], "-") ? LOCK_NONE
                                  : (uint8_t)(tg == MODT_MST ? mst_value(pm, w[i + 1]) : value_of(tg, pm, w[i + 1]));
         }
-    } else if (!strcmp(cmd, "song")) {              /* song S:R ... */
-        pats.song.len = 0;
-        for (int i = 1; i < n && pats.song.len < NSONG; i++) {
-            int sc = atoi(w[i]) - 1, r = strchr(w[i], ':') ? atoi(strchr(w[i], ':') + 1) : 1;
-            if (sc < 0 || sc >= NSCENE || r < 1 || r > SONG_BARS)
-                host_die("a song slot is S:R (scene 1..32, 1..64 bars)", w[i]);
-            pats.song.slot[pats.song.len].scene = (uint8_t)sc;
-            pats.song.slot[pats.song.len].rise = 0;
-            slot_tail_set(&pats.song.slot[pats.song.len], 0);
-            pats.song.slot[pats.song.len++].rep = (uint8_t)r;
+    } else if (!strcmp(cmd, "songend"))             /* songend stop|loop */
+        pats.song.flags = (uint8_t)((pats.song.flags & ~SG_STOP) | (n > 1 && ieq(w[1], "stop") ? SG_STOP : 0));
+    else if (!strcmp(cmd, "songloop")) {            /* songloop FROM TO (bars from 1, both in it); songloop off */
+        const int a = n > 2 ? atoi(w[1]) - 1 : 0, b = n > 2 ? atoi(w[2]) : 0;
+        pats.song.flags &= (uint8_t)~SG_LOOP;
+        if (b > a && a >= 0 && b <= NBARS) {
+            pats.song.loop_from = (uint8_t)a;
+            pats.song.loop_to = (uint8_t)b;
+            pats.song.flags |= SG_LOOP;
         }
-    } else if (!strcmp(cmd, "riser")) {             /* riser SLOT RISE TAIL: a riser into song slot SLOT (from 1): RISE
-                                                     * 0 off, 1, 2, 4 (bars); TAIL cut, beat, bar, 2bars */
-        static const char *const TN[NTAIL] = {"cut", "beat", "bar", "2bars"};
-        int k = n > 1 ? atoi(w[1]) - 1 : -1, b = n > 2 ? atoi(w[2]) : -1, tl = -1;
-        for (int i = 0; n > 3 && i < NTAIL; i++)
-            if (ieq(w[3], TN[i]))
-                tl = i;
-        if (n < 3 || k < 0 || k >= pats.song.len || (b != 0 && b != 1 && b != 2 && b != 4) || (n > 3 && tl < 0))
-            host_die("riser SLOT 0|1|2|4 [cut|beat|bar|2bars]", "");
-        pats.song.slot[k].rise = (uint8_t)(b == 4 ? 3 : b);
-        slot_tail_set(&pats.song.slot[k], tl < 0 ? 0 : tl);
-    } else if (!strcmp(cmd, "songloop"))
-        pats.song.loop = (uint8_t)(atoi(w[1]) != 0);
+    }
     else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, then pumpby, release, accent,
                                                      * level: the out page's list) */
         for (k = 0; k < NMS && !ieq(w[1], MN[k]); k++)
@@ -2117,23 +2093,18 @@ static int song_cmd(const char *cmd)
         engine_punch(fx, !strcmp(w[2], "on"), n > 4 ? atoi(w[4]) - 1 : -1);
         run_ms(1);
     } else if (!strcmp(cmd, "bars")) {              /* on the sequencer's sixteenths while it plays: no drift */
-        static uint32_t mark, base, last;           /* (base: the sixteenths before a loop's jumps back, which start
-                                                     * step_tick again: the count goes on across them) */
+        static uint32_t mark, base, last;
         uint32_t six = (uint32_t)(atof(w[1]) * 16.0 + 0.5), guard = 0;
         if (!seq.playing) {
             run_ms((uint32_t)(atof(w[1]) * 240000.0 / seq_tempo(&seq) + 0.5));
             mark = base = last = 0;
         } else {
-            if (seq.step_tick < last && seq.cl_on)
-                base += last + 1u;
-            else if (seq.step_tick < last || base + seq.step_tick + 1u < mark)   /* (started again) */
+            if (seq.step_tick < last || base + seq.step_tick + 1u < mark)   /* (started again) */
                 mark = base = 0;
             last = seq.step_tick;
             mark += six;
             while (seq.playing && base + seq.step_tick < mark && guard++ < 600000u) {
                 run_ms(1);
-                if (seq.step_tick < last && seq.cl_on)   /* (the loop's jump: its tick 0 is the one after last) */
-                    base += last + 1u;
                 last = seq.step_tick;
             }
         }
@@ -2380,9 +2351,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         step_set_notes(pat_stw(&pats, tp, s), notes, n, 90);
         pat_stw(&pats, tp, s)->len = (uint8_t)atoi(d);
-    } else if (!strcmp(cmd, "scene"))
-        engine_scene((atoi(a) - 1) & (NSCENE - 1), 0);
-    else if (!strcmp(cmd, "punch")) {               /* punch KEY on|off: through the key's punch bit, on the group */
+    } else if (!strcmp(cmd, "punch")) {               /* punch KEY on|off: through the key's punch bit, on the group */
         int fx = punch_of_key(key_of(a));
         if (fx < 0) {
             printf("key %s has no punch-in fx\n", a);

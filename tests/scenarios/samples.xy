@@ -60,6 +60,7 @@ tap ENV
 expect page Envelope
 # a beat with the shaped snare, recorded
 tap SEQ
+tap SEQ
 tapkey b0
 tapkey w0
 tapkey w4

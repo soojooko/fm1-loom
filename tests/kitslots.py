@@ -20,7 +20,7 @@ SLOT = {1: ("ctype", "camt", "ctone", "s1k3", "cmix"), 2: ("itype", "i1", "i2", 
 
 def play(name, lines, scene=()):
     L = ["wait 300", "load 0", "projnew", "bpm 120", "hits 1 1 1 x.x.x.x.x.x.x.x.", "hits 1 1 5 .x.x.x.x.x.x.x.x", *lines,
-         "scenedef 1 1 1 1 1 1 1 1 1 1", *scene, "wait 200", f"wav {name}.wav", "tap PLAY", "wait 3900", "tap PLAY", "wait 300",
+         *scene, "wait 200", f"wav {name}.wav", "tap PLAY", "wait 3900", "tap PLAY", "wait 300",
          "wavstop"]
     path = f"{DIR}/{name}.xy"
     open(path, "w").write("\n".join(L) + "\n")
@@ -59,17 +59,17 @@ for q, (t, k1, k2, k3, mix) in SLOT.items():
         at = {v: play(f"knob{q}{p}{v}", base + [f"param 1 {p} {v}"]) for v in (lo, hi)}
         check(f"insert {q} {p}: its two values sound different", off(at[lo], at[hi]) > -25, f"{off(at[lo], at[hi]):.1f} dB")
         for knob, held in ((lo, hi), (hi, lo)):
-            for how, extra, sc in (("a MOD lane", lane(p, held), ["scenemod 1 1"]), ("a step's lock", [f"lock 1 1 1 {p} {held}"] +
+            for how, extra, sc in (("a MOD lane", lane(p, held), ["modsel 1"]), ("a step's lock", [f"lock 1 1 1 {p} {held}"] +
                                    [f"lock 1 1 {s} {p} {held}" for s in range(2, 17)], [])):
                 y = play(f"{how[2:5].strip()}{q}{p}{held}", base + [f"param 1 {p} {knob}"] + extra, sc)
                 a, b = off(y, at[held]), off(y, at[knob])
                 check(f"insert {q} {p}: {how} holds {held} over the knob's {knob}", a < b - 20, f"{a:.1f} dB from it, {b:.1f} from the knob")
-        # a muted MOD track: the knob's own sound
-        y = play(f"mute{q}{p}", base + [f"param 1 {p} {hi}"] + lane(p, lo), ["scenemod 1 1", "scenemute 1 ..........x", "scene 1"])
-        check(f"insert {q} {p}: a muted MOD track leaves the knob's", off(y, at[hi]) < -60, f"{off(y, at[hi]):.1f} dB")
+        # no MOD pattern chosen: the knob's own sound
+        y = play(f"mute{q}{p}", base + [f"param 1 {p} {hi}"] + lane(p, lo), ["modsel -"])
+        check(f"insert {q} {p}: with no MOD pattern the knob's plays", off(y, at[hi]) < -60, f"{off(y, at[hi]):.1f} dB")
 # the effect's type by nothing else than its knob: an effect off stays off, whatever its mix's lane
 dry = play("dry", [])
-y = play("offlane", lane("cmix", 120), ["scenemod 1 1"])
+y = play("offlane", lane("cmix", 120), ["modsel 1"])
 check("no effect: a lane on its mix does nothing", off(y, dry) < -60, f"{off(y, dry):.1f} dB")
 # the shared LFO on insert 1 (its first knob): moves the kit's
 base = [f"param 1 ctype {DRIVE}", "param 1 camt 64", "param 1 ctone 60", "param 1 cmix 127"]

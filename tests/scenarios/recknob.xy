@@ -21,6 +21,7 @@ wait 200
 spin K2 4
 expect lane 2 1 e2 0
 tap SEQ
+tap SEQ
 expect page Steps
 press REC
 spin K3 -10

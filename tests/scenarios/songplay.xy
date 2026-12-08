@@ -1,0 +1,126 @@
+# Playing the song (2026-12-08): PLAY on the song from the cursor's bar, at the end round or stop, a looped stretch;
+# the song's SEL list; the pattern editor opening the block at the cursor, its PLAY looping that block
+wait 300
+hits 1 1 1 x...x...x...x...
+hits 1 2 1 xxxx............
+notes 2 1 1 1 100 C4
+notes 2 2 1 1 100 E4
+block 1 1 2 1
+block 1 3 2 2
+block 2 3 1 2
+expect songbars 4
+tap SEQ
+expect page Song
+# ---- PLAY from the cursor's bar; a track with no block there rests (bit t-1)
+cursor 2
+# (a PLAY in the first moments after power-on counts as a quick second one: from the top)
+wait 800
+tap PLAY
+bars 0.5
+expect songpos 2
+expect rest 254
+bars 1
+expect songpos 3
+expect rest 252
+bars 2
+expect songpos 1
+tap PLAY
+# ---- at the end: stop (the SEL list)
+tap SEL
+rowval LOOP = off
+rowval AT END = loop
+row AT END
+turn ALGO 1
+rowval AT END = stop
+tap SEL
+cursor 4
+tap PLAY
+bars 0.5
+expect playing 1
+bars 1
+expect playing 0
+# ---- a looped stretch: from here, to here
+cursor 2
+tap SEL
+row LOOP FROM HERE
+tap SEL
+cursor 3
+tap SEL
+row LOOP TO HERE
+tap SEL
+tap SEL
+rowval LOOP = on
+tap SEQ
+expect playing 0
+cursor 1
+tap PLAY
+bars 0.5
+expect songpos 2
+bars 1
+expect songpos 3
+bars 1
+expect songpos 2
+shot looping.png
+tap PLAY
+tap SEL
+row LOOP
+turn ALGO -1
+rowval LOOP = off
+# ---- tempo and groove type are rows too
+row TEMPO
+turn ALGO 5
+expect tempo 125
+turn ALGO -5
+row GROOVE TYPE
+turn ALGO 1
+tap SEL
+# ---- the editor opens the block at the cursor: its pattern, the playhead at the cursor's place in it
+turn SELECT -9
+expect trk 1
+cursor 4
+tap SEQ
+expect page Steps
+expect cur1 2
+expect rollpos 1
+# its PLAY: that block again and again (bars 3 and 4), the others as the song has them there
+tap PLAY
+bars 0.5
+expect songpos 3
+bars 1
+expect songpos 4
+bars 1
+expect songpos 3
+expect step 1 >=0
+shot block_loop.png
+tap PLAY
+# no block at the cursor: the editor stays as it was, its pattern's bars loop from there
+tap SEQ
+cursor 8
+turn SELECT 1
+tap SEQ
+expect page Steps
+expect trk 2
+tap PLAY
+bars 0.5
+expect songpos 8
+bars 1
+expect songpos 8
+tap PLAY
+# SCALE is a row of the editor's list (knob 4 is free); the held knobs are listed too, MOVE is not
+tap SEL
+rowval SCALE = 1
+row SCALE
+turn ALGO 1
+rowval SCALE = 2
+turn ALGO -1
+norow MOVE
+rowval GROOVE = 0
+tap SEL
+expect page Steps
+# HOME held and KNOB 1 on HOME: the tempo's tenths
+tap HOME
+expect page Home
+press HOME
+turn K1 3
+release HOME
+expect tempo 120

@@ -3,9 +3,8 @@
  * Part of the unity build, after pages.c; the host simulator includes it too. The gestures are the OP-XY
  * notebook's, with HOME as shift and a held step as "what is on it":
  *
- *   HOME   Arrange (again: Song); held: HOME + key = punch-in fx, + step + white key = a component (black
- *          key = its value), + REC undo, + PLAY redo, + SELECT tempo, + K1 fine tempo, + ALGORITHM scene,
- *          + white key on Arrange = the scene at the end of track 1's pattern, + black key on Mix = mute
+ *   HOME   its page; held: HOME + key = punch-in fx, + step + white key = a component (black
+ *          key = its value), + REC undo, + PLAY redo, + SELECT tempo, + black key on Mix = mute
  *   SEQ    Steps (page 2 Bar)      EDIT Engine (Play; a drum key's pages)   ENV Envelope (filter envelope)
  *   FX     Filter (Sends)          LFO  LFO (LFO 2)        ARP  Players (its page 2, hold)
  *   GLO    Mix, Master, Setup, Status
@@ -95,7 +94,6 @@ static void say_not_saved(void)                 /* "flash error 7": the number s
 void ui_say(const char *a, const char *b) { say(a, b); }
 const char *ui_page_name(void) { return page_name_of(ui.page, sel_trk()); }   /* (the header's: a kit's Key, Sends ...) */
 
-#define SONG_REP_DEF 4                           /* a song's first slot: four bars */
 static void mark_dirty(void)
 {
     ui.dirty = 1;
@@ -157,8 +155,6 @@ static void apply_brain(void)
         if (proj.trk[t].par[TP_BRAIN] % NBM && t + 1 != seq.brain_src)
             route |= (uint16_t)(1u << t);
     seq.brain_route = route;
-    pats.scene[cur_scene()].brain_key = seq.brain_key;
-    pats.scene[cur_scene()].brain_scale = seq.brain_scale;
 }
 static void apply_aux(int trk)                   /* (an FX track's values reach its send by engine_set) */
 {
@@ -173,7 +169,6 @@ static void undo_arr(void);
 static void cc_in_drain(void);                    /* midicc.c: MIDI in's CCs, Program Changes, scene notes */
 static void cc_out_param(int trk, int p);         /* midicc.c: a parameter changed (sent when by hand, CC OUT on) */
 static void cc_out_master(int m);
-static void cc_out_scene(int n);                  /* midicc.c: the scene playing changed */
 static void cc_out_mutes(void);                   /* midicc.c: a track's mute changed: its CC 9 */
 static void kits_check(void)                      /* three kits sound at once (engine.c NDL): one gone silent, however
                                                   * (the engine list, a preset, a kit, a load), is said */
@@ -317,43 +312,9 @@ static void set_groove_type(int g)
     engine_groove(proj.groove);
     mark_dirty();
 }
-/* Arrange: the key of a kit track's black key held (its white keys 1-11 then mute its sounds), -1 none */
-static int kit_mute_hold(void)
-{
-    for (int i = 0; i < NKEYS; i++)
-        if (ui.kmode[i] == KM_MUTE && (ui.keys >> i & 1u) && is_drum(ui.knote[i] & 0x7F))
-            return i;
-    return -1;
-}
-static void kit_sound_mute(int trk, int snd)     /* kit track trk's sound muted or back in the scene playing */
-{
-    int k = kit_slot(trk);
-    uint16_t m;
-    if (k < 0) {
-        say_no("NO SOUND MUTES", "only on the first four kits");
-        return;
-    }
-    m = (uint16_t)(seq.kmute[k] ^ (1u << snd));
-    seq.kmute[k] = m;
-    pats.scene[cur_scene()].kmute[k] = m;
-    mark_dirty();
-    say(m >> snd & 1u ? "MUTED" : "UNMUTED", DL_SOUND_NAME[snd]);
-}
-static void set_mute(int trk, int on)            /* a track's note mute, in the scene playing (Arrange, CC 9) */
-{
-    uint16_t m;
-    m = seq.mute;
-    if (on)
-        m |= (uint16_t)(1u << trk);
-    else
-        m &= (uint16_t)~(1u << trk);
-    seq.mute = m;
-    pats.scene[cur_scene()].mute = m;
-    mark_dirty();
-}
-/* the Mix page's audio mutes (proj.mixm, mixk: the project's, never the scenes'): a track's channel on, muted (its dry
+/* the Mix page's audio mutes (proj.mixm, mixk: the project's): a track's channel on, muted (its dry
  * and its sends off: FX I and II ring out what they have) or wet only (its dry off, its sends on); a kit's keys one by
- * one. The notes play on (the scenes' mutes, Arrange's, stop them). Into the engine every frame (mix_send), a solo's
+ * one. The notes play on. Into the engine every frame (mix_send), a solo's
  * others muted there */
 static int mix_keys(int t) { return proj.mixk[t][0] | proj.mixk[t][1] << 8; }
 static void mix_send(void)
@@ -670,12 +631,11 @@ static void undo_master(void)
         return;
     memcpy(undo.u.master, proj.master, NMS);
 }
-static void undo_arr(void)                        /* before a change to the song, the scenes or the weave */
+static void undo_arr(void)                        /* before a change to the song or the weave */
 {
     if (undo_run(U_ARR, 0, 0, 0, UNDO_RUN_MS))
         return;
     undo.u.a.song = pats.song;
-    memcpy(undo.u.a.scene, pats.scene, sizeof pats.scene);
     memcpy(undo.u.a.weave, pats.weave, sizeof pats.weave);
 }
 /* ---- the Slices page (pages.c slices_on) */
@@ -884,25 +844,14 @@ static void do_undo(int redo)
         s_cat(t, "master");
         break;
     default: {
-        scene_t live = pats.scene[cur_scene()];
+        uint8_t cur[NSEQT];                      /* (each track's chosen pattern is live: it stays) */
+        memcpy(cur, pats.song.cur, sizeof cur);
         swap_bytes(&pats.song, &undo.u.a.song, sizeof pats.song);
-        swap_bytes(pats.scene, undo.u.a.scene, sizeof pats.scene);
         swap_bytes(pats.weave, undo.u.a.weave, sizeof pats.weave);
-        {                                        /* the scene playing keeps its patterns and mutes: they are live */
-            scene_t *c = &pats.scene[cur_scene()];
-            memcpy(c->pat, live.pat, sizeof c->pat);
-            c->mute = live.mute;
-            c->used = 1;
-            c->brain_key = live.brain_key;
-            c->brain_scale = live.brain_scale;
-            c->brain_deg = live.brain_deg;
-            seq.wv_ppat = c->weave;
-        }
-        if (ui.name_slot > pats.song.len)
-            ui.name_slot = pats.song.len;
+        memcpy(pats.song.cur, cur, sizeof cur);
         for (int tr = 0; tr < NSEQT; tr++)
             weave_apply(tr);
-        s_cat(t, "song and scenes");
+        s_cat(t, "song");
         break;
     }
     }
@@ -933,6 +882,17 @@ static void rec_off(void)
     if (seq.rec || seq.rec_wait)
         rec_end();
 }
+/* PLAY from a stop. The song screen: the song from the cursor's bar. The pattern editor (a sound track's), and the
+ * other pages after it: the block at the cursor again and again, from the editor's step. top: from the start instead */
+static void play_here(int step, int top)
+{
+    if (ui.page == P_SONG || (!ui.last_roll && !steps_page(ui.page)))
+        seq_start_song(&seq, top ? 0 : ui.song_bar);
+    else if (inst_trk() >= 0 && (roll_page() || !steps_page(ui.page)))
+        seq_start_block(&seq, inst_trk(), ui.song_bar, top ? 0 : step);
+    else
+        seq_start(&seq, 1);
+}
 static void play_press(void)
 {
     uint32_t now = plat_ms();
@@ -950,33 +910,6 @@ static void play_press(void)
         rec_off();
         return;
     }
-    if (ui.page == P_SONG && (ui.btn >> B_SEQ & 1u) && !rec_down) {   /* SEQ + PLAY on Song: loop the change into the
-                                                                       * slot picked */
-        char t[24];
-        int k;
-        ui.btn_used |= 1u << B_SEQ;
-        if (!pats.song.len) {
-            say_no("NO SONG", "press a white key");
-            return;
-        }
-        k = ui.name_slot < pats.song.len ? ui.name_slot : 0;
-        seq_loop_change(&seq, k, loop_lead);
-        num_s((uint32_t)pats.song.slot[k].scene % NSCENE + 1u, s_cat(num_s((uint32_t)loop_lead, t), " bars into S"));
-        say("LOOPING", t);
-        return;
-    }
-    if (ui.page == P_SONG) {
-        if (!pats.song.len) {
-            say_no("NO SONG", "press a white key");
-            return;
-        }
-        int from = ui.name_slot < pats.song.len ? ui.name_slot : 0;   /* from the slot picked (SLOT), else the first */
-        seq.song_on = 1;
-        seq.song_pos = (uint8_t)from;
-        seq.song_rep = 0;
-        engine_scene(pats.song.slot[from].scene % NSCENE, 0);
-    } else if (!twice)
-        seq.song_on = 0;
     if (rec_down) {                              /* REC + PLAY stopped: live recording from step 1, at once */
         ui.btn_used |= 1u << B_REC;
         ui.rec_armed = 0;
@@ -987,7 +920,7 @@ static void play_press(void)
             say("RECORDING", "play a note to start");
         else
             say(seq.count_in ? "COUNT-IN" : "RECORDING", seq.count_in ? "then recording" : "press REC to stop");
-        engine_transport(3);
+        play_here(0, 0);
         return;
     }
     if (ui.rec_armed) {
@@ -1003,7 +936,7 @@ static void play_press(void)
         char t[8];
         if (ui.btn >> B_SEQ & 1u)
             ui.btn_used |= 1u << B_SEQ;
-        seq_start_at(&seq, sel_trk(), roll_at(sel_trk()));
+        play_here(roll_at(sel_trk()), 0);
         num_s((uint32_t)roll_at(sel_trk()) + 1u, t);
         say("PLAY FROM STEP", t);
         return;
@@ -1017,7 +950,7 @@ static void play_press(void)
         say("PLAY FROM BAR", t);
         return;
     }
-    engine_transport(3);                         /* from a stop, always from the top: every track's step 1 */
+    play_here(0, twice);
 }
 #define REC_TAP_MS 400u                          /* REC held longer (to see its knobs): not a tap */
 static void rec_tap(void)                        /* REC released, unused, while stopped */
@@ -1718,84 +1651,6 @@ static void punch_key(int k, int on)
     }
     engine_punch(fx, on, target);
 }
-/* a song slot inserted at (added) or deleted from AT while the song plays: the slot playing keeps playing (a deleted
- * one: the slot now in its place comes at the bar line, for all its bars; bar_end stays put while song_rep > 1) */
-static void song_edited(int at, int added)
-{
-    const song_t *sg = &pats.song;
-    if (!seq.song_on || !playing())
-        return;
-    if (seq.cl_on && (added ? at <= seq.cl_slot : at < seq.cl_slot))   /* (a loop of a change: the same slot's) */
-        seq.cl_slot = (uint8_t)(seq.cl_slot + (added ? 1 : -1));
-    if (added ? at <= seq.song_pos : at < seq.song_pos)
-        seq.song_pos = (uint8_t)(seq.song_pos + (added ? 1 : -1));
-    else if (!added && at == seq.song_pos && at < sg->len)
-        seq.song_rep = (uint8_t)((sg->slot[at].rep ? sg->slot[at].rep : 1) + 1);
-}
-/* a scene: stopped, at once; playing, cued (SCENE_BAR / SCENE_END; the scene playing while another waits:
- * the cue is off) */
-static void scene_go(int n, int when)
-{
-    int cur = cur_scene();
-    char t[16];
-    if (!pats.scene[n].used) {
-        undo_arr();
-        pats.scene[n] = pats.scene[cur];
-        pats.scene[n].used = 1;
-        pats.scene_mod[n] = 0;                   /* (a new scene's MOD: none, "-") */
-        mark_dirty();
-        num_s((uint32_t)n + 1u, s_cat(t, "S"));
-        say("NEW SCENE", t);
-    }
-    engine_scene(n, playing() ? when : SCENE_NOW);
-    proj.scene = (uint8_t)n;
-}
-static int scene_aim(void) { return seq.cue < NSCENE ? seq.cue : cur_scene(); }   /* the knob steps from the cue */
-static int scene_next(int d)                     /* PRESETS (HOME held anywhere, Arrange alone): the next scene in use
-                                                  * from the cue, round; it makes none (a white key does: #28) */
-{
-    int n = scene_aim();
-    for (int i = 0; i < NSCENE; i++) {
-        n = ((n + d) % NSCENE + NSCENE) % NSCENE;
-        if (pats.scene[n].used)
-            break;
-    }
-    return n;
-}
-static void scene_key(int k, int w, int when)    /* a white key on Arrange; again while its scene waits: now */
-{
-    char t[8];
-    ui.kmode[k] = KM_SCENE;
-    ui.knote[k] = (uint8_t)w;
-    ui.scene_from = (uint8_t)cur_scene();        /* (a long hold asks to clear it: scene_hold) */
-    ui.scene_made = (uint8_t)!pats.scene[w].used;
-    if (playing() && seq.cue == w && w != cur_scene())
-        when = SCENE_NOW;
-    else if (playing() && w != cur_scene()) {
-        num_s((uint32_t)w + 1u, s_cat(t, "S"));
-        sp_msg(t, when == SCENE_END ? "at the end" : "next bar", 0);
-    }
-    scene_go(w, when);
-}
-/* a scene's key held to clear it: what its press did is taken back first, so the scene playing stays while LOOM-8
- * asks (a cue withdrawn; a scene the press made, a copy, empty again and the one before it back). 1: nothing to ask */
-static int scene_hold(int w)
-{
-    int from = ui.scene_from;
-    char t[8];
-    if (seq.cue == w)
-        engine_scene(cur_scene(), SCENE_BAR);    /* (the scene playing again: the cue is off) */
-    if (!ui.scene_made)
-        return 0;
-    if (cur_scene() == w && from < NSCENE && from != w) {
-        engine_scene(from, SCENE_NOW);           /* (a copy of it: nothing changes to the ear) */
-        proj.scene = (uint8_t)from;
-    }
-    pats.scene[w].used = 0;
-    num_s((uint32_t)w + 1u, s_cat(t, "S"));
-    say("EMPTY", t);
-    return 1;
-}
 static void track_select(int t)
 {
     const int was_mod = mod_sel();
@@ -1872,8 +1727,6 @@ static void track_step(int e)
             n--;
     }
     i = ((i + d * n) % N + N) % N;
-    if (L[i] == AUX_WEAVE && ui.page == P_ARRANGE)   /* (Arrange has no WEAVE row: past it) */
-        i = ((i + d) % N + N) % N;
     if (L[i] == AUX_MOD)
         ui.mod_lane = (uint8_t)(d > 0 ? 0 : NMODL - 1);   /* (its first lane from below, its last from above) */
     track_select(L[i]);
@@ -1973,7 +1826,6 @@ static int bar_last(void)
     return n < NBAR ? NBAR - 1 : n < NSTEP / 16 ? n : NSTEP / 16 - 1;
 }
 static void ask_end(int yes);
-static void act_clear_scene(void);
 static void act_save_slot(int slot);
 static void weave_set(int t, int from, int pat, int rule);   /* (below: the weave) */
 static void pattern_octave(int t, int d);          /* (below) */
@@ -2062,8 +1914,6 @@ static void key_down(int k)
     ui.sl_keys &= ~(1u << k);
     ui.key_t[k] = plat_ms();
     if (ui.ask) {
-        if (ui.ask_yes == act_clear_scene && w >= 0)   /* CLEAR SCENE?: a scene's key (that one again too) is no */
-            ask_end(0);
         return;
     }
     if (ui.btn >> B_SAVE & 1u) {
@@ -2089,56 +1939,6 @@ static void key_down(int k)
         say(proj.trk[AUX_BRAIN].par[q] & bit ? "LFO ON" : "LFO OFF", TRACK_NAME[b]);
         return;
     }
-    if (p == P_ARRANGE || p == P_SONG) {
-        if (w >= 0) {
-            if (p == P_SONG) {
-                song_t *sg = &pats.song;
-                int at = ui.name_slot < sg->len ? ui.name_slot + 1 : sg->len;   /* after the slot picked (or at the end) */
-                if (sg->len >= NSONG) {
-                    say_no("SONG FULL", "64 slots at most");
-                    return;
-                }
-                undo_arr();
-                for (int i = sg->len; i > at; i--)
-                    sg->slot[i] = sg->slot[i - 1];
-                sg->slot[at].scene = (uint8_t)(ui.scene_pg * 16 + w);
-                sg->slot[at].rep = at ? sg->slot[at - 1].rep : SONG_REP_DEF;   /* the slot before's bars (the first: 4) */
-                sg->slot[at].rise = 0;
-                slot_tail_set(&sg->slot[at], 0);
-                sg->len++;
-                song_edited(at, 1);
-                ui.name_slot = (uint8_t)at;              /* the knobs on the slot just added: its bars next */
-                mark_dirty();
-                {
-                    char t[16];
-                    num_s((uint32_t)sg->slot[at].scene + 1u, s_cat(t, "S"));
-                    say("INSERTED", t);
-                }
-                return;
-            }
-            {
-                int kh = kit_mute_hold();
-                if (p == P_ARRANGE && kh >= 0) {   /* a kit's black key held: white keys 1-11 its sounds' mutes */
-                    ui.knote[kh] |= 0x80;            /* (its release then leaves the track as it is) */
-                    if (w < NDRUM)
-                        kit_sound_mute(ui.knote[kh] & 0x7F, w);
-                    return;
-                }
-            }
-            scene_key(k, ui.scene_pg * 16 + w, proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR);
-        } else if (b >= 0 && b < NSEQT) {
-            ui.kmode[k] = KM_MUTE;
-            ui.knote[k] = (uint8_t)b;
-            if (is_drum(b))                         /* a kit: muted when let go, unless its sounds were (kit_mute_hold) */
-                return;
-            set_mute(b, !(seq.mute >> b & 1u));
-            say(seq.mute >> b & 1u ? "MUTED" : "UNMUTED", TRACK_NAME[b]);
-        } else if (b == MOD_BIT && p == P_ARRANGE) {   /* black key 11: the MOD track (its lanes freeze where they are) */
-            set_mute(MOD_BIT, !(seq.mute >> MOD_BIT & 1u));
-            say(seq.mute >> MOD_BIT & 1u ? "MUTED" : "UNMUTED", "MOD");
-        }
-        return;
-    }
     if (p == P_MOD) {                            /* the MOD page: white keys its steps (held: KNOB 4 their value) */
         if (w >= 0) {
             ui.kmode[k] = KM_STEP;
@@ -2159,7 +1959,7 @@ static void key_down(int k)
     }
     if (steps_page(p) && trk == AUX_WEAVE) {      /* WEAVE's steps: a tap adds the tracks last woven, again clears;
                                                   * held: black keys 1-10 its tracks, a later white key its end */
-        wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
+        wvpat_t *wp = &pats.weave[pats.song.weave % NPATT];
         if (w >= 0 && ui.wv_step >= WV_NSTEP) {
             ui.kmode[k] = KM_STEP;
             ui.wv_step = (uint8_t)(ui.bar % NBAR * 16 + w);
@@ -2371,7 +2171,7 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
-        if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
+        if (p == P_MOD || p == P_WEAVE || p == P_THROWS)
             return 0;
         if (steps_page(p) && trk == AUX_WEAVE)
             return 0;
@@ -2410,14 +2210,6 @@ static void key_up(int k)
     int trk = sel_trk(), m = ui.kmode[k];
     ui.kmode[k] = KM_NONE;
     switch (m) {
-    case KM_MUTE: {                               /* a kit track's black key on Arrange: its mute, if no sound was */
-        int b = ui.knote[k] & 0x7F;
-        if (!(ui.knote[k] & 0x80) && b < NSEQT && is_drum(b)) {
-            set_mute(b, !(seq.mute >> b & 1u));
-            say(seq.mute >> b & 1u ? "MUTED" : "UNMUTED", TRACK_NAME[b]);
-        }
-        break;
-    }
     case KM_PLAY:
         if (tk_mine >> k & 1u)                   /* (the tick sent its off at the release: app_tick) */
             tk_mine &= ~(1u << k);
@@ -2451,7 +2243,7 @@ static void key_up(int k)
             break;
         }
         if (sel_trk() == AUX_WEAVE) {            /* WEAVE's step let go: a tap adds or clears */
-            wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
+            wvpat_t *wp = &pats.weave[pats.song.weave % NPATT];
             int s = ui.bar % NBAR * 16 + w;
             if (s == ui.wv_step && !ui.held_used && plat_ms() - ui.key_t[k] < STEP_TAP_MS) {
                 wv_step_t *st = &wp->st[s];
@@ -2584,7 +2376,7 @@ static void page_button(int b)
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
             const int on_glo = page_group(ui.page) == G_GLO;
-            ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG : grp_page((int)i, 0));
+            ui.page = (uint8_t)grp_page((int)i, 0);
             if (b == B_GLO && !on_glo && page_group(ui.glo_pg) == G_GLO && grp_index(ui.glo_pg) >= 0)
                 ui.page = ui.glo_pg;                 /* GLO: the page last visited (on a GLO page: Mix) */
             if (b == B_GLO)
@@ -2713,11 +2505,6 @@ static void button_up(int b)
             pattern_octave(sel_trk(), d);           /* SEQ held: the pattern's notes an octave down or up */
             break;
         }
-        if ((ui.page == P_ARRANGE || ui.page == P_SONG) && !home_held()) {   /* the white keys' scenes: 1-16, 17-32 */
-            ui.scene_pg = (uint8_t)(d > 0);
-            say("SCENES", ui.scene_pg ? "17 to 32" : "1 to 16");
-            break;
-        }
         if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
             ui.page == P_MOD) {
             ui.bar_cut = 0xFF;                   /* (a bar pressed for is the one chosen: track_select) */
@@ -2753,80 +2540,11 @@ static void holds(void)
         if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SOLO && ui.knote[k] < NTRK && !(ui.solo >> ui.knote[k] & 1u) &&
             now - ui.key_t[k] >= STEP_TAP_MS)        /* (more held: more soloed) */
             solo_begin(ui.knote[k]);
-    for (int k = 0; k < NKEYS; k++)
-        if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SCENE && now - ui.key_t[k] >= KEY_LONG_MS) {
-            char q[32];
-            ui.kmode[k] = KM_NONE;
-            if (scene_hold(ui.knote[k]))
-                continue;
-            ui.ask_arg = ui.knote[k];
-            num_s((uint32_t)ui.ask_arg + 1u, s_cat(q, "CLEAR SCENE "));
-            s_cat(q + s_len(q), "?");
-            {
-                uint32_t i;
-                for (i = 0; i < sizeof ui.ask_q - 1u && q[i]; i++)
-                    ui.ask_q[i] = q[i];
-                ui.ask_q[i] = 0;
-            }
-            ui.ask = 1;
-            ui.ask_yes = act_clear_scene;
-            ui.ask_no = 0;
-            ui.msg_until = now;
-        }
 }
 
 /* -------------------------------------------------------------- knobs --- */
 static int cued_pat(int trk);
 static void pattern_pick(int trk, int p);
-static void arrange_knob(int k, int32_t e)
-{
-    int trk = sel_trk();
-    if (mod_sel() && k >= 2) {                   /* the MOD track: KNOB 4 its pattern in this scene (none: "-") */
-        int m = clampi(pats.scene_mod[cur_scene()] + (e > 0 ? 1 : -1), 0, NPATT);
-        if (k == 3 && m != pats.scene_mod[cur_scene()]) {
-            pats.scene_mod[cur_scene()] = (uint8_t)m;
-            if (m)
-                ui.mod_pat = (uint8_t)(m - 1);
-            mark_dirty();
-        }
-        return;
-    }
-    if (k == 0)
-        set_tempo_x10((int)proj.tempo_x10 + (home_held() ? (int)e : (int)e * 10));
-    else if (k == 1)
-        set_groove_type(proj.groove + (int)e);
-    else if (k == 2) {
-        if (!is_seqt(trk))
-            return;
-        undo_keep();
-        tpat(trk)->groove = (int8_t)clampi(tpat(trk)->groove + e, -99, 99);
-        mark_dirty();
-    } else if (is_seqt(trk))                     /* the selected track's pattern in this scene (SELECT picks the track) */
-        pattern_pick(trk, cued_pat(trk) + (e > 0 ? 1 : -1));
-}
-static void song_knob(int k, int32_t e)
-{
-    song_t *sg = &pats.song;
-    int cur = ui.name_slot <= sg->len ? ui.name_slot : sg->len;
-    if (k == 0) {
-        ui.name_slot = (uint8_t)clampi(cur + e, 0, sg->len);
-        return;
-    }
-    if (k == 3) {
-        undo_arr();
-        sg->loop = (uint8_t)(e > 0);
-        mark_dirty();
-        return;
-    }
-    if (cur >= sg->len)
-        return;
-    undo_arr();
-    if (k == 1)
-        sg->slot[cur].scene = (uint8_t)clampi(sg->slot[cur].scene + e, 0, NSCENE - 1);
-    else
-        sg->slot[cur].rep = (uint8_t)clampi(sg->slot[cur].rep + e, 1, SONG_BARS);
-    mark_dirty();
-}
 static int cued_pat(int trk)                     /* the pattern cued to come next, or the one playing */
 {
     return playing() && seq.pcue[trk] < NPATT ? seq.pcue[trk] : cur_pat(trk);
@@ -2836,7 +2554,7 @@ static void pattern_pick(int trk, int p)
     p = clampi(p, 0, NPATT - 1);
     if (p == cued_pat(trk))
         return;
-    pats.scene[cur_scene()].pat[trk] = (uint8_t)p;
+    pats.song.cur[trk] = (uint8_t)p;
     if (playing() && p == cur_pat(trk))
         seq.pcue[trk] = 0xFF;                    /* back to the one playing: nothing to cue */
     else
@@ -2878,18 +2596,204 @@ static void pattern_octave(int t, int d)
     trk_pat(a, t, cur_pat(t));
     say(d > 0 ? "OCTAVE UP" : "OCTAVE DOWN", a);
 }
+/* ---- MOVE (KNOB 3): the note, or the song's block, under the cursor along its row; the cursor goes with it; another
+ * one, or the end, stops it */
+static int note_cells(const step_t *st) { return st->len ? (step_len_q(st->len) + 3) / 4 : 1; }
+static int step_has_v(const step_t *st, int drum, int v)
+{
+    if (drum)
+        return kit_has(st, v);
+    for (int k = 0; k < SN; k++)
+        if (st->note[k] == v)
+            return 1;
+    return 0;
+}
+/* a drum sound's own value (a lock lane's) moved with its hit, from step s to step t */
+static void lane_move(int trk, int pt, int param, int s, int t)
+{
+    const int l = lane_find(pats.lane, trk, pt, param, s);
+    int m;
+    uint8_t v;
+    if (l < 0 || (v = pats.lane[l].val[LV(s)]) == LOCK_NONE)
+        return;
+    if ((m = lane_find(pats.lane, trk, pt, param, t)) < 0 && (m = lane_alloc(pats.lane, trk, pt, param, t)) < 0)
+        return;
+    pats.lane[m].val[LV(t)] = v;
+    pats.lane[l].val[LV(s)] = LOCK_NONE;
+    lane_drop_empty(l);
+}
+/* the piano roll's: a step at a time. A step's notes share one length and velocity, so a note passing through a step
+ * it shares shows that step's, and has its own again past it (ui.mv); one let go there keeps the step's */
+static void roll_move_note(int d)
+{
+    const int trk = sel_trk(), drum = is_drum(trk), v = roll_v(), pt = cur_pat(trk), dir = d > 0 ? 1 : -1;
+    const uint16_t key = (uint16_t)(trk | pt << 3 | v << 6);
+    tpat_t *tp = tpat(trk);
+    const int len = tp_len(tp);
+    if (playing()) {
+        say_no("STOP TO MOVE", 0);
+        return;
+    }
+    for (; d; d -= dir) {
+        const int s = roll_find(trk, v, roll_at(trk)), t = s + dir;
+        int notes = 0, shares, n, k;
+        step_t from, carry;
+        const step_t *dst;
+        step_t *a, *b;
+        if (s < 0) {
+            say_no("NO NOTE HERE", 0);
+            return;
+        }
+        if (t < 0 || t >= len) {
+            say_no("BLOCKED", dir > 0 ? "the pattern's end" : "the pattern's start");
+            return;
+        }
+        from = *pat_st(&pats, tp, s);
+        for (k = 0; k < SN; k++)
+            notes += from.note[k] != 0;
+        shares = drum ? (kit_mask(&from) & ~(1u << (v - 1))) != 0 : notes > 1;
+        carry = shares && ui.mv_at == s + 1 && ui.mv_key == key ? ui.mv : from;
+        dst = pat_st(&pats, tp, t);
+        n = note_cells(step_empty(dst) ? &carry : dst);   /* (its length where it lands) */
+        if (t + n > len) {
+            say_no("BLOCKED", "the pattern's end");
+            return;
+        }
+        for (int x = 0; x < len; x++) {           /* another note of the row in the way */
+            const step_t *o = pat_st(&pats, tp, x);
+            if (x == s || !step_has_v(o, drum, v))
+                continue;
+            const int end = x + note_cells(o);
+            if ((x < t + n && end > t) || end - len > t) {
+                say_no("BLOCKED", "another note");
+                return;
+            }
+        }
+        for (notes = 0, k = 0; k < SN; k++)
+            notes += dst->note[k] != 0;
+        if (!drum && notes >= SN) {
+            say_no("BLOCKED", "4 notes on that step");
+            return;
+        }
+        undo_keep();
+        b = pat_stw(&pats, tp, t);
+        if (!pat_has(tp, t))                      /* (no room for its page: said by pat_no_room) */
+            return;
+        a = pat_stw(&pats, tp, s);
+        if (drum)
+            kit_set(a, kit_mask(a) & ~(1u << (v - 1)));
+        else
+            step_toggle_note(a, v);
+        if (step_empty(b)) {                      /* a free step: all the note had */
+            *b = carry;
+            memset(b->note, 0, sizeof b->note);
+        }
+        if (drum)
+            kit_add(b, v);
+        else
+            step_toggle_note(b, v);
+        if (drum) {                               /* the sound's own velocity, chance, tricks and pitch with it */
+            const unsigned snd = (unsigned)(v - 1);
+            hit_sound_off(trk, pt, t, (int)snd);
+            lane_move(trk, pt, (int)(LANE_VEL0 + snd), s, t);
+            lane_move(trk, pt, (int)(LANE_HIT0 + snd), s, t);
+            lane_move(trk, pt, (int)(LANE_TUNE0 + snd), s, t);
+        }
+        step_fresh_if_empty(a);
+        ui.mv = carry;
+        ui.mv_at = (uint16_t)(t + 1);
+        ui.mv_key = key;
+        roll_move(dir);
+        mark_dirty();
+    }
+}
+/* the song's cursor d bars along */
+static void song_cursor(int d) { ui.song_bar = (uint8_t)clampi(ui.song_bar + d, 0, NBARS - 1); }
+/* SELECT on the song: its rows, T1-T8 */
+static void track_select(int t);
+static void song_row(int d)
+{
+    const int t = sel_trk() < NTRK && !mod_sel() ? sel_trk() : d > 0 ? -1 : NTRK;
+    track_select(clampi(t + d, 0, NTRK - 1));
+}
+static void pattern_pick(int trk, int p);
+/* the song's knobs: 1 PATTERN of the block at the cursor ("-" none: placed, changed, removed), 2 its BARS, 3 MOVE */
+static void song_knob(int k, int32_t e)
+{
+    const int t = sel_trk(), dir = e > 0 ? 1 : -1;
+    song_t *sg = &pats.song;
+    int from = 0, to = 0, p, want, n;
+    if (t >= NTRK || mod_sel() || k > 2)
+        return;
+    p = song_at(sg, t, ui.song_bar, &from, &to);
+    if (k == 0) {
+        want = clampi(p + (int)e, -1, NPATT - 1);
+        if (want == p)
+            return;
+        undo_arr();
+        if (p < 0)                               /* a new block: as long as the pattern, short of the next one */
+            song_place(sg, t, ui.song_bar, pat_bars(&pats.pat[t][want]), want);
+        else if (want < 0)
+            song_remove(sg, t, ui.song_bar);
+        else {
+            n = to - from == pat_bars(&pats.pat[t][p]);   /* (still its pattern's length: it takes the new one's) */
+            bar_set(sg, t, from, want + 1);
+            if (n)
+                n = song_resize(sg, t, from, pat_bars(&pats.pat[t][want]));
+            if (n && ui.song_bar >= from + n)
+                ui.song_bar = (uint8_t)(from + n - 1);
+        }
+        if (want >= 0)
+            pattern_pick(t, want);               /* (the one SEQ's editor then shows) */
+    } else if (p < 0) {
+        say_no("NO BLOCK HERE", "turn PATTERN");
+        return;
+    } else if (k == 1) {
+        undo_arr();
+        n = song_resize(sg, t, from, to - from + (int)e);
+        if (ui.song_bar >= from + n)             /* (the cursor stays on it) */
+            ui.song_bar = (uint8_t)(from + n - 1);
+    } else {
+        for (; e; e -= dir) {
+            if (song_at(sg, t, ui.song_bar, &from, &to) < 0)
+                break;
+            if (dir > 0 ? to >= NBARS || bar_get(sg, t, to) : !from || bar_get(sg, t, from - 1)) {
+                say_no("BLOCKED", (dir > 0 ? to >= NBARS : !from) ? "the song's end" : "another block");
+                return;
+            }
+            undo_arr();
+            song_shift(sg, t, ui.song_bar, dir);
+            song_cursor(dir);
+        }
+    }
+    mark_dirty();
+}
+/* the pattern editor opened from the song: the pattern of the block at the cursor, the playhead at the cursor's
+ * place in it. No block there: the editor as it was */
+static void roll_from_song(void)
+{
+    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};   /* a step in half sixteenths */
+    const int t = sel_trk();
+    int from, to, p;
+    if (t >= NTRK || mod_sel() || (p = song_at(&pats.song, t, ui.song_bar, &from, &to)) < 0)
+        return;
+    pattern_pick(t, p);
+    const tpat_t *tp = &pats.pat[t][p];
+    ui.roll_pos = (uint8_t)(((ui.song_bar - from) * 32 / HALVES[tp->scale < NTS ? tp->scale : TS_1]) % tp_len(tp));
+    ui.bar = ui.bar_want = (uint8_t)(ui.roll_pos / 16);
+    ui.bar_cut = 0xFF;
+}
 static void steps_knob(int k, int32_t e)
 {
     int trk = sel_trk();
     tpat_t *tp = tpat(trk);
     if (trk == AUX_WEAVE) {                      /* WEAVE: KNOB 1 the scene's pattern, KNOB 2 its length (held: the step's) */
-        scene_t *sc = &pats.scene[cur_scene()];
+        song_t *sc = &pats.song;
         wvpat_t *wp = &pats.weave[sc->weave % NPATT];
         int d = e > 0 ? 1 : -1;
         undo_arr();
         if (k == 0) {
             sc->weave = (uint8_t)clampi(sc->weave % NPATT + d, 0, NPATT - 1);
-            seq.wv_ppat = sc->weave;
         } else if (k == 1 && ui.wv_step < WV_NSTEP && wv_mask(&wp->st[ui.wv_step])) {
             wp->st[ui.wv_step].len = (uint8_t)clampi(wp->st[ui.wv_step].len + d, 1, wp->len);
             ui.held_used = 1;
@@ -2904,12 +2808,16 @@ static void steps_knob(int k, int32_t e)
         pattern_pick(trk, cued_pat(trk) + (int)e);
         return;
     }
+    if (k == 2 && roll_page()) {                 /* the piano roll: MOVE */
+        roll_move_note((int)e);
+        return;
+    }
     undo_keep();
     if (k == 1) {
         tp_len_set(tp, len_turn(tp_len(tp), e));
         if (ui.bar * 16 >= tp_len(tp))
             ui.bar = (uint8_t)((tp_len(tp) - 1) / 16);
-    } else if (k == 2)
+    } else if (k == (roll_page() ? 3 : 2))
         tp->scale = (uint8_t)clampi(tp->scale + e, 0, NTS - 1);
     else
         tp->groove = (int8_t)clampi(tp->groove + e, -99, 99);
@@ -3266,10 +3174,10 @@ static void mod_knob(int k, int32_t e)
         return;
     switch (k) {
     case 0: {                                    /* the scene's MOD pattern: none ("-"), P1..P8 (in at the bar) */
-        int m = clampi(pats.scene_mod[cur_scene()] + (e > 0 ? 1 : -1), 0, NPATT);
-        if (m == pats.scene_mod[cur_scene()])
+        int m = clampi(pats.song.mod + (e > 0 ? 1 : -1), 0, NPATT);
+        if (m == pats.song.mod)
             return;
-        pats.scene_mod[cur_scene()] = (uint8_t)m;
+        pats.song.mod = (uint8_t)m;
         if (m)
             ui.mod_pat = (uint8_t)(m - 1);
         ui.mod_lane = 0;
@@ -3529,6 +3437,11 @@ static void knob_do(int k, int32_t e)
         step_knob(k, e);
         return;
     }
+    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG)) {   /* SEQ held: the other set */
+        if (steps_page(ui.page))
+            bar_knob(k, e);
+        return;
+    }
     if (ui.page == P_MOD) {
         mod_knob(k, e);
         return;
@@ -3555,7 +3468,10 @@ static void knob_do(int k, int32_t e)
             weave_set(trk, -1, -1, -1);          /* (applied, marked unsaved) */
         }
         return;
-    case P_ARRANGE: arrange_knob(k, e); return;
+    case P_ARRANGE:                              /* HOME: nothing yet, but held + KNOB 1 the tempo's tenths */
+        if (k == 0 && home_held())
+            set_tempo_x10((int)proj.tempo_x10 + (int)e);
+        return;
     case P_SONG: song_knob(k, e); return;
     case P_STEPS: steps_knob(k, e); return;
     case P_BAR: bar_knob(k, e); return;
@@ -3633,10 +3549,8 @@ static void presets(int32_t e)
     }
     switch (ui.page) {
     case P_ARRANGE:
-        scene_go(scene_next(d), SCENE_BAR);
         break;
     case P_SONG:
-        song_knob(0, d);
         break;
     case P_STEPS: case P_BAR:
         if (roll_page() && is_drum(trk))             /* the piano roll: the track's sound (a kit track: another kit) */
@@ -3921,12 +3835,30 @@ static void list_change_do(int32_t e)
             if (!playing() && proj_slot < NPROJ)
                 save_project(proj_slot);
             break;
-        case A_SCENE_AT:
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | SCENES_AT_END : proj.rsv[2] & ~SCENES_AT_END);
+        case A_TEMPO:
+            set_tempo_x10(((int)proj.tempo_x10 / 10 + d) * 10);   /* (whole BPM: HOME + KNOB 1 on HOME sets tenths) */
+            break;
+        case A_SCALE: {
+            tpat_t *tp = tpat(sel_trk());
+            undo_keep();
+            tp->scale = (uint8_t)clampi(tp->scale + d, 0, NTS - 1);
             mark_dirty();
             break;
-        case A_TEMPO:
-            set_tempo_x10(((int)proj.tempo_x10 / 10 + d) * 10);   /* (whole BPM: HOME's KNOB 1 held sets tenths) */
+        }
+        case A_GROOVE_TYPE: set_groove_type(proj.groove + d); break;
+        case A_AT_END:                       /* the song's end: round again, or stop */
+            undo_arr();
+            pats.song.flags = (uint8_t)(d > 0 ? pats.song.flags | SG_STOP : pats.song.flags & ~SG_STOP);
+            mark_dirty();
+            break;
+        case A_LOOP_ON:                      /* the looped stretch (none set yet: the cursor's bar) */
+            undo_arr();
+            if (d > 0 && pats.song.loop_to <= pats.song.loop_from) {
+                pats.song.loop_from = ui.song_bar;
+                pats.song.loop_to = (uint8_t)(ui.song_bar + 1);
+            }
+            pats.song.flags = (uint8_t)(d > 0 ? pats.song.flags | SG_LOOP : pats.song.flags & ~SG_LOOP);
+            mark_dirty();
             break;
         case A_LOOP_FREE:
             proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | LOOP_FREE : proj.rsv[2] & ~LOOP_FREE);
@@ -3936,20 +3868,6 @@ static void list_change_do(int32_t e)
         case A_COUNT_IN:
             proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
             mark_dirty();
-            break;
-        case A_RISE: case A_TAIL:                /* the slot picked's riser, its tail */
-            if (ui.name_slot < pats.song.len) {
-                song_slot_t *sl = &pats.song.slot[ui.name_slot];
-                undo_arr();
-                if (lst.row[lst.sel].id == A_RISE)
-                    sl->rise = (uint8_t)clampi(sl->rise + d, 0, NRISE - 1);
-                else
-                    slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
-                mark_dirty();
-            }
-            break;
-        case A_LOOP_LEAD:                        /* (2, 4, 8 bars; not saved) */
-            loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
             break;
         case A_THEME:
             theme_step(d);
@@ -4039,10 +3957,6 @@ static void list_change_do(int32_t e)
         }
         case A_CC_OUT:
             proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] & ~CC_OUT_OFF : proj.rsv[2] | CC_OUT_OFF);
-            mark_dirty();
-            break;
-        case A_SCENES_OUT:
-            proj.rsv[2] = (uint8_t)(d > 0 ? proj.rsv[2] | SCENES_OUT : proj.rsv[2] & ~SCENES_OUT);
             mark_dirty();
             break;
         case A_CC_IN:
@@ -4404,23 +4318,6 @@ static void act_paste_key(void)
     mark_dirty();
     say("PASTED", DL_SOUND_NAME[sk]);
 }
-/* PASTE SCENE: the scene copied (its patterns, mutes, the conductor's key, the weave) onto the scene playing, heard at
- * the next bar while playing */
-static void act_paste_scene(void)
-{
-    int n = cur_scene(), src = scene_clip - 1;
-    char t[8];
-    if (src < 0 || src >= NSCENE || src == n || !pats.scene[src].used)
-        return;
-    undo_arr();
-    pats.scene[n] = pats.scene[src];
-    pats.scene[n].used = 1;
-    pats.scene_mod[n] = pats.scene_mod[src];
-    engine_scene(n, playing() ? SCENE_BAR : SCENE_NOW);
-    mark_dirty();
-    num_s((uint32_t)src + 1u, s_cat(t, "S"));
-    say("PASTED", t);
-}
 static void act_dup_bar(void)
 {
     tpat_t *tp = tpat(sel_trk());
@@ -4724,56 +4621,12 @@ static void act_save_kit(int slot)
 static void do_clear_song(void)
 {
     undo_arr();
-    memset(&pats.song, 0, sizeof pats.song);
-    ui.name_slot = 0;
+    memset(pats.song.grid, 0, sizeof pats.song.grid);   /* (the blocks: the choices stay) */
+    pats.song.flags = 0;
+    pats.song.loop_from = pats.song.loop_to = 0;
+    ui.song_bar = 0;
     mark_dirty();
     say("CLEARED", "song");
-}
-/* clear a scene; the one playing hands over to the nearest other scene (below first) at once, or, the only one,
- * starts again plain: pattern 1 on every track, nothing muted */
-static void act_clear_scene(void)
-{
-    int n = ui.ask_arg % NSCENE, to = -1;
-    char t[16];
-    undo_arr();
-    if (seq.cue == n)
-        engine_scene(cur_scene(), SCENE_BAR);    /* (cued: the cue is off) */
-    if (n == cur_scene()) {
-        if (ui.scene_from < NSCENE && ui.scene_from != n && pats.scene[ui.scene_from].used)
-            to = ui.scene_from;                  /* (its key pressed and held: back to the scene before it) */
-        for (int d = 1; d < NSCENE && to < 0; d++)
-            if (n - d >= 0 && pats.scene[n - d].used)
-                to = n - d;
-            else if (n + d < NSCENE && pats.scene[n + d].used)
-                to = n + d;
-        if (to < 0) {
-            memset(pats.scene[n].pat, 0, sizeof pats.scene[n].pat);   /* (the brain's key stays) */
-            pats.scene[n].mute = 0;
-            pats.scene[n].weave = 0;
-            pats.scene_mod[n] = 0;
-            to = n;
-        } else {
-            pats.scene[n].used = 0;
-            pats.scene_mod[n] = 0;
-        }
-        engine_scene(to, SCENE_NOW);
-        proj.scene = (uint8_t)to;
-    } else {
-        pats.scene[n].used = 0;
-        pats.scene_mod[n] = 0;
-    }
-    mark_dirty();
-    num_s((uint32_t)n + 1u, s_cat(t, "S"));
-    say("CLEARED", t);
-}
-static void act_clear_scene_ask(void)
-{
-    char q[32];
-    ui.ask_arg = (uint8_t)cur_scene();
-    ui.scene_from = 0xFF;
-    num_s((uint32_t)cur_scene() + 1u, s_cat(q, "CLEAR SCENE "));
-    s_cat(q + s_len(q), "?");
-    ask(q, act_clear_scene);
 }
 static int save_project(int slot)
 {
@@ -5076,8 +4929,6 @@ static void bt_poll(void)
 
 static void action_run(int a)
 {
-    song_t *sg = &pats.song;
-    int cur = ui.name_slot <= sg->len ? ui.name_slot : sg->len;
     switch (a) {
     case A_MOD_REMOVE: case A_MOD_CLEAR: {       /* the lane picked: gone, or its values */
         const int l = mod_lane_now();
@@ -5123,8 +4974,8 @@ static void action_run(int a)
         say("LEARN", "turn a knob on any page");
         break;
     case A_CLEAR_NOTES:
-        if (sel_trk() == AUX_WEAVE) {            /* WEAVE: the scene's weave pattern, empty */
-            wvpat_t *wp = &pats.weave[pats.scene[cur_scene()].weave % NPATT];
+        if (sel_trk() == AUX_WEAVE) {            /* WEAVE: its pattern, empty */
+            wvpat_t *wp = &pats.weave[pats.song.weave % NPATT];
             undo_arr();
             memset(wp->st, 0, sizeof wp->st);
             mark_dirty();
@@ -5191,33 +5042,6 @@ static void action_run(int a)
         say("COPIED", DL_SOUND_NAME[key_clip_k]);
         break;
     case A_PASTE_KEY: act_paste_key(); break;
-    case A_COPY_SCENE: {
-        char t[8];
-        scene_clip = (uint8_t)(cur_scene() + 1);
-        num_s((uint32_t)scene_clip, s_cat(t, "S"));
-        say("COPIED", t);
-        break;
-    }
-    case A_PASTE_SCENE: act_paste_scene(); break;
-    case A_DUP_SLOT:
-        if (cur >= sg->len) {
-            say_no("NO SLOT HERE", 0);
-            return;
-        }
-        if (sg->len >= NSONG) {
-            say_no("SONG FULL", "64 slots at most");
-            return;
-        }
-        undo_arr();
-        for (int i = sg->len; i > cur + 1; i--)
-            sg->slot[i] = sg->slot[i - 1];
-        sg->slot[cur + 1] = sg->slot[cur];
-        sg->len++;
-        song_edited(cur + 1, 1);
-        ui.name_slot = (uint8_t)(cur + 1);
-        mark_dirty();
-        say("DUPLICATED", "slot");
-        break;
     case A_CLEAR_BAR: act_clear_bar(); break;
     case A_ROT_BACK: act_rotate(-1); say("ROTATED", "back"); break;
     case A_DUP_BAR: act_dup_bar(); break;
@@ -5266,50 +5090,39 @@ static void action_run(int a)
         say("RESET", EG_NAME[proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE]);
         break;
     case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
-    case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_SCENE_AT: case A_AUTOSAVE:
-    case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
+    case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_AT_END: case A_LOOP_ON: case A_GROOVE_TYPE:
+    case A_SCALE: case A_AUTOSAVE:
+    case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
+    case A_K1LEVEL: case A_KSWTO: case A_TEMPO:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
-    case A_INSERT_SLOT:
-        if (sg->len >= NSONG) {
-            say_no("SONG FULL", "64 slots at most");
-            return;
-        }
+    case A_LOOP_FROM: case A_LOOP_TO: {          /* the stretch's first or last bar: the cursor's, and it loops */
+        song_t *sg = &pats.song;
+        char t[16];
         undo_arr();
-        for (int i = sg->len; i > cur; i--)
-            sg->slot[i] = sg->slot[i - 1];
-        sg->slot[cur].scene = (uint8_t)cur_scene();
-        sg->slot[cur].rep = cur ? sg->slot[cur - 1].rep : SONG_REP_DEF;
-        sg->slot[cur].rise = 0;
-        slot_tail_set(&sg->slot[cur], 0);
-        sg->len++;
-        song_edited(cur, 1);
-        ui.name_slot = (uint8_t)cur;
-        mark_dirty();
-        say("INSERTED", "this scene");
-        break;
-    case A_DELETE_SLOT:
-        if (cur >= sg->len) {
-            say_no("NO SLOT HERE", 0);
-            return;
+        if (a == A_LOOP_FROM) {
+            sg->loop_from = ui.song_bar;
+            if (sg->loop_to <= ui.song_bar)
+                sg->loop_to = (uint8_t)(ui.song_bar + 1);
+        } else {
+            sg->loop_to = (uint8_t)(ui.song_bar + 1);
+            if (sg->loop_from > ui.song_bar)
+                sg->loop_from = ui.song_bar;
         }
-        undo_arr();
-        for (int i = cur; i + 1 < sg->len; i++)
-            sg->slot[i] = sg->slot[i + 1];
-        sg->len--;
-        song_edited(cur, 0);
+        sg->flags |= SG_LOOP;
         mark_dirty();
-        say("DELETED", "slot");
+        num_s((uint32_t)sg->loop_to, s_cat(num_s((uint32_t)sg->loop_from + 1u, s_cat(t, "bars ")), " to "));
+        say("LOOP", t);
         break;
+    }
     case A_CLEAR_SONG: ask("CLEAR THE SONG?", do_clear_song); return;
-    case A_PLAY_SONG:                            /* (from the top: slot 1) */
+    case A_PLAY_SONG:                            /* (from the top: bar 1) */
         ui.page = P_SONG;
-        ui.name_slot = 0;
+        ui.song_bar = 0;
         if (playing())
             engine_transport(0);
         play_press();
@@ -5318,7 +5131,6 @@ static void action_run(int a)
     case A_NEW_PROJ: ask("NEW PROJECT?", do_new_proj); return;
     case A_RANDOM_SOUNDS: ask("NEW SOUNDS ON T2 TO T8?", do_random_sounds); return;
     case A_SAVE_TO: act_save_slot(ui.pick_save % NPROJ); break;
-    case A_CLEAR_SCENE: act_clear_scene_ask(); return;
     case A_PANIC: engine_panic(); say("ALL NOTES OFF", 0); break;
     case A_BT_AUDIO:                             /* (ALGORITHM or SEL: on or off) */
         bt_audio_set(!bt.want);
@@ -5579,15 +5391,17 @@ static void input(void)
             list_move(e);
         else if (roll_page())
             roll_row((int)e);
+        else if (ui.page == P_SONG)
+            song_row((int)e);
         else
             track_step((int)e);
     }
-    if ((e = ev[EN_ALGO]) != 0) {                /* ALGORITHM, by context. HOME held: the scenes; SEQ held on the piano
-                                                  * roll: the playhead a bar; another page button held: nothing (a hand on
-                                                  * it never changes an engine or a value) */
+    if ((e = ev[EN_ALGO]) != 0) {                /* ALGORITHM, by context. The song: the cursor a bar (SEQ held: four);
+                                                  * SEQ held on the piano roll: the playhead a bar; another page button
+                                                  * held: nothing (a hand on it never changes an engine or a value) */
         const int hb = held_page_btn();
-        if (hb == B_HOME)
-            scene_go(scene_next(e > 0 ? 1 : -1), SCENE_BAR);
+        if (ui.page == P_SONG && !lst.open && (hb < 0 || hb == B_SEQ))
+            song_cursor((int)e * (hb == B_SEQ ? 4 : 1));
         else if (hb == B_SEQ && roll_page() && !lst.open && !ui.roll_keys)
             roll_jump((int)e);
         else if (hb >= 0 && !(hb == B_SEQ && ui.roll_keys))
@@ -5682,30 +5496,6 @@ static void leds(void)
                     k |= 1u << BLACK_K[i];
             k |= 1u << WHITE_K[ks >= 1 && ks <= NDRUM ? ks - 1 : NDRUM];
             k |= ui.keys;
-        } else if (ui.page == P_ARRANGE && kit_mute_hold() >= 0) {   /* a kit's black key held: its sounds playing */
-            int ks = kit_slot(ui.knote[kit_mute_hold()] & 0x7F);
-            for (i = 0; i < NDRUM; i++)
-                if (ks < 0 || !(seq.kmute[ks] >> i & 1u))
-                    k |= 1u << WHITE_K[i];
-            k |= 1u << kit_mute_hold();
-        } else if (ui.page == P_ARRANGE) {       /* the page of scenes on the white keys (scene_pg) */
-            int f = ui.scene_pg * 16;
-            for (i = 0; i < 16; i++)
-                if (pats.scene[f + i].used)
-                    dim |= 1u << WHITE_K[i];
-            if (cur_scene() / 16 == ui.scene_pg)
-                k |= 1u << WHITE_K[cur_scene() % 16];
-            if (playing() && seq.cue < NSCENE && seq.cue / 16 == ui.scene_pg && seq.cue != cur_scene() &&
-                (seq.step_tick & 3u) < 2u)
-                k |= 1u << WHITE_K[seq.cue % 16];        /* the scene cued blinks on the beat */
-            for (i = 0; i <= MOD_BIT; i++)           /* a track's black key: off muted, full the selected, mid the rest
-                                                      * (11: the MOD track) */
-                if (!(seq.mute >> i & 1u)) {
-                    if (i == MOD_BIT ? mod_sel() : (int)i == trk && !mod_sel())
-                        k |= 1u << BLACK_K[i];
-                    else
-                        mid |= 1u << BLACK_K[i];
-                }
         } else if (ui.page == P_MIX && mix_kit_hold() >= 0) {   /* a kit's black key held: its keys heard */
             const int t = ui.knote[mix_kit_hold()] & 0x7F;
             for (i = 0; i < NDRUM; i++)
@@ -5761,7 +5551,7 @@ static struct {
     uint32_t page, trk, kh[4], lh, nh;
     int16_t tempo;
     int8_t playing;
-    uint8_t started, step, scene;
+    uint8_t started, step;
 } sp PLAT_POOL;
 static char sp_buf[ANN_MAX + 1] PLAT_POOL;
 static uint32_t sp_n;
@@ -5944,8 +5734,6 @@ static void sp_state(void)
         sp_cat(", step record");
     sp_cat(", tempo ");
     sp_int((int)(proj.tempo_x10 / 10u));
-    sp_cat(", scene ");
-    sp_int(cur_scene() + 1);
 }
 static void sp_main(void)
 {
@@ -6007,17 +5795,6 @@ static void sp_main(void)
                     }
                 sp_cat(". ");
             }
-    } else if (ui.page == P_ARRANGE) {
-        int n = 0;
-        sp_cat("muted: ");
-        for (int t = 0; t <= MOD_BIT; t++)
-            if (seq.mute >> t & 1u) {
-                if (n++)
-                    sp_cat(", ");
-                sp_cat(t == MOD_BIT ? "MOD" : TRACK_NAME[t]);
-            }
-        if (!n)
-            sp_cat("none");
     } else if (sl_page()) {
         sl_t v;
         if (sl_now(&v)) {
@@ -6180,7 +5957,6 @@ static void sp_snap(void)
     sp.page = sp_page_sig();
     sp.trk = sp_trk_sig();
     sp.tempo = (int16_t)(proj.tempo_x10 / 10u);
-    sp.scene = (uint8_t)cur_scene();
 }
 static int sp_knobs_changed(int input)
 {
@@ -6233,13 +6009,6 @@ static void speak(void)
     if (playing() != sp.playing) {
         sp.playing = (int8_t)playing();
         ann_say(playing() ? (seq.count_in ? "Play, count-in" : "Play") : "Stop", 0, said ? 0 : ANN_NOW);
-    }
-    if (cur_scene() != sp.scene) {
-        sp.scene = (uint8_t)cur_scene();
-        sp_n = 0;
-        sp_cat("Scene ");
-        sp_int(sp.scene + 1);
-        ann_say(sp_buf, 0, 0);
     }
     pg = sp_page_sig();
     tr = sp_trk_sig();
@@ -6438,6 +6207,7 @@ void ui_init(void)
     sb.st = PLAT_BTA_OFF;
 #endif
     ui.page = P_STEPS;
+    ui.last_roll = 1;
     ui.roll_note = 66;                           /* (F#4: the rows C4 to C5) */
     ui.rem[0] = 60;
     ui.nrem = 1;
@@ -6445,8 +6215,6 @@ void ui_init(void)
     ui.act_t = plat_ms();
     for (int t = 0; t < NSEQT; t++)
         weave_apply(t);
-    ui.scene_seen = 0xFF;
-    ui.scene_from = 0xFF;
     ui.last_inst = (uint8_t)(is_aux(sel_trk()) ? 0 : sel_trk());
     apply_brain();
     engine_tempo(proj.tempo_x10);
@@ -6491,25 +6259,21 @@ void ui_frame(void)
         if (!ui.playing) {
             rec_off();
             ui.roll_first = ui.roll_kept;        /* (the piano roll's view as it was before PLAY, with its playhead) */
-        } else
+            ui.song_first = ui.song_kept;
+        } else {
             ui.roll_kept = ui.roll_first;
+            ui.song_kept = ui.song_first;
+        }
     }
     cc_out_mutes();
     mix_send();
     kits_check();
-    if (cur_scene() != ui.scene_seen) {
-        if (ui.scene_seen != 0xFF)               /* not boot's first catch-up: no Program Change for that */
-            cc_out_scene(cur_scene());            /* (MIDI: its Program Change, midicc.c) */
-        ui.scene_seen = (uint8_t)cur_scene();
-        ui.scene_pg = (uint8_t)(cur_scene() / 16);   /* (the keys follow the scene playing to its page) */
-        proj.trk[AUX_BRAIN].par[TP_E2] = pats.scene[cur_scene()].brain_key % 12u;
-        proj.trk[AUX_BRAIN].par[TP_E3] = pats.scene[cur_scene()].brain_scale % NBS;
-        if (ui.bar * 16 >= tp_len(tpat(sel_trk())))
-            ui.bar = 0;
-        ui.roll_rm = 0;                          /* (a held key's note was the other scene's pattern's) */
-    }
+    if (steps_page(ui.page) && !ui.last_roll && !playing())
+        roll_from_song();                        /* (just here from the song) */
+    if (ui.page == P_SONG || steps_page(ui.page))
+        ui.last_roll = ui.page != P_SONG;
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
-    cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
+    cc_in_drain();                               /* MIDI in: the CC map (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
     if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&
         eng_step[sel_trk()] / 16 != ui.bar) {    /* live recording: the bar shown follows the playhead (the user,
@@ -6535,6 +6299,11 @@ void ui_frame(void)
     seq.rec_extend = (uint8_t)(rec_mode() == 3);
     if (roll_page())
         roll_follow();                           /* (the grid after the playhead) */
+    if (ui.page == P_SONG)
+        ui.song_first = (uint8_t)view_follow(ui.song_first, playing() && song_len(&pats.song) ? seq.bar : ui.song_bar,
+                                             SG_BARS, NBARS);
+    if (seq_alt())
+        ui.btn_used |= 1u << B_SEQ;              /* (the other knobs seen: letting go turns no page) */
     ink_follow();
     if (ui.wv_latched && !proj.trk[AUX_WEAVE].par[TP_E1]) {   /* latch off: the latched weaves end */
         ui.wv_latched = 0;

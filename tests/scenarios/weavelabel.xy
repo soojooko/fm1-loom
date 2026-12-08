@@ -20,6 +20,7 @@ expect page Weave
 tapkey w4
 wait 2500
 tap SEQ
+tap SEQ
 wait 600
 where
 wait 600
@@ -40,6 +41,7 @@ turn K4 1
 wait 2500
 said PLAYS on WEAVE
 tap SEQ
+tap SEQ
 wait 600
 said Steps
 where
@@ -54,6 +56,7 @@ expect page Weave
 turn K4 -1
 wait 2500
 tap SEQ
+tap SEQ
 wait 600
 where
 wait 600
@@ -66,6 +69,7 @@ expect page Weave
 tapkey b1
 wait 2500
 said WEAVE OFF
+tap SEQ
 tap SEQ
 wait 600
 said Steps

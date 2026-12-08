@@ -89,9 +89,7 @@ void engine_transport(int what);                         /* 0 stop, 1 start, 2 c
 void engine_metronome(int mode);
 void engine_tempo(int bpm_x10);                          /* the tempo in tenths of a BPM (400..3000) */
 void engine_groove(int type);                            /* the project's groove type (pattern.h GR_*) */
-enum { SCENE_NOW, SCENE_BAR, SCENE_END };
-void engine_scene(int scene, int when);                  /* a scene: now (seq_set_scene), at the next bar line or at
-                                                          * the end of track 1's pattern (seq_cue_scene) */
+void engine_song_load(void);                             /* a project loaded: its song's chosen patterns */
 
 /* drum tracks (engine drumline): the Filter page's five values reach drumline_filter(). With TP_FTYPE
  * FT_DYNAMIC the knobs mean low cut = TP_CUT, compression = TP_RES, drive = TP_FENV, hi cut = TP_KTRK; any
@@ -129,7 +127,6 @@ extern volatile uint16_t eng_heals;                      /* NaNs caught in the m
 extern volatile uint32_t eng_punch_drum, eng_punch_mel;  /* the FX in effect */
 extern volatile float eng_pump_db;                       /* the master's pump: its duck now, dB (the Master out page) */
 extern volatile float eng_clip;                          /* the master's CLIP: how deep into its knee now, 0..1 (Master EQ) */
-extern volatile uint8_t eng_scene_now, eng_scene_cue;
 #define SCOPE_N 256u
 extern int16_t eng_scope[SCOPE_N];                       /* the last output samples, for the screen */
 extern volatile uint32_t eng_scope_w;

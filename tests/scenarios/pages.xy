@@ -3,21 +3,13 @@ wait 300
 expect page Steps
 shot steps.png
 tap SEQ
-expect page Steps_2
-wait 40
-shot bar.png
-tap HOME
-expect page Arrange
-wait 40
-shot arrange.png
-tap HOME
 expect page Song
 wait 40
 shot song.png
-# PLAY on an empty song: its pop-up (the header checks its width)
-tap PLAY
+tap HOME
+expect page Home
 wait 40
-expect playing 0
+shot home.png
 tap EDIT
 expect page Engine
 wait 40
@@ -194,6 +186,7 @@ expect page Debug
 wait 40
 shot status.png
 # a button held alone for a second: nothing comes up, and its release does nothing
+tap SEQ
 tap SEQ
 press SEQ
 wait 1000

@@ -92,7 +92,7 @@ for smp, edits in ((20, ["", "cuts 3 add 1", "cuts 3 even 2", "cuts 3 even 32"])
     L += ["lanefill 96", "turn K1 1", "turn K2 1", "wait 60", "lanefill 0", "expect page Slices"]
 # the piano roll: a kit's and an instrument's, with notes, long ones and chords, to the ends of the range, a pattern of
 # 16 bars, step record, playing, its messages and cards
-L += ["projnew", "track 1", "tap SEQ", "expect page Steps", "hits 1 1 1 x...x...x...x...", "hits 1 1 9 ..x...x...x...x.",
+L += ["projnew", "track 1", "tap HOME", "tap SEQ", "tap SEQ", "expect page Steps", "hits 1 1 1 x...x...x...x...", "hits 1 1 9 ..x...x...x...x.",
       "wait 60", "turn SELECT 20", "wait 60", "turn SELECT -20", "wait 60", "tapkey b10", "wait 60",
       "track 2", "pat 2 1 256", "notes 2 1 1 4 100 60 64 67 71", "notes 2 1 5 200 100 48", "turn ALGO 1", "wait 60"]
 L += ["turn SELECT 40", "wait 40"] * 4 + ["turn SELECT -40", "wait 40"] * 5 + ["turn SELECT 40", "wait 40"] * 2
@@ -100,4 +100,12 @@ L += ["turn ALGO -2", "wait 60", "key 7 down", "wait 60", "turn ALGO 70", "wait 
       "tap REC", "wait 60", "tapkey 7", "wait 1600", "tap REC", "tap PLAY", "wait 400", "tap PLAY", "wait 60"]
 for b in ("SEQ", "PLAY", "REC", "OCT+", "OCT-"):
     L += [f"press {b}", "wait 1000", f"release {b}", "wait 40"]
+# the song screen: blocks long and short, MOVE stopped by a block and by the ends, the cursor to the last bar, the
+# list, playing and looping
+L += ["projnew", "track 1", "tap HOME", "tap SEQ", "expect page Song", "block 1 1 8 1", "block 1 9 2 8", "block 8 128 1 3",
+      "wait 60", "turn K3 1", "wait 60", "turn K3 -1", "wait 60", "turn K2 5", "turn ALGO 200", "wait 60", "turn SELECT 9",
+      "wait 60", "turn K3 1", "wait 60", "turn K1 -9", "wait 60", "turn K3 1", "wait 60", "turn K1 3", "tap SEL", "wait 60",
+      "row LOOP FROM HERE", "tap SEL", "wait 60", "tap SEL", "row LOOP TO HERE", "tap SEL", "wait 60", "turn ALGO -200",
+      "wait 1600", "tap PLAY", "wait 400", "tap PLAY", "wait 60", "tap SEL", "row CLEAR SONG", "tap SEL", "wait 60",
+      "tap HOME", "wait 60", "press SEQ", "wait 500", "release SEQ"]
 open(sys.argv[1], "w").write("\n".join(L) + "\n")

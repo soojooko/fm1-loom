@@ -50,8 +50,10 @@ wait 900
 param 3 lamt 64
 # a lock editor's pages leave it out; MOD's too
 tap SEQ
+tap SEQ
 press HOME
 release HOME
+tap SEQ
 tap SEQ
 expect page Steps
 key w0 down
@@ -190,6 +192,7 @@ expect zoom 16
 turn K1 1
 expect zoom 16
 tap SEQ
+tap SEQ
 tap EDIT
 tap EDIT
 expect zoom 16
@@ -198,7 +201,7 @@ param 3 1 40
 wait 1500
 listen
 where
-said slice none, start none, fine none, zoom none. stopped, tempo 120, scene 1. load a sample on the samples page
+said slice none, start none, fine none, zoom none. stopped, tempo 120. load a sample on the samples page
 expect sel 0
 shot missing.png
 spin K2 1
@@ -344,6 +347,7 @@ said OCTAVE +1
 key 2 up
 tap OCT-
 expect cuts 3 11
+tap SEQ
 tap SEQ
 tap OCT+
 wait 60

@@ -13,7 +13,7 @@ modlane 1 mst dfilt glide
 modval 1 mst dfilt 1 60 9 20
 modlane 1 2 cut glide
 modval 1 2 cut 1 40 9 100
-scenemod 1 1
+modsel 1
 expect mst.dfilt 64
 tap PLAY
 bars 0.5
@@ -88,27 +88,14 @@ expect page Filter
 spin K1 3
 wait 50
 expect par2.cut >70
-# the MOD track muted (Arrange, black key 11): the knobs' values back (the hands' here), not frozen
-tap HOME
-wait 50
-tapkey b10
-wait 100
-expect mute 1024
-expect live2.cut -1
-expect mlive.dfilt -1
-expect par2.cut >70
 bars 1
-expect live2.cut -1
-tapkey b10
-wait 100
-expect mute 0
 # back on: the lanes take their targets at their next values (bar 4: step 1 again); then "-": the knobs' again
 bars 3
 expect mlive.dfilt >30
 expect live2.cut >30
-scenemod 1 -
+modsel -
 bars 1.1
-expect smod1 0
+expect modchosen 0
 expect modpat 0
 expect live2.cut -1
 expect mlive.dfilt -1

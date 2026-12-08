@@ -22,11 +22,8 @@ pat 1 4 16
 pat 9 4 16 4
 notes 9 4 1 4 100 C3
 notes 9 4 9 4 100 F3
-scenedef 1 1 1 1 1 1 1 1 1 1
-scenemute 1 ..x.......
-scenedef 2 2 2 2 2 2 2 2 2 2
-scenedef 3 3 3 3 3 3 3 3 3 3
-scenedef 4 4 4 4 4 4 4 4 4 4
+block 1 1 8 1
+block 6 1 8 1
 projsave 1
-expect slot 1 1200 4
+expect slot 1 1200 8
 backup out:export_len.bkp

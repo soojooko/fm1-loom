@@ -1,0 +1,26 @@
+# a format 38 project (LOOM-8 0.10's: scenes and a song of slots), for the migration to the song of blocks
+# (tests/scenarios/migrate39.xy). Run by a format 38 build (13df908) with storesave: from the repository root, its
+# loom_host tests/fixtures/make_v38.xy OUT. Slot 1 holds a song; slot 2 scenes but no song
+wait 300
+bpm 97
+wait 50
+hits 1 1 1 x...x...x...x...
+hits 1 2 1 xxxx............
+notes 2 1 1 1 100 C4
+notes 2 2 3 1 90 G4
+notes 3 1 9 1 80 A3
+# scene 2: T1 plays pattern 2, T2 pattern 2; scene 3: as scene 1 with T2 muted
+scenedef 2 2 2
+scenedef 3 1 1
+scenemute 3 .x
+# the song: scene 1 two bars, scene 2 one bar, scene 3 one bar; at the end it stops
+song 1:2 2:1 3:1
+songloop 0
+projsave 1 v38_song
+projnew
+notes 3 1 9 1 80 A3
+pat 3 1 32
+notes 4 1 1 1 100 C3
+scenedef 2 1
+projsave 2 v38_scenes
+storesave tests/fixtures/store_v38.bin

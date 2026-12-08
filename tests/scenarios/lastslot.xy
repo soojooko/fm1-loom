@@ -2,7 +2,7 @@
 wait 300
 # slot 2 at 90 BPM (GLO's SAVE TO), a restart opens it
 tap HOME
-spin K1 -30
+bpm 90
 wait 50
 expect tempo 90
 tap GLO
@@ -18,7 +18,7 @@ wait 400
 expect tempo 90
 # slot 1 at 100 BPM; a restart opens slot 1
 tap HOME
-spin K1 10
+bpm 100
 tap GLO
 tap SEL
 row SAVE TO
