@@ -118,7 +118,7 @@ Same LOOM-8 patterns underneath; only the way they are entered changes.
 - MOVE: the note (a drum's hit) or block under the cursor, a step / bar a click, the cursor with it; stopped by another one on its row or by the ends; roll: stopped playback only. A note passing through a step it shares shows that step's length and velocity (the data model has one per step) and gets its own back past it; stopping there keeps the step's. Drum sounds' own velocity, chance, tricks and pitch move with the hit; parameter locks stay (they are automation).
 - Song controls: SELECT T1-T8, ALGO a bar (SEQ held: 4), clamped at the ends; PATTERN places / changes / removes (a block still at its pattern's length follows the new pattern's), BARS resizes from the start, the cursor kept on the block.
 
-**BUILT: 0.11 (2026-12-08). The user flashed it, said it works and had it committed on `song-on-seq` (not pushed, not merged into `main`: start new work from this branch).** Identity FM-1_10001100, build id 7858573D; installer `app/build/site`, way back `app/build/site-0.10`. All tests pass (157 ok, 3 skipped lines: no node / emcc); image 580,604 of 597,948 B, RAM free 1,720 B (64 B over the 1,656 kept). Projects saved by 0.11 (format 39) do not open in 0.10.
+**BUILT: 0.11 (2026-12-08). The user flashed it, said it works and had it committed on `song-on-seq` and pushed to `origin` (commit 5e54a1e; not merged into `main`: start new work from this branch). Further pushes still need their say-so.** Identity FM-1_10001100, build id 7858573D; installer `app/build/site`, way back `app/build/site-0.10`. All tests pass (157 ok, 3 skipped lines: no node / emcc); image 580,604 of 597,948 B, RAM free 1,720 B (64 B over the 1,656 kept). Projects saved by 0.11 (format 39) do not open in 0.10.
 - Since the first screenshots: SCALE moved off knob 4 into the editor's SEL list (the user), the song's SEL list (PLAY FROM TOP, LOOP FROM / TO HERE, LOOP, AT END, TEMPO, GROOVE TYPE, CLEAR SONG), the editor opens the block at the song cursor, `migrate39.xy` (fixture `store_v38.bin` from a 0.10 build), the tests converted (scene-only ones deleted).
 - HOME held + KNOB 1 on the HOME page = tempo in tenths.
 - Known limits / not done: browser export code changed but never built (no emcc); live record with EXTEND cannot grow a pattern past its block; parts of `docs/MANUAL.md` outside the song chapter and control table still describe scenes and old knobs, and `docs/img` has no new screenshots; PRESETS does nothing on the song screen; spoken hints still say "hold a button for help".
@@ -172,6 +172,15 @@ Goal 2. Scenes and the Song page go completely; patterns are placed directly on 
 8. Tests, package 0.11 (way back: `app/build/site`'s 0.10 copied to `app/build/site-0.10` first); tell the user what changed, what to try, how to go back.
 
 **Parked, not for this build unless asked:** step features on T1-T8 have no home (velocity, chance, locks, tricks, chord mode); a cheat sheet from the two removed-text docs; `docs/MANUAL.md`'s tutorial and page text, `tests/fixtures/make_*.xy` and `tools/demos/*` still use the old knobs; yes/no questions don't show their answer keys (SEL yes, HOME no); 32 tests still use `grid 1`; contextual knobs on SEQ; SEQ + SELECT to change track.
+
+## Accessibility round (started 2026-12-08, branch `ui-knob-labels` off `song-on-seq`)
+
+The user lists UI tweaks one at a time; mock up in the simulator first (copy of the project in `app/build/mock_labels/`), they pick.
+
+- **0.12 packaged 2026-12-08** (identity FM-1_10001200, build id 353E2EC8; installer `app/build/site`, way back `app/build/site-0.11`; image 580,780 B; update-path tests also run on the package itself), **flashed; the user: "much better/more readable now"** and had it committed on `ui-knob-labels` (not pushed, not merged: start new work from this branch); next version 0.13. (`tools/make_pages.py` always ends with "no app/build/emu/app.wasm" here: the browser pages are skipped, the installer is complete.)
+- **Knob labels (in 0.12):** the user chose "bigger bold, same grey" over brighter. Labels now `FONT_B` (15 px) in 58 px (`KN_LW`), 2 px clear of the screen edges; `knob_short` in `app/pages.c` shortens on screen only: KEY TRK, NEW PIT, NEW RHY, OCT DN, LOOP IN, MOD DEC, BIT RATE, HARD (names open to the user's changes). 157 tests ok, 3 skipped; image 580,772 of 597,948 B, RAM free 1,720 B.
+- "SEND TO FX II" is dead code: no button path shows FX I's old knob page (its settings are in the FX page's SEL list).
+- `app/build/tests/*.log` keeps logs of deleted tests; clear them before reading failures from them.
 
 ## Licence
 

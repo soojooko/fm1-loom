@@ -2633,16 +2633,30 @@ static void knob_large(int32_t cx, const knob_t *k, int hot, uint16_t vc)
 }
 /* normal type's knob (no panel behind it: the cells are 60 px, the content KN_W wide; the band KNB_H tall): the label's
  * top, the value's band (its 28 px centred from here) and the bar (3 px) from the band's top: gaps of about 9 px between
-* label, value and bar. 2026-12-07: the grey panel is gone, its sides' and edges' room given to the cells and the page */
-#define KN_LBL 3
+* label, value and bar. 2026-12-07: the grey panel is gone, its sides' and edges' room given to the cells and the page.
+* 2026-12-08: the labels in the bold face (15 px; was the small one), in nearly the cell's width */
+#define KN_LBL 2
 #define KN_VAL 17
 #define KN_BAR 47
-#define KN_W 54                                      /* a label's, a value's room (was 46, 48 inside a panel) */
+#define KN_LW 58                                     /* a label's room */
+#define KN_W 54                                      /* a two-line value's room (was 46, 48 inside a panel) */
 #define KN_V 50                                      /* a value's room (less than the label's: 120.0 stays at its size) */
 #define KN_BW 52                                     /* the bar's width (was 44) */
 #ifndef KN_SEP
 #define KN_SEP 1                                     /* the thin lines between the cells */
 #endif
+/* a label too wide for the bold face, or two words that would run together: its shorter form, on the screen only (the
+ * screen reader and the lists keep the parameter's own name) */
+static const char *knob_short(const char *s)
+{
+    static const char *const SHORT[][2] = {
+        {"KEYTRACK", "KEY TRK"}, {"NEW NOTE", "NEW PIT"}, {"NEW BEAT", "NEW RHY"}, {"OCT DOWN", "OCT DN"},
+        {"LOOP START", "LOOP IN"}, {"MOD DECAY", "MOD DEC"}, {"BITS/RATE", "BIT RATE"}, {"HARDNESS", "HARD"}};
+    for (uint32_t i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++)
+        if (s_eq(s, SHORT[i][0]))
+            return SHORT[i][1];
+    return s;
+}
 static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw_knobs), one strip of it */
 {
     uint32_t i;
@@ -2670,16 +2684,18 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             lb[n] = 0;
         }
         {
-            int32_t nw = text_w(&FONT_XS, lb);
-            if (nw > KN_W && s_len(lb) > 4) {        /* (capitals are wider: a few pixels over, the letters 1 px closer) */
+            const char *s = knob_short(lb);
+            int32_t nw = text_w(&FONT_B, s);
+            if (nw > KN_LW && s_len(s) > 4) {        /* (capitals are wide: a few pixels over, the letters 1 px closer) */
                 loom_track = 1;
-                nw = text_w(&FONT_XS, lb);
-                if (nw > KN_W)
+                nw = text_w(&FONT_B, s);
+                if (nw > KN_LW)
                     loom_track = 0;
             }
-            if (nw > KN_W)
-                nw = KN_W;
-            text_fit(cx - nw / 2, KN_LBL, &FONT_XS, lb, KN_W, hot ? K_TEXT : K_DIM);
+            if (nw > KN_LW)
+                nw = KN_LW;
+            text_fit(clampi(cx - nw / 2, 2, 238 - nw), KN_LBL, &FONT_B, s, KN_LW, hot ? K_TEXT : K_DIM);   /* (the
+                                                      * outer cells: 2 px clear of the glass's edges) */
             loom_track = 0;
         }
         if (upper_only(k[i].val) && text_w(&FONT_M, k[i].val) <= KN_V)   /* (clear of the cell's sides) */
