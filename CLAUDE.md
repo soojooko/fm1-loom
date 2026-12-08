@@ -2,6 +2,14 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
+## Where things stand (2026-12-08; read this first, it overrides older notes below)
+
+- **Latest version: 0.13**, flashed and working. Branch **`ui-header`**, pushed to `origin`: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
+- **Next version: 0.14.** Installer `app/build/site` holds 0.13; copy it to `app/build/site-0.13` before packaging 0.14 (older ones: `site-0.5` .. `site-0.12`).
+- **Next focus: the song and pattern editors' functionality** ("Next up" at the end of this file). The accessibility pass is paused.
+- Sizes on 0.13: image 580,332 of 597,948 B (17,616 B free); RAM free 1,752 B of which 1,656 must stay. Tests: 158 ok, 3 skipped (no node / emcc).
+- To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
+
 ## About the user
 
 - New to GitHub and the terminal. Explain things simply, in plain language, and say what a command does before running it.
@@ -35,13 +43,14 @@ export AC79_SDK=$PWD/base/.toolchain/ac79-sdk
 export JIELI_TOOLCHAIN=$PWD/base/.toolchain/jieli/toolchain
 export FM1B_OPEN_TC=$PWD/base/.toolchain/pi32v2-llvm/pi32v2-llvm-23.1.6-2-linux-x64/bin
 sh ./build.sh            # about 25 s; output app/build/loom.fwsc
-sh tests/run_tests.sh    # about 5.5 min; 161 ok, all passed
+sh tests/run_tests.sh    # about 6 min; 158 ok, 3 skipped, all passed (0.13)
 ```
 
 - From Windows, Claude runs it as `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash -s <<'EOF' ... EOF` (a heredoc on stdin; `$vars` inside `bash -c '...'` get eaten).
 - The test run skips the browser emulator and DSP-fingerprint tests (no Node/emcc; no `dsp_hash.sh save` reference yet). Before changing DSP code, run `tests/host/dsp_hash.sh save`.
 - On `/mnt/c`: `mv` of a directory can fail with "Permission denied" (Windows locking); unpack into the final folder instead. Builds were not slow.
-- Memory is tight: the build passes with exactly its 1656 B RAM spare; the image is 595,968 of 597,948 B. Any UI/font growth (goal 1) will hit these limits.
+- Memory is tight, RAM above all: 1,656 B must stay free and little more is (sizes in "Where things stand").
+- The simulator: `sh ./build.sh --host`, then `app/build/host/loom_host SCRIPT.xy OUTDIR` (screenshots with `shot`). `app/build/tests/*.log` keeps logs of deleted tests: clear them before reading failures from them.
 
 ## The device
 
@@ -52,7 +61,7 @@ sh tests/run_tests.sh    # about 5.5 min; 161 ok, all passed
 
 - **Never change the loader, the hardware layer or the memory layout**: `base/` (fm1-base, felucca-bsp), `app_end` and the other layout values in `app/fm1.toml`, the update loader. Changes belong in `app/` (UI, sequencer, project format).
 - The user's flashing steps and recovery gestures are in `FLASHING-CHECKLIST.md`. The user says they already installed m-bootloader (open bootloader, replaces M-VAVE's; hold PLAY at power-on for its recovery menu; confirmed 2026-12-06: PLAY at power-on shows its page). Never tell them to tick the m-bootloader box again, and don't suggest "Back to the stock firmware" casually: it puts M-VAVE's bootloader back and removes that safety net.
-- Before any change that moves the firmware near its limits, check the build's size lines (image 595,968 of 597,948 B; RAM spare 1,656 B). A build that fails its checks must never be offered for flashing.
+- Before any change that moves the firmware near its limits, check the build's size lines (image limit 597,948 B; RAM spare at least 1,656 B). A build that fails its checks must never be offered for flashing.
 - Changing the saved-project format (scenes to patterns): bump the project format version and add a migration for older projects, as the project's earlier `migrate*.xy` tests do.
 - Work on a git branch, not `main`. Never commit or push without asking.
 - Before the user flashes, tell them what changed, what to try first, and how to go back.
@@ -180,9 +189,21 @@ The user lists UI tweaks one at a time; mock up in the simulator first (copy of 
 - **0.12 packaged 2026-12-08** (identity FM-1_10001200, build id 353E2EC8; installer `app/build/site`, way back `app/build/site-0.11`; image 580,780 B; update-path tests also run on the package itself), **flashed; the user: "much better/more readable now"** and had it committed on `ui-knob-labels` and pushed to `origin` (commit ccc388f; not merged into `main`: start new work from this branch; further pushes still need their say-so); next version 0.13. (`tools/make_pages.py` always ends with "no app/build/emu/app.wasm" here: the browser pages are skipped, the installer is complete.)
 - **Knob labels (in 0.12):** the user chose "bigger bold, same grey" over brighter. Labels now `FONT_B` (15 px) in 58 px (`KN_LW`), 2 px clear of the screen edges; `knob_short` in `app/pages.c` shortens on screen only: KEY TRK, NEW PIT, NEW RHY, OCT DN, LOOP IN, MOD DEC, BIT RATE, HARD (names open to the user's changes). 157 tests ok, 3 skipped; image 580,772 of 597,948 B, RAM free 1,720 B.
 - "SEND TO FX II" is dead code: no button path shows FX I's old knob page (its settings are in the FX page's SEL list).
-- **Header, 0.13 (2026-12-08, branch `ui-header` off `ui-knob-labels`; flashed; the user: "Both look right" (header and battery; not said which battery states they saw, so charging / full may still want a look); committed on `ui-header`, not pushed, not merged: start new work from this branch):** identity FM-1_10001300, build id 124358D1; installer `app/build/site`, way back `app/build/site-0.12`; 158 tests ok, 3 skipped; image 580,332 B, RAM free 1,752 B; next version 0.14. Meter gone; track = bold number in its colour (CO TH F1 F2 WV MD for aux); `SEQ / STEPS / BAR 1 OF 2` capitals (section bold, rest `LFONT_S` grey; the user chose **15 px** over 19 px / narrow 21 px mock-ups, `app/build/mock_header/`); tempo bold, red while recording; unsaved = small square by the battery; battery = 5 blocks (`batt_state`/`draw_batt`, `hdr_title` in `app/pages.c`; test `header.xy`).
+- **Header, 0.13 (2026-12-08, branch `ui-header` off `ui-knob-labels`; flashed; the user: "Both look right" (header and battery; not said which battery states they saw, so charging / full may still want a look); committed on `ui-header` and pushed to `origin` (commit a6b8b7e; not merged into `main`: start new work from this branch; further pushes still need their say-so)):** identity FM-1_10001300, build id 124358D1; installer `app/build/site`, way back `app/build/site-0.12`; 158 tests ok, 3 skipped; image 580,332 B, RAM free 1,752 B; next version 0.14. Meter gone; track = bold number in its colour (CO TH F1 F2 WV MD for aux); `SEQ / STEPS / BAR 1 OF 2` capitals (section bold, rest `LFONT_S` grey; the user chose **15 px** over 19 px / narrow 21 px mock-ups, `app/build/mock_header/`); tempo bold, red while recording; unsaved = small square by the battery; battery = 5 blocks (`batt_state`/`draw_batt`, `hdr_title` in `app/pages.c`; test `header.xy`).
   - The user OK'd switching on fm1-base's `APP_BATTERY_RAW` (`app/app.h`): `plat_battery_raw` / `plat_battery_charging` (P33 power registers, **not measured on an FM-1**). Blocks at raw 531/551/571/591; green when state 2 (top block held back); state 1 and 0 show the level white. **To check on the device:** unplugged level sensible; part-drained and plugged in shows green (if white, the charger flag does not work on the FM-1); full shows 5 white.
 - `app/build/tests/*.log` keeps logs of deleted tests; clear them before reading failures from them.
+
+## Next up: the song and pattern editors (the user, 2026-12-08)
+
+The user will say what they want in the new session; nothing is specified or agreed yet. **Do not build from the lists below without being asked.**
+
+- Standing direction: the two screens are one family; keep their controls and look unified (see "Song on SEQ").
+- How the user likes to work: simulator mock-ups first when it is visual, they pick, then build, test and package; they flash; commit and push only when they say.
+- Code: drawing `draw_song`, `draw_roll`, `view_follow`, `roll_find`, `seq_alt` in `app/pages.c`; controls `roll_*` in `app/ui.c` (undo: `U_ARR`); playing `arr_apply`, `song_wrap`, `seq_start_song`, `seq_start_block` in `app/seq/seq.c`; data `app/seq/pattern.h`; migration `song_from_scenes` in `app/project.c`. Tests: `songscreen.xy`, `movenotes.xy`, `pianoroll.xy`, `pianoscroll.xy`, `header.xy`, `migrate39.xy`.
+- Known gaps, from the notes above: no copy / paste / duplicate / delete or moving blocks between tracks; step features (velocity, chance, locks, tricks, chord mode) have no home on T1-T8 (about 30 tests still use `grid 1` for them); the song screen's SEQ-held knobs and knob 4 are empty; PRESETS does nothing on the song screen; live record with EXTEND cannot grow a pattern past its block; CO / TH / MD / WEAVE have no rows in the song; SEQ + SELECT to change track was only floated.
+- A change to what a project saves needs a format bump and a migration (format is 39).
+
+**Left for the next accessibility pass** (seen, not asked for): small 12 px text on the grids (block names, bar numbers, drum and note names); faint grid lines and black-key rows; the 1 px cursor; black text on dimmed blocks; PATTERN sits very close to LENGTH on the roll.
 
 ## Licence
 
