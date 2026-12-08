@@ -115,7 +115,7 @@ expect songpos 8
 bars 1
 expect songpos 8
 tap PLAY
-# SCALE is a row of the editor's list (knob 4 is free); the held knobs are listed too, MOVE is not
+# SCALE is a row of the editor's list (knob 4 is free); QUANT, GATE and SHAPE too, MOVE is not
 tap SEL
 rowval SCALE = 1
 row SCALE
@@ -124,6 +124,14 @@ rowval SCALE = 2
 turn ALGO -1
 norow MOVE
 norow GROOVE
+rowval QUANT = 100
+rowval SHAPE = 0
+rowval GATE = 50%
+row GATE
+turn ALGO 1
+rowval GATE = 51%
+turn ALGO -1
+rowval GATE = 50%
 tap SEL
 expect page Steps
 # HOME held and KNOB 1 on HOME: the tempo's tenths

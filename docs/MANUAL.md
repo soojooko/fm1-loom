@@ -206,7 +206,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
 | **HOME** | Opens its page, which is empty for now. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob puts it back to its default. On the HOME page, held with **KNOB 1**, it sets the tempo in tenths. |
-| **SEQ** | Opens [the song](#the-song). Press it again for the pattern editor: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). On the MOD track, it opens Lanes. Held on the editor, the knobs are QUANT, GATE and SHAPE (KNOB 4), the keys play without writing, and **ALGORITHM** moves the playhead a bar. |
+| **SEQ** | Opens [the song](#the-song). Press it again for the pattern editor: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). On the MOD track, it opens Lanes. Held on the editor, the keys play without writing, and **ALGORITHM** moves the playhead a bar. |
 | **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Play (mode, glide, bend and octave) and page 3 is Play 2 (group, low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs. Lace has Exciter there, and tartan has Voices. Play and Play 2 come next. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Play 2. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
 | **ENV** | Opens Envelope, then Filter, then the filter's envelope. Acid has only Envelope and Filter, and a MIDI track has none. On a drum track, the pages are the key's Envelope (attack, hold, decay, delay) and Filter, then Kit env (delay, attack, random, length) and Kit filter. |
 | **FX** | Opens Insert 1, then Insert 2, which hold the track's two effects. Next come Sends, where you set the track's sends to FX I and FX II, and then Throws. The two send effects themselves are on **GLO**. |
@@ -383,7 +383,7 @@ envelope, and **FX** has Insert 1, Insert 2 and the sends. A knob shows "–" wh
 values show in red. Turn a knob to lock its value on the step, and let go of the step to go back. A lock lasts
 until the next step that plays without one, and that step plays the knob's own value again.
 
-To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on the held steps. With no step held, it clears the knob's motion and locks in the whole pattern. To clear all of a held step's locks, press **SEL** and choose CLEAR LOCKS. A drum step keeps its pitch. While you record, any knob you turn writes locks on the steps as they play. Use the SHAPE knob on Steps 2 to turn a track's locks into a line, where each lock holds until the next one and moves toward it.
+To clear locks, hold **SEL** and turn a knob. This clears that knob's locks on the held steps. With no step held, it clears the knob's motion and locks in the whole pattern. To clear all of a held step's locks, press **SEL** and choose CLEAR LOCKS. A drum step keeps its pitch. While you record, any knob you turn writes locks on the steps as they play. Use SHAPE, in the editor's **SEL** list, to turn a track's locks into a line, where each lock holds until the next one and moves toward it.
 
 <img src="img/screen-lock.png" width="240" alt="Step 1 held with ENV&#x27;s filter page: the cutoff locked at 481 Hz in red; the other knobs show a dash, unlocked" title="A lock">
 
@@ -393,7 +393,7 @@ With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2
 
 <img src="img/screen-list.png" width="240" alt="SEL on Steps: the pattern's actions (copy to empty, copy, clear, rotate, shift notes, double), then the bar's (copy, clear, duplicate)" title="The Steps list">
 
-Turn **SELECT** for the second page of knobs, Steps 2. The steps stay on screen and the keys work as on Steps. Turn **KNOB 1** (QUANT) to set the quantize for live recording, **KNOB 2** (GATE) to set the note length of steps that have none of their own, as a percentage of a step, and **KNOB 4** (SHAPE) to smooth the pattern's locks into ramps.
+The editor's **SEL** list has three more settings for the pattern. QUANT sets how far notes you record live are pulled onto the steps (it is also on **KNOB 3** while you hold **REC**). GATE sets the length of notes that have none of their own, as a percentage of a step. SHAPE smooths the pattern's locks into ramps.
 
 Press **SEL** on either page for the actions. The pattern's actions come first, then the bar's, then the two pages' knobs. A row with a ▸ is a choice. Turn **ALGORITHM** to choose it, and press **SEL** to do it.
 
@@ -1125,7 +1125,7 @@ While a stretch loops, a line over the bar numbers marks it.
 
 **The pattern editor** opens the block under the cursor. **PLAY** there loops that block, with the other tracks playing
 what they have at those bars. Its knobs are PATTERN, LENGTH and MOVE: MOVE takes the note (or drum hit) under the
-playhead along its row, while stopped. SCALE is in the **SEL** list. Hold **SEQ** for QUANT, GATE and SHAPE (KNOB 4).
+playhead along its row, while stopped. SCALE is in the **SEL** list. QUANT, GATE and SHAPE are in the **SEL** list too.
 PATTERN here chooses what you edit; it never changes the song.
 
 The conductor, throws, WEAVE and MOD tracks have no row in the song. Each plays the pattern chosen on its own page.
@@ -1421,10 +1421,9 @@ Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the
 | --- | --- | --- | --- | --- | --- | --- |
 | HOME | Arrange | tempo | groove | amount | the track's pattern | white: scenes (OCT: 17 to 32), black: the scene's note mutes (hold a kit's: white 1-11 are its sounds); SEL: copy, paste and clear scene, randomize sounds, all notes off |
 | HOME, SELECT | Song | slot | scene | bars | at end | white: add a scene (OCT: 17 to 32) |
-| SEQ | Steps | pattern | length | scale | groove | white: steps, black: sound (drums); SEQ held: a keyboard |
+| SEQ | Steps | pattern | length | scale | | white: steps, black: sound (drums); SEQ held: a keyboard |
 | SEQ, a step held | Steps | velocity | length | chance | pitch | white: length or more steps, black: sounds; PRESETS: the step's sound shown (drums: velocity, chance and tricks are its) |
 | SEQ, a step held + ARP | Steps | trick 1 | its value | trick 2 | its value | PRESETS: the step's sound shown (drums) |
-| SEQ, SELECT | Steps 2 | quant | gate | groove | shape | (the steps, as on Steps) |
 | SEQ (MOD) | Lanes | the scene's MOD pattern | length | scale | the value on the step held, or the step tapped last (REC held while playing: the knob itself, written as it moves) | white: steps (tap: a value or none; hold + KNOB 4: its value), OCT: bars; ALGO: the lane; PRESETS: the lane's shape; SEL: the lanes (SEL chooses one), this lane (SHAPE, its target, LEARN TARGET, remove, clear), a new lane, LEARN |
 | EDIT | Engine | the engine's four | | | | play |
 | EDIT, SELECT | Play | mode | porta | bend | octave | play |

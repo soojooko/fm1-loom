@@ -2251,8 +2251,9 @@ static void sl_knobs(knob_t *k)
     num_s(1u << ui.sl_zoom, s_cat(t, "x"));
     kv(&k[3], NM[3], t, ui.sl_zoom, SL_ZOOM);
 }
-/* SEQ held on its pages: their knobs' other set (the pattern editor: QUANT, GATE, -, SHAPE; the song: none
- * yet). It comes after a moment, so a tap does not flash it, or at once when the hold is used */
+/* SEQ held on its pages: no knobs, on the song and the pattern editor alike (kept free for editing features;
+ * QUANT, GATE and SHAPE are rows of the editor's SEL list, QUANT on REC held too). They go after a moment, so a tap
+ * does not flash it, or at once when the hold is used */
 #define SEQ_ALT_MS 300u
 static int seq_alt(void)
 {
@@ -2287,7 +2288,7 @@ static void page_knobs(knob_t *k)
         return;
     }
     if (seq_alt())
-        p = steps_page(p) ? P_BAR : P_ARRANGE;
+        p = P_ARRANGE;                               /* (none) */
     if (steps_page(p) && ui.trickpg && is_seqt(trk)) {
         comp_knobs(k);
         return;
@@ -3778,7 +3779,7 @@ static void list_build(void)
             }
             list_page_section(keep);
         }
-        else if (steps_page(keep)) {                 /* the editor's knobs, then the ones SEQ held gives */
+        else if (steps_page(keep)) {                 /* the editor's knobs, then QUANT, GATE, SHAPE (P_BAR's) */
             list_page_knobs(P_STEPS, roll_page() ? 3u : 15u);   /* (not MOVE) */
             list_page_knobs(P_BAR, 15u);
         }

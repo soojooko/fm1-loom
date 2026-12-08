@@ -3439,11 +3439,8 @@ static void knob_do(int k, int32_t e)
         step_knob(k, e);
         return;
     }
-    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG)) {   /* SEQ held: the other set */
-        if (steps_page(ui.page))
-            bar_knob(k, e);
+    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG))   /* SEQ held: no knobs yet */
         return;
-    }
     if (ui.page == P_MOD) {
         mod_knob(k, e);
         return;

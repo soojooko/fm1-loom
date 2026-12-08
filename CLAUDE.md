@@ -4,12 +4,18 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (2026-12-08; read this first, it overrides older notes below)
 
-- **Latest version: 0.14**, flashed and working. Branch **`song-groove`**, pushed to `origin`: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
-- **Next version: 0.15.** Installer `app/build/site` holds 0.14; copy it to `app/build/site-0.14` before packaging 0.15 (older ones: `site-0.5` .. `site-0.13`).
+- **Latest version: 0.15**, flashed and working. Branch **`seq-hold-free`**: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
+- **Next version: 0.16.** Installer `app/build/site` holds 0.15; copy it to `app/build/site-0.15` before packaging 0.16 (older ones: `site-0.5` .. `site-0.14`).
 - **Next focus: the song and pattern editors' functionality** ("Next up" at the end of this file). The accessibility pass is paused.
 - Saved projects are **format 40** (older notes below that say 39 are out of date).
-- Sizes on 0.14: image 580,360 of 597,948 B (17,588 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
+- Sizes on 0.15: image 580,328 of 597,948 B (17,620 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
+
+## SEQ-hold knobs freed (the user, 2026-12-08; version 0.15, branch `seq-hold-free` off `song-groove`)
+
+- After having them explained, the user chose: nothing on the knobs while SEQ is held (song and pattern editor alike, all four free for future editing features); QUANT on REC held (knob 3) and in the editor's SEL list; GATE and SHAPE in that SEL list.
+- **Built as 0.15; the user flashed it: "working as expected" and had it committed on `seq-hold-free`; not pushed** (identity FM-1_10001500, build id 84A937F9; installer `app/build/site`, way back `app/build/site-0.14`). All tests pass (3 skipped lines: no node / emcc); image 580,328 of 597,948 B, RAM free 1,720 B. No project format change (still 40).
+- `P_BAR` and `bar_knob` stay: the SEL list's three rows are made from them. Older notes that say "SEQ held: QUANT, GATE, GROOVE, SHAPE" are out of date.
 
 ## One groove for the song (the user, 2026-12-08; version 0.14, branch `song-groove` off `ui-header`)
 
