@@ -573,6 +573,8 @@ int app_expect(const char *what, int *got)
         *got = seq.send_notes;
     else if (!strcmp(what, "clock"))                /* Setup's CLOCK: SEQ_CLK_* (0 internal, 1 send, 2 receive) */
         *got = seq.clock;
+    else if (!strcmp(what, "battblocks"))           /* the header's battery: blocks lit, + 8 charging */
+        *got = batt_state();
     else if (!strcmp(what, "rollpos"))              /* the piano roll's playhead, from 1 */
         *got = roll_at(sel_trk()) + 1;
     else if (!strcmp(what, "rollfirst"))            /* the first step its grid shows, from 1 */
@@ -1571,6 +1573,10 @@ static int song_cmd(const char *cmd)
             printf("LIST\t%s\t%s\t%s\t%s\t%s\n", page_name_of(ui.page, sel_trk()), KIND[k % 6],
                    k == LK_PICK ? (set ? "setting" : "choice") : "", lst.row[i].name, lst.row[i].val);
         }
+    } else if (!strcmp(cmd, "batt") && n > 2) {     /* batt RAW CHG: the battery's reading and the charger's state
+                                                     * as the header sees them (-1 -1: the simulator's own) */
+        host_batt_raw = atoi(w[1]);
+        host_batt_chg = atoi(w[2]);
     } else if (!strcmp(cmd, "grid")) {              /* grid 0|1: T1-T8's SEQ pages as the old grid of steps (1: the
                                                      * tests from before the piano roll) or the piano roll (0) */
         host_grid = (uint8_t)(n > 1 && atoi(w[1]) != 0);

@@ -1178,7 +1178,7 @@ static void tempo_text(char *t)                      /* "120.0" */
     num_s(proj.tempo_x10 % 10u, e);
 }
 /* the engine's meters (eng_peak, the loudest since the last look), taken once a frame for everything that reads them:
- * the header's meter, the Mix page, the engine pictures */
+ * the Mix page, the engine pictures */
 static uint16_t ui_peak[NALLTRK];
 static uint8_t ui_ghost[NTRK];                   /* (eng_ghost, taken with the meters) */
 static void meters_take(void)
@@ -1193,63 +1193,75 @@ static void meters_take(void)
     }
 }
 static float lin_db(float g);
-/* the header's meter, before the track's pill: what the track plays now (its level after the fader, falling 24 dB
- * a second, -45 to -9 dB: activity more than level; the aux tracks make no sound: what they do now lights it). 0 .. HM_H pixels */
-#define HM_H 17
-static int hdr_meter(int trk)
+/* the battery, at the header's right: five blocks of 3 px, filled from the foot (2026-12-08; the platform's raw
+ * reading and charger flag, app.h APP_BATTERY_RAW: whether 5 V is there and the chip's charger runs is the SDK's
+ * registers, not yet measured on an FM-1). White; charging green; one block left, red. Charging stops short of the top
+ * block (the voltage reads high on the charger): full, all white, is when the charger stops */
+#define BATT_W 12
+#define BATT_H 19
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+static int host_batt_raw = -1, host_batt_chg = -1;   /* the simulator's "batt RAW CHG" (-1: the platform's) */
+#else
+#define host_batt_raw (-1)
+#define host_batt_chg (-1)
+#endif
+static int batt_state(void)                          /* the blocks lit, 1..5, | 8 charging; -1 not read yet */
 {
-    static float db = -60.0f;
-    static uint32_t last;
-    uint32_t now = plat_ms(), dt = now - last;
-    float v;
-    last = now;
-    if (trk >= NTRK && !is_fx(trk)) {            /* COND, THROW: a step with something on it, playing; WEAVE: a
-                                                  * track weaving */
-        const step_t *st;
-        if (trk == AUX_WEAVE)
-            return (seq.wv_live | (playing() ? seq.wv_rec : 0)) ? HM_H : 0;
-        if (!playing() || trk >= NSEQT)
-            return 0;
-        st = pat_st(&pats, tpat(trk), eng_step[trk] % NSTEP);
-        return step_empty(st) ? 0 : HM_H;
-    }
-    v = lin_db((float)ui_peak[trk] * (1.0f / 16383.5f));
-    db = fm_maxf(v, db - (float)(dt > 1000u ? 1000u : dt) * 0.024f);
-    if (db <= -45.0f)
-        return 0;
-    return 1 + (int)((fm_minf(db, -9.0f) + 45.0f) * (float)(HM_H - 1) / 36.0f);
+    static const int16_t AT[4] = {531, 551, 571, 591};   /* (plat.h: the platform's own bars at 531, 561, 591) */
+    static int8_t n;
+    const int r = host_batt_raw >= 0 ? host_batt_raw : (int)plat_battery_raw();
+    const int chg = (host_batt_chg >= 0 ? host_batt_chg : plat_battery_charging()) == 2;
+    if (r <= 0)
+        return -1;
+    if (!n)
+        for (n = 1; n < 5 && r >= AT[n - 1]; n++)
+            ;
+    while (n < 5 && r >= AT[n - 1] + 4)              /* (a block moves once the reading is 4 past its threshold) */
+        n++;
+    while (n > 1 && r < AT[n - 2] - 4)
+        n--;
+    return chg ? (n > 4 ? 4 : n) | 8 : n;
 }
-/* the battery, small and upright at the header's right (plat_battery): three bars from the foot, red at one or none;
- * a USB host powering the FM-1, a bolt instead. 7 wide; -1 (not read yet): nothing */
-#define BATT_W (LARGE ? 10 : 7)                 /* (large type: half as big again, rows 3..25) */
-static void draw_batt(int32_t x, int b)
+static void draw_batt(int32_t x, int32_t y, int st)
 {
-    uint16_t c = b >= 0 && b <= 1 ? K_REC : K_DIM;
-    if (LARGE) {                                     /* the nub, the body 20 px, three bars 4 px; charging: the bolt */
-        cv_round(x + 3, 3, 4, 3, 0, c);
-        cv_round(x, 6, BATT_W, 20, 2, c);
-        cv_round(x + 1, 7, BATT_W - 2, 18, 1, K_BG);
-        if (b == 4) {
-            cv_linef((float)x + 6.4f, 9.0f, (float)x + 2.6f, 16.5f, K_TEXT, 1.6f);
-            cv_linef((float)x + 2.6f, 16.5f, (float)x + 6.4f, 13.5f, K_TEXT, 1.6f);
-            cv_linef((float)x + 6.4f, 13.5f, (float)x + 2.3f, 23.0f, K_TEXT, 1.6f);
-            return;
+    const int n = st & 7;
+    const uint16_t on = st & 8 ? RGB(131, 255, 151) : n == 1 ? K_REC : RGB(255, 255, 255);
+    for (int i = 0; i < 5; i++)
+        cv_rect(x, y + i * 4, BATT_W, 3, 4 - i < n ? on : RGB(81, 81, 81));
+}
+static void s_upper(char *d, const char *s, uint32_t size)
+{
+    uint32_t n = 0;
+    for (; s[n] && n < size - 1u; n++)
+        d[n] = (char)(s[n] >= 'a' && s[n] <= 'z' ? s[n] - 32 : s[n]);
+    d[n] = 0;
+}
+/* the header's title, room px from x: SECTION in bold, / PAGE grey, and on SEQ's pages / BAR n (OF m); the same word
+ * twice only once (HOME, LFO); the bar too long: without "BAR", then not at all */
+static void hdr_title(int32_t x, int32_t room, int bar)
+{
+    const int32_t y = cap_y(0, HDR_H, &LFONT_B), end = x + room, gap = 3, sl = text_w(&LFONT_S, "/") + 2 * gap;
+    const char *sec = BTN_LABEL[PAGE_BTN[page_group(ui.page)].btn];
+    char name[24], b[20];
+    s_upper(name, lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices")
+                                     : page_name_of(ui.page, sel_trk()), sizeof name);
+    x = cv_text(x, y, &LFONT_B, sec, K_TEXT);
+    if (!s_eq(sec, name)) {
+        cv_text(x + gap, y, &LFONT_S, "/", K_DIM);
+        x = text_fit(x + sl, y, &LFONT_S, name, end - x - sl, K_DIM);
+    }
+    if (bar) {
+        char *e = num_s((uint32_t)bar & 255u, s_cat(b, "BAR "));
+        const char *s = b;
+        if (bar >> 8)
+            num_s((uint32_t)bar >> 8, s_cat(e, " OF "));
+        if (x + sl + text_w(&LFONT_S, s) > end)
+            s += 4;
+        if (x + sl + text_w(&LFONT_S, s) <= end) {
+            cv_text(x + gap, y, &LFONT_S, "/", K_DIM);
+            cv_text(x + sl, y, &LFONT_S, s, K_DIM);
         }
-        for (int i = 0; i < b && i < 3; i++)
-            cv_rect(x + 2, 20 - i * 6, BATT_W - 4, 4, b <= 1 ? K_REC : K_TEXT);
-        return;
     }
-    cv_round(x + 2, 3, 3, 2, 0, c);              /* the nub; all of it rows 3..17, by the tempo's digits (6..16) */
-    cv_round(x, 5, BATT_W, 13, 1, c);
-    cv_round(x + 1, 6, BATT_W - 2, 11, 0, K_BG);
-    if (b == 4) {
-        cv_linef((float)x + 4.3f, 7.0f, (float)x + 1.7f, 12.0f, K_TEXT, 1.2f);   /* (about column x + 3, the middle) */
-        cv_linef((float)x + 1.7f, 12.0f, (float)x + 4.3f, 10.0f, K_TEXT, 1.2f);
-        cv_linef((float)x + 4.3f, 10.0f, (float)x + 1.5f, 16.0f, K_TEXT, 1.2f);
-        return;
-    }
-    for (int i = 0; i < b && i < 3; i++)
-        cv_rect(x + 2, 14 - i * 3, BATT_W - 4, 2, b <= 1 ? K_REC : K_TEXT);
 }
 #ifdef PLAT_HOST
 static int msg_too_wide;                         /* hints and messages that did not fit (the host fails on them) */
@@ -1268,12 +1280,12 @@ static void hdr_cut_(const felucca_font_t *f, const char *s, int32_t room)   /* 
 static void draw_header(void)
 {
     char t[40];
-    int mh = 0;
+    const int batt = batt_state();
     int msg = plat_ms() < ui.msg_until, rec = recording(), ext = seq.ext, ask = ui.ask, cnt = seq.count_in;
     int pk = BT_PASSKEY();                     /* a pairing's code, waiting to be typed on the phone */
     uint32_t h = hash_u(2166136261u + (uint32_t)(pk + 1) + ((uint32_t)lst.bt << 24), ui.page | (uint32_t)msg << 8 | (uint32_t)ui.dirty << 9 | (uint32_t)rec << 11 |
                                          (uint32_t)ext << 12 | (uint32_t)ask << 14 | (uint32_t)proj.tempo_x10 << 16);
-    h = hash_u(h, (uint32_t)(plat_battery() + 1));
+    h = hash_u(h, (uint32_t)(batt + 1));
     h = hash_u(h, (uint32_t)cnt | (uint32_t)playing() << 8 | (uint32_t)is_drum(sel_trk()) << 9 |
                       (uint32_t)page_trk(ui.page) << 10 | (uint32_t)trk_ink(page_trk(ui.page)) << 16);
     h = hash_u(h, (uint32_t)seq.rec_wait << 8);
@@ -1282,9 +1294,6 @@ static void draw_header(void)
     if (ask)
         h = hash_s(h, ui.ask_q);
     meters_take();
-    if (((ui.page >= P_SONG && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE) && ui.page != P_THROWS)
-        mh = hdr_meter(page_trk(ui.page));
-    h = hash_u(h, (uint32_t)mh);
     int bar = 0;                                     /* the piano roll: the bar shown and how many, + 1 each (0: not it) */
     if (roll_page() && !LARGE && !lst.open)
         bar = (roll_at(sel_trk()) / 16 + 1) | (tp_len(tpat(sel_trk())) + 15) / 16 << 8;
@@ -1363,81 +1372,30 @@ static void draw_header(void)
     } else if (seq.rec_wait && playing()) {      /* recording on the first note: waiting for it */
         cv_text(8, 4, &FONT_B, "Play a note", K_TEXT);
         cv_round(222, 8, 9, 9, 4, K_REC);
-    } else {
-        int32_t r = 232, x = 8, py = LARGE ? 3 : 4, ph = LARGE ? 24 : 17;   /* (large type: taller pills, 30 px) */
-        const char *bn = BTN_LABEL[PAGE_BTN[page_group(ui.page)].btn];
-        const char *pn = lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk());
-        int32_t w = text_w(&FONT_XS, bn) + 6;
+    } else {   /* (2026-12-08) the track's number in its ink; SECTION / PAGE / BAR; the tempo (recording: red); the
+                * battery, an unsaved change a small square beside it */
+        const int32_t y = cap_y(0, HDR_H, &LFONT_B);
+        int32_t r = 236 - BATT_W, x = 4;
         if (((ui.page >= P_SONG && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD) &&
-            ui.page != P_THROWS) {                   /* a track's page (the MOD track's: its own pill) */
-            int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
-            const char *tn = ui.page == P_MOD ? "MOD" : TRACK_NAME[pt];
-            int32_t tw = text_w(&FONT_XS, tn) + 10;
-            cv_round(x, py, 5, ph, 2, K_PANEL);      /* the meter's well, then its level from the foot */
-            if (mh)
-                cv_round(x, py + ph - mh * ph / HM_H, 5, mh * ph / HM_H, 2, trk_ink(pt));
-            x += 9;
-            cv_round(x, py, tw, ph, ph / 2, trk_ink(pt));
-            cv_text(x + 5, cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, tn, K_BG);
-            x += tw + 5;
+            ui.page != P_THROWS) {                   /* a track's page (the other tracks: two letters) */
+            static const char *const AUX[NALLTRK - NTRK] = {"CO", "TH", "F1", "F2", "WV"};
+            const int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
+            if (pt < NTRK)
+                num_s((uint32_t)pt + 1u, t);
+            x = cv_text(x, y, &LFONT_B, ui.page == P_MOD ? "MD" : pt < NTRK ? t : AUX[pt - NTRK], trk_ink(pt)) + 8;
         }
-        int32_t end;                                 /* (where the tempo starts, 8 px before it) */
-        if (ext)
-            s_cat(t, "ext");
-        else
+        if (batt >= 0)
+            draw_batt(r, (HDR_H - BATT_H) / 2, batt);
+        if (ui.dirty)
+            cv_rect(r - 5, 2, 3, 3, K_DIM);
+        if (ext) {
+            t[0] = 0;
+            s_cat(t, "EXT");
+        } else
             tempo_text(t);
-        end = r - (plat_battery() >= 0 ? BATT_W + 5 : 0) - text_w(&FONT_S, t) - 8;
-        if (LARGE)
-            w += 4;
-        /* large type: the button's pill gives way when the page's name would not fit even a size down */
-        if (!LARGE || x + w + 6 + text_w(&LFONT_B, pn) <= end) {
-            cv_round(x, py, w, ph, 3, K_DIM);
-            cv_round(x + 1, py + 1, w - 2, ph - 2, 2, K_BG);
-            cv_text(x + (LARGE ? 5 : 3), cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, bn, K_DIM);
-            x += w + 6;
-        }
-        {   /* the page's name (large type: a size down when it would meet the tempo, the battery) */
-            const felucca_font_t *nf = &FONT_B;
-            if (LARGE) {
-                int32_t room = end - x - (rec ? 16 : 0);
-                if (text_w(nf, pn) > room)
-                    nf = &LFONT_B;
-                if (text_w(nf, pn) > room) {         /* (still too long: as far as it goes) */
-                    x = text_fit(x, cap_y(0, HDR_H, nf), nf, pn, room, K_TEXT);
-                    nf = 0;
-                }
-            }
-            if (nf)
-                x = cv_text(x, cap_y(0, HDR_H, nf), nf, pn, K_TEXT);   /* (pn: page_name_of) */
-        }
-        if (plat_battery() >= 0) {               /* the battery at the right, by the tempo */
-            r -= BATT_W;
-            draw_batt(r, plat_battery());
-            r -= 5;
-        }
-        r -= text_w(&FONT_S, t);
-        cv_text(r, cap_y(0, HDR_H, &FONT_S), &FONT_S, t, K_TEXT);
-        r -= 6;
-        if (rec) {
-            r -= 10;
-            cv_round(r, HDR_H / 2 - 4, 9, 9, 4, K_REC);
-            r -= 6;
-        }
-        if (bar) {                                   /* "bar 1 of 4" (before "unsaved": it gives way) */
-            char b[16];
-            char *be = num_s((uint32_t)bar & 255u, s_cat(b, "bar "));
-            if (bar >> 8)
-                num_s((uint32_t)bar >> 8, s_cat(be, " of "));
-            if (r - text_w(&FONT_XS, b) >= x + 6) {
-                r -= text_w(&FONT_XS, b);
-                cv_text(r, 5, &FONT_XS, b, K_DIM);
-                r -= 6;
-            }
-        }
-        if (ui.dirty && LARGE && r - 8 >= x + 4)    /* large type: unsaved, a dot */
-            cv_round(r - 7, HDR_H / 2 - 3, 7, 7, 3, K_DIM);
-        else if (ui.dirty && r - text_w(&FONT_XS, "unsaved") >= x + 6)   /* (where it fits: a long name before it) */
-            cv_text(r - text_w(&FONT_XS, "unsaved"), 5, &FONT_XS, "unsaved", K_DIM);
+        r -= 8 + text_w(&LFONT_B, t);
+        cv_text(r, y, &LFONT_B, t, rec ? K_REC : K_TEXT);
+        hdr_title(x, r - 8 - x, bar);
     }
     cv_blit(0, 0);
 }
@@ -2677,12 +2635,7 @@ static void knobs_paint(const knob_t *k, int now_touch)   /* the knob band (draw
             knob_large(cx, &k[i], hot, vc);
             continue;
         }
-        {   /* the label in capitals */
-            uint32_t n = 0;
-            for (; k[i].name[n] && n < sizeof lb - 1u; n++)
-                lb[n] = (char)(k[i].name[n] >= 'a' && k[i].name[n] <= 'z' ? k[i].name[n] - 32 : k[i].name[n]);
-            lb[n] = 0;
-        }
+        s_upper(lb, k[i].name, sizeof lb);           /* (the label in capitals) */
         {
             const char *s = knob_short(lb);
             int32_t nw = text_w(&FONT_B, s);

@@ -1,0 +1,71 @@
+# The header (2026-12-08): the track's number, SECTION / PAGE / BAR, the tempo, five battery blocks.
+wait 300
+track 2
+tap SEQ
+expect page Song
+wait 60
+shot song.png
+pat 2 1 32
+tap SEQ
+expect page Steps
+wait 400
+shot steps.png
+# the battery from the raw reading: a block a threshold (531, 551, 571, 591), moving once 4 past it
+batt 620 0
+wait 40
+expect battblocks 5
+batt 575 0
+wait 40
+expect battblocks 4
+batt 589 0
+wait 40
+expect battblocks 4
+batt 595 0
+wait 40
+expect battblocks 5
+batt 560 0
+wait 40
+expect battblocks 3
+wait 40
+shot part.png
+batt 520 0
+wait 40
+expect battblocks 1
+wait 40
+shot low.png
+# charging (the charger's state 2): green, never the top block, however high the voltage reads
+batt 560 2
+wait 40
+expect battblocks 11
+wait 40
+shot charging.png
+batt 620 2
+wait 40
+expect battblocks 12
+# 5 V there and the charger stopped (state 1): full, white
+batt 620 1
+wait 40
+expect battblocks 5
+wait 40
+shot full.png
+# not read yet: no blocks
+batt 0 0
+wait 40
+expect battblocks -1
+batt -1 -1
+# the longest names, and a bar too long for the row
+pat 2 1 256
+wait 60
+shot bar16.png
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 80
+shot master.png
+tap HOME
+expect page Home
+wait 60
+shot home.png

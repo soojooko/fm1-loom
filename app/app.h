@@ -17,6 +17,8 @@
                                          * time, which ran fm1-base's ring dry (holds in a recording; base/device/unity.c) */
 #define APP_CANVAS_PX (240u * 60u)      /* half the main band (240 x 120): taller bands draw in strips (pages.c
                                          * strip_begin), 28.8 KB of RAM back (2026-11-23) */
+#define APP_BATTERY_RAW                 /* the battery's raw reading and the charger's state (plat_battery_raw,
+                                         * plat_battery_charging), for the header's five blocks (pages.c batt_state) */
 #define APP_SYS_TEXT                    /* fm1-base's own screens (crash, update, restore, calibration) in LOOM-8's faces:
                                          * gfx_loom.c app_sys_*; fm1-base's are then not linked (18 KB) */
 

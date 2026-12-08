@@ -232,11 +232,11 @@ From top to bottom, the screen has five parts.
 
 <img src="img/screen-beat.png" width="240" alt="The Steps page stopped: the header with the page and tempo, the line of what a step press writes and the bars, the 16 cells, the tag line, the knob strip and the two hint lines" title="The Steps page">
 
-- **The header** shows the page's button and name, then the tempo with the battery beside it. The battery turns
-  red when it is low, and it shows a bolt while a computer powers the FM-1. A red dot appears while you record,
-  and "unsaved" appears when the project has changes you haven't saved. On a track's pages, the track's pill comes
-  first. A small meter before it shows what the track is playing right now, so you can tell its notes from the
-  other tracks'. Messages and questions cover the header for a moment.
+- **The header** shows, on a track's pages, the track's number in its color (CO, TH, F1, F2, WV or MD for the
+  other tracks). Then come the page's button and name, such as SEQ / SONG / BAR 1 or SEQ / STEPS / BAR 1 OF 2,
+  then the tempo, which turns red while you record. At the right, five blocks show the battery. The last block
+  turns red when it is low, and the blocks are green while it charges. A small gray square beside them means the
+  project has changes you haven't saved. Messages and questions cover the header for a moment.
 - **The middle** is the page itself.
 - **The tag line** tells you where you are. It names the track and its engine, the pattern and the scene, such as
   "T3 knit › P2 › S1". The dots on the right show which of the button's pages you're on.
@@ -1386,7 +1386,7 @@ came in over MIDI isn't sent back.
 
 When you turn the FM-1 on, LOOM-8 opens the project you saved or loaded last. It saves by itself three seconds
 after your last change, but only once it is stopped and silent, because writing to the flash would cut the sound.
-Until it saves, the header says "unsaved" and **SAVE** lights. Press **SAVE** to save at once.
+Until it saves, the header shows a small gray square beside the battery and **SAVE** lights. Press **SAVE** to save at once.
 
 To save to another slot, hold **SAVE** and press white key 1 to 3. You can also choose SAVE TO on **GLO**'s **SEL** list and turn **ALGORITHM** to the slot. If the slot holds another project, LOOM-8 asks first. NEW PROJECT starts in the first empty slot. If all three slots are taken, the new project has no slot, and it isn't saved until you use SAVE TO. To save only when you press **SAVE**, press **GLO**, go to Setup and set AUTOSAVE to off in its **SEL** list. That setting applies to every project.
 
