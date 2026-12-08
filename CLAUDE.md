@@ -4,9 +4,10 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (2026-12-08; read this first, it overrides older notes below)
 
-- **Latest version: 0.15**, flashed and working. Branch **`seq-hold-free`**: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
+- **Latest version: 0.15**, flashed and working. Branch **`seq-hold-free`**, pushed to `origin`: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
 - **Next version: 0.16.** Installer `app/build/site` holds 0.15; copy it to `app/build/site-0.15` before packaging 0.16 (older ones: `site-0.5` .. `site-0.14`).
-- **Next focus: the song and pattern editors' functionality** ("Next up" at the end of this file). The accessibility pass is paused.
+- **Next focus: how recording works** ("Next up" near the end of this file), part of the song and pattern editors' work. The accessibility pass is paused.
+- Work in this folder itself, not a git worktree: the build tools in `base/.toolchain/` are git-ignored and would be missing there.
 - Saved projects are **format 40** (older notes below that say 39 are out of date).
 - Sizes on 0.15: image 580,328 of 597,948 B (17,620 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
@@ -14,7 +15,7 @@ Notes for Claude about this project and its owner. Read this first in every sess
 ## SEQ-hold knobs freed (the user, 2026-12-08; version 0.15, branch `seq-hold-free` off `song-groove`)
 
 - After having them explained, the user chose: nothing on the knobs while SEQ is held (song and pattern editor alike, all four free for future editing features); QUANT on REC held (knob 3) and in the editor's SEL list; GATE and SHAPE in that SEL list.
-- **Built as 0.15; the user flashed it: "working as expected" and had it committed on `seq-hold-free`; not pushed** (identity FM-1_10001500, build id 84A937F9; installer `app/build/site`, way back `app/build/site-0.14`). All tests pass (3 skipped lines: no node / emcc); image 580,328 of 597,948 B, RAM free 1,720 B. No project format change (still 40).
+- **Built as 0.15; the user flashed it: "working as expected" and had it committed on `seq-hold-free` and pushed to `origin`** (commit 8b7895e; further pushes still need their say-so) (identity FM-1_10001500, build id 84A937F9; installer `app/build/site`, way back `app/build/site-0.14`). All tests pass (3 skipped lines: no node / emcc); image 580,328 of 597,948 B, RAM free 1,720 B. No project format change (still 40).
 - `P_BAR` and `bar_knob` stay: the SEL list's three rows are made from them. Older notes that say "SEQ held: QUANT, GATE, GROOVE, SHAPE" are out of date.
 
 ## One groove for the song (the user, 2026-12-08; version 0.14, branch `song-groove` off `ui-header`)
@@ -208,15 +209,26 @@ The user lists UI tweaks one at a time; mock up in the simulator first (copy of 
   - The user OK'd switching on fm1-base's `APP_BATTERY_RAW` (`app/app.h`): `plat_battery_raw` / `plat_battery_charging` (P33 power registers, **not measured on an FM-1**). Blocks at raw 531/551/571/591; green when state 2 (top block held back); state 1 and 0 show the level white. **To check on the device:** unplugged level sensible; part-drained and plugged in shows green (if white, the charger flag does not work on the FM-1); full shows 5 white.
 - `app/build/tests/*.log` keeps logs of deleted tests; clear them before reading failures from them.
 
-## Next up: the song and pattern editors (the user, 2026-12-08)
+## Next up: how recording works (the user, 2026-12-08)
 
-The user will say what they want in the new session; nothing is specified or agreed yet. **Do not build from the lists below without being asked.**
+The user wants to tweak recording, **both inserting notes by hand and recording while playing**, in a new session. They have not said what to change: ask, or wait for it. Part of the editor work below.
+
+How it works on 0.15 (T1-T8; check the code before telling the user more):
+- **Stopped, on the piano roll:** a key writes its note at the playhead (velocity 100, one step: GATE's length); the same key removes it; a key held + ALGO sets the length; keys held together make a chord (4 at most); SEQ held plays without writing. `roll_write`, `roll_key_up`, `roll_length`, `roll_key` in `app/ui.c`.
+- **Step record** (REC tapped while stopped): each note or chord replaces the step at the playhead and moves on. `step_rec_*` in `app/ui.c`.
+- **Live record:** while playing, hold REC (`rec_down` / `rec_up`) for as long as it is held; REC+PLAY starts at step 1. Without recording, keys just play. Into the pattern: `rec_key_on`, `rec_key_off`, `rec_count_in`, `rec_go` in `app/seq/seq.c`. Knobs turned while recording are written as locks.
+- **Settings** (REC held: knobs CLICK, COUNT, QUANT, MODE auto / overdub / replace / extend): `rec_knob` in `app/ui.c`, `rec_mode`, `rec_settings` in `app/pages.c`. QUANT is per pattern; the others are the project's.
+- Tests: `pianoroll.xy`, `liverec.xy`, `recextend.xy`, `recfollow.xy`, `recknob.xy`, `firstnote.xy`, `midisteprec.xy`, `chordmode.xy`, `multistep.xy`.
+
+## The song and pattern editors (the user, 2026-12-08)
+
+**Do not build from the lists below without being asked.**
 
 - Standing direction: the two screens are one family; keep their controls and look unified (see "Song on SEQ").
 - How the user likes to work: simulator mock-ups first when it is visual, they pick, then build, test and package; they flash; commit and push only when they say.
 - Code: drawing `draw_song`, `draw_roll`, `view_follow`, `roll_find`, `seq_alt` in `app/pages.c`; controls `roll_*` in `app/ui.c` (undo: `U_ARR`); playing `arr_apply`, `song_wrap`, `seq_start_song`, `seq_start_block` in `app/seq/seq.c`; data `app/seq/pattern.h`; migration `song_from_scenes` in `app/project.c`. Tests: `songscreen.xy`, `movenotes.xy`, `pianoroll.xy`, `pianoscroll.xy`, `header.xy`, `migrate39.xy`.
-- Known gaps, from the notes above: no copy / paste / duplicate / delete or moving blocks between tracks; step features (velocity, chance, locks, tricks, chord mode) have no home on T1-T8 (about 30 tests still use `grid 1` for them); the song screen's SEQ-held knobs and knob 4 are empty; PRESETS does nothing on the song screen; live record with EXTEND cannot grow a pattern past its block; CO / TH / MD / WEAVE have no rows in the song; SEQ + SELECT to change track was only floated.
-- A change to what a project saves needs a format bump and a migration (format is 39).
+- Known gaps, from the notes above: no copy / paste / duplicate / delete or moving blocks between tracks; step features (velocity, chance, locks, tricks, chord mode) have no home on T1-T8 (about 30 tests still use `grid 1` for them); the SEQ-held knobs (both screens) and the song screen's knob 4 are empty; PRESETS does nothing on the song screen; live record with EXTEND cannot grow a pattern past its block; CO / TH / MD / WEAVE have no rows in the song; SEQ + SELECT to change track was only floated.
+- A change to what a project saves needs a format bump and a migration (format is 40).
 
 **Left for the next accessibility pass** (seen, not asked for): small 12 px text on the grids (block names, bar numbers, drum and note names); faint grid lines and black-key rows; the 1 px cursor; black text on dimmed blocks; PATTERN sits very close to LENGTH on the roll.
 
