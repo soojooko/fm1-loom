@@ -335,10 +335,10 @@ static struct {
 enum { LK_KNOB, LK_MORE, LK_ACTION, LK_PICK, LK_NOTE, LK_HEAD };   /* LK_NOTE: a line that says what to do; LK_HEAD:
                                                                     * a section's name (neither ever picked) */
 enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_ROT_FWD, A_ROT_BACK, A_DUP_BAR,
-       A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_FOLLOW, A_AT_END, A_LOOP_FROM, A_CLEAR_SONG,
-       A_PLAY_SONG, A_NEW_PROJ, A_USB_AUDIO, A_LOOP_TO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
+       A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_FOLLOW, A_AT_END, A_CLEAR_SONG,
+       A_PLAY_SONG, A_NEW_PROJ, A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
        A_COUNT_IN, A_PLAYMODE, A_FTYPE, A_FX_HP, A_FX_LP, A_FX_SEND, A_WEAVE, A_THEME, A_PUMP_BY, A_PUMP_REL,
-       A_PUMP_ACC, A_LEVEL, A_LOOP_ON, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT, A_LOOP_FREE, A_COPY_BAR,
+       A_PUMP_ACC, A_LEVEL, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT, A_LOOP_FREE, A_COPY_BAR,
        A_COPY_STEP, A_PASTE_BAR, A_PASTE_STEP, A_PASTE_LOCKS, A_DOUBLE, A_CLEAR_STEP_LOCKS, A_CC_OUT, A_GROOVE_TYPE,
        A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
        A_BT_FORGET, A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
@@ -353,9 +353,9 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
 static const char *const ACTION_NAME[NACTIONS] = {
     "CLEAR NOTES", "CLEAR LOCKS", "CLEAR NOTES AND LOCKS", "COPY PATTERN", "PASTE PATTERN", "ROTATE FORWARD",
     "ROTATE BACK", "DUPLICATE BAR", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND", "FOLLOWS CONDUCTOR",
-    "AT END", "LOOP FROM HERE", "CLEAR SONG", "PLAY FROM TOP", "NEW PROJECT", "USB AUDIO", "LOOP TO HERE",
+    "AT END", "CLEAR SONG", "PLAY FROM TOP", "NEW PROJECT", "USB AUDIO",
     "ALL NOTES OFF", "EFFECT", "REMOVE", "COUNT-IN", "PLAY MODE", "FILTER TYPE", "HIGH-PASS", "LOW-PASS",
-    "SEND TO FX II", "KEEP AS PATTERN", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "LOOP", "SAVE TO", "AUTOSAVE",
+    "SEND TO FX II", "KEEP AS PATTERN", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
     "RANDOMIZE SOUNDS", "MIDI OUT", "LOOP THROWS", "COPY BAR", "COPY STEP", "PASTE BAR", "PASTE STEP",
     "PASTE LOCKS ONLY", "DOUBLE PATTERN", "CLEAR LOCKS", "CC OUT", "GROOVE TYPE", "KIT", "SAVE KIT", "KNOB CC",
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
@@ -376,7 +376,7 @@ static int pick_sets(int a)
     switch (a) {
     case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE:
     case A_FX_HP: case A_FX_LP: case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL:
-    case A_AT_END: case A_LOOP_ON: case A_GROOVE_TYPE: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC:
+    case A_AT_END: case A_GROOVE_TYPE: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
     case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE: case A_GROOVE_AMT: case A_CLICK: case A_REC_MODE:
@@ -869,6 +869,58 @@ static int rec_settings(void)
 {
     return (ui.btn >> B_REC & 1u) && !home_held() && (!playing() || steps_page(ui.page) || ui.page == P_SONG);
 }
+/* START (SEQ held, knob 1 on the song and on the piano roll): where PLAY and REC begin, one setting for each page.
+ * The song's: 0 song (bar 1), 1 pattern (the block at the cursor, from its beginning), 2 bar (the cursor's, the
+ * default), 3 loop (the looped stretch: the song's SG_LOOP, which the LOOP knob sets); Steps': 0 pattern, 1 bar (the
+ * cursor's, the default), 2 step (the cursor's), 3 loop (bars of the pattern, kept for each pattern). proj.rsv[RSV_REC] bits */
+static int start_song(void)
+{
+    const unsigned s = proj.rsv[RSV_REC];
+    return pats.song.flags & SG_LOOP ? 3 : s & REC_TOP ? 0 : s & REC_PAT ? 1 : 2;
+}
+static int start_steps(void)
+{
+    const unsigned s = proj.rsv[RSV_REC] & (REC_SP_PAT | REC_SP_STEP);
+    return s == (REC_SP_PAT | REC_SP_STEP) ? 3 : s & REC_SP_PAT ? 0 : s & REC_SP_STEP ? 2 : 1;
+}
+/* the loop's bars, from .. to - 1 (0-based): the song's, or the pattern on screen's (2 bytes each in the song's spare
+ * ones: from, to; 0: none, and bar 1 then). Steps': kept inside the pattern's bars */
+static uint8_t *steps_loop_at(int t, int p) { return &pats.song.rsv[((t % NTRK) * NPATT + p % NPATT) * 2]; }
+static void loop_get(int song, int *a, int *b)
+{
+    if (song) {
+        *a = pats.song.loop_from;
+        *b = pats.song.loop_to;
+        if (*b <= *a || *b > NBARS)
+            *a = 0, *b = 1;
+    } else {
+        const int t = sel_trk(), nb = (tp_len(tpat(t)) + 15) / 16;
+        const uint8_t *q = steps_loop_at(t, cur_pat(t));
+        *a = q[0];
+        *b = q[1] < nb ? q[1] : nb;
+        if (*b <= *a || *a >= nb)
+            *a = 0, *b = 1;
+    }
+}
+static void start_turn(int song, int d)             /* d: +1 towards the last option, -1 back */
+{
+    const int cur = song ? start_song() : start_steps(), v = clampi(cur + (d > 0 ? 1 : -1), 0, 3);
+    unsigned b = proj.rsv[RSV_REC] & ~(song ? REC_TOP | REC_PAT : REC_SP_PAT | REC_SP_STEP);
+    if (v == cur)
+        return;
+    if (song) {
+        song_t *sg = &pats.song;
+        b |= v == 0 ? REC_TOP : v == 1 ? REC_PAT : 0u;
+        if (v == 3) {                                /* loop: the last one kept (none: bar 1) */
+            sg->flags |= SG_LOOP;
+            if (sg->loop_to <= sg->loop_from)
+                sg->loop_from = 0, sg->loop_to = 1;
+        } else
+            sg->flags &= (uint8_t)~SG_LOOP;
+    } else
+        b |= v == 0 ? REC_SP_PAT : v == 2 ? REC_SP_STEP : v == 3 ? REC_SP_PAT | REC_SP_STEP : 0u;
+    proj.rsv[RSV_REC] = (uint8_t)b;
+}
 static int pl_type(int t) { return is_aux(t) || is_drum(t) ? PL_OFF : proj.trk[t].par[TP_PLAYER] % NPL; }   /* (a kit has no player) */
 static int inst_trk(void) { return is_aux(sel_trk()) ? ui.last_inst % NTRK : sel_trk(); }   /* the keys' instrument */
 static int fx_page(int p) { return p == P_FX1 || p == P_FX2; }
@@ -1164,32 +1216,6 @@ static float ease_exp(float t)                       /* 1 -> 0 along an exponent
 }
 
 /* ---------------------------------------------------------- alerts --- */
-#define AL_X 28
-static void alert_box(int kind)
-{
-    uint16_t fill = kind == AL_ASK ? K_REC : kind == AL_NO ? K_PANEL2 : K_PANEL;
-    uint16_t edge = kind == AL_ASK ? K_TEXT : kind == AL_NO ? K_TEXT : K_DIM;
-    uint16_t badge = kind == AL_ASK ? K_TEXT : kind == AL_NO ? K_TEXT : K_DIM;
-    uint16_t mark = kind == AL_ASK ? K_REC : K_BG;
-    int32_t bx = 6, by = (HDR_H - 16) / 2;
-    cv_round(1, 1, 238, HDR_H - 2, 7, edge);
-    cv_round(2, 2, 236, HDR_H - 4, 6, fill);
-    cv_round(bx, by, 16, 16, 8, badge);
-    if (kind == AL_DONE) {
-        for (int j = 0; j < 3; j++)
-            cv_rect(bx + 4 + j, by + 7 + j, 2, 2, mark);
-        for (int j = 0; j < 5; j++)
-            cv_rect(bx + 7 + j, by + 9 - j, 2, 2, mark);
-    } else if (kind == AL_UNDO || kind == AL_REDO) {
-        int f = kind == AL_REDO, o = f ? -1 : 1;
-        cv_rect(bx + 5 + o, by + 5, 6, 2, mark);
-        cv_rect(bx + (f ? 4 : 10) + o, by + 5, 2, 6, mark);
-        cv_rect(bx + 5 + o, by + 9, 6, 2, mark);
-        for (int j = 0; j < 3; j++)
-            cv_rect(bx + (f ? 13 - j : 2 + j) + o, by + 6 - j, 1, 2 * j + 1, mark);
-    } else
-        text_c(bx + 8, cap_y(by, 16, &LFONT_B), &LFONT_B, kind == AL_ASK ? "?" : kind == AL_NO ? "!" : "i", mark);
-}
 static void tempo_text(char *t)                      /* "120.0" */
 {
     char *e = num_s(proj.tempo_x10 / 10u, t);
@@ -1296,6 +1322,62 @@ static void hdr_cut_(const felucca_font_t *f, const char *s, int32_t room)   /* 
     msg_too_wide++;
 }
 #endif
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+#define hdr_cut(f, s, room) hdr_cut_(f, s, room)
+#else
+#define hdr_cut(f, s, room) ((void)0)
+#endif
+/* A message, a question, an error or the pairing PIN takes the whole header: a solid white row, the context's disc
+ * (a sign in it: i, tick, undo / redo arrow, ?, !) and the text in capitals, 19 px: the first part bold and dark,
+ * the second semi-bold and grey, both the same height; too wide: 15 px, then the second part smaller and cut. The
+ * baselines are set by hand (a face's row of its capitals' bottom): the two faces' cells start on different rows */
+#define AL_X 32
+#define AL_DISC 20
+static void toast_sign(int kind, int cx, int cy, uint16_t c)
+{
+    const float u = (float)AL_DISC / 16.0f, x = (float)cx, y = (float)cy;
+    if (kind == AL_DONE) {
+        cv_line_ex(x - 4.2f * u, y + 0.2f * u, x - 1.2f * u, y + 3.2f * u, c, 2.0f * u, 0);
+        cv_line_ex(x - 1.2f * u, y + 3.2f * u, x + 4.6f * u, y - 3.4f * u, c, 2.0f * u, 0);
+    } else if (kind == AL_UNDO || kind == AL_REDO) {
+        const float d = kind == AL_REDO ? -1.0f : 1.0f;      /* (undo: the arrow points left) */
+        cv_line_ex(x + d * 4.2f * u, y + 3.4f * u, x + d * 4.2f * u, y - 0.8f * u, c, 1.8f * u, 0);
+        cv_line_ex(x + d * 4.2f * u, y - 0.8f * u, x - d * 3.4f * u, y - 0.8f * u, c, 1.8f * u, 0);
+        cv_line_ex(x - d * 4.4f * u, y - 0.8f * u, x - d * 0.8f * u, y - 4.4f * u, c, 1.8f * u, 0);
+        cv_line_ex(x - d * 4.4f * u, y - 0.8f * u, x - d * 0.8f * u, y + 2.8f * u, c, 1.8f * u, 0);
+    } else if (kind == AL_INFO) {                            /* (the 19 px face has no lower case) */
+        cv_rect(cx - 1, cy - 5, 2, 2, c);
+        cv_rect(cx - 1, cy - 1, 2, 6, c);
+    } else
+        text_c(cx, cap_y(cy - AL_DISC / 2, AL_DISC, &LFONT_H19), &LFONT_H19, kind == AL_ASK ? "?" : "!", c);
+}
+static int32_t toast_y(const felucca_font_t *f, int cap) { return (HDR_H + cap) / 2 + 1 - f->base; }
+static void toast_row(int kind, const char *a, const char *b)
+{
+    static const uint16_t CTX[6] = {RGB(60, 90, 160), RGB(20, 150, 70), RGB(40, 100, 220), RGB(40, 100, 220),
+                                    RGB(226, 128, 0), RGB(214, 40, 40)};   /* (info, done, undo, redo, ask, error) */
+    const uint16_t ink = RGB(20, 20, 24), grey = RGB(84, 84, 92);
+    const int32_t room = 236 - AL_X;
+    const felucca_font_t *f1 = &LFONT_H19, *f2 = &LFONT_R19;
+    int cap = 13;
+    cv_rect(0, 0, 240, HDR_H, RGB(255, 255, 255));
+    cv_round(6, (HDR_H - AL_DISC) / 2, AL_DISC, AL_DISC, AL_DISC / 2, CTX[kind]);
+    toast_sign(kind, 6 + AL_DISC / 2, HDR_H / 2, RGB(255, 255, 255));
+    if (text_w(f1, a) + (b && b[0] ? 8 + text_w(f2, b) : 0) > room) {   /* (15 px) */
+        f1 = &LFONT_B, f2 = &LFONT_S;
+        cap = 11;
+    }
+    {
+        int32_t x = cv_text(AL_X, toast_y(f1, cap), f1, a, ink);
+        if (b && b[0]) {
+            int32_t r = 236 - (x + 8);
+            if (f2 == &LFONT_S && text_w(f2, b) > r)
+                f2 = &FONT_XS;                               /* (a 12 px part) */
+            hdr_cut(f2, b, r);
+            text_fit(x + 8, f2 == &FONT_XS ? toast_y(f2, 9) : toast_y(f2, cap), f2, b, r, grey);
+        }
+    }
+}
 static void draw_header(void)
 {
     char t[40];
@@ -1325,69 +1407,19 @@ static void draw_header(void)
     ui.sig[0] = h;
     cv_begin(240, HDR_H, K_BG);
     if (pk >= 0) {                                   /* (first: a pairing waits only so long) */
-        int32_t x;
-        alert_box(AL_INFO);
-        x = cv_text(AL_X, 4, &FONT_B, "PIN", K_TEXT);
         for (int i = 5, v = pk; i >= 0; i--, v /= 10)
             t[i] = (char)('0' + v % 10);
         t[6] = 0;
-        cv_text(x + 8, 4, &FONT_B, t, K_TEXT);
+        toast_row(AL_INFO, "PIN", t);
     } else if (ask) {
-        alert_box(AL_ASK);
-        if (text_w(&FONT_B, ui.ask_q) <= 206)
-            cv_text(AL_X, 4, &FONT_B, ui.ask_q, K_TEXT);
-        else if (text_w(&FONT_S, ui.ask_q) <= 208)
-            cv_text(AL_X, 5, &FONT_S, ui.ask_q, K_TEXT);
-        else
-            text_fit(AL_X, 5, &FONT_XS, ui.ask_q, 232 - AL_X, K_TEXT);
+        toast_row(AL_ASK, ui.ask_q, 0);
     } else if (cnt && playing()) {
         int32_t x = cv_text(8, 4, &FONT_B, "Count-in", K_TEXT);
         num_s((uint32_t)cnt, t);
         cv_text(x + 8, 4, &FONT_B, t, K_REC);
         cv_round(222, 8, 9, 9, 4, K_REC);
     } else if (msg) {
-        int no = ui.msg_no;
-#if defined(PLAT_HOST) && !defined(PLAT_WEB)
-#define hdr_cut(f, s, room) hdr_cut_(f, s, room)
-#else
-#define hdr_cut(f, s, room) ((void)0)
-#endif
-        int32_t x;
-        alert_box(no ? AL_NO : ui.msg_kind);
-        {   /* (large type: a long first part a size down, the second after it as room allows) */
-            const felucca_font_t *mf = LARGE && text_w(&FONT_B, ui.msg[0]) > 140 ? &LFONT_B : &FONT_B;
-            x = cv_text(AL_X, cap_y(0, HDR_H, mf), mf, ui.msg[0], K_TEXT);
-        }
-        {   /* the second part smaller when it does not fit (cut only past the smallest) */
-            int32_t room = 232 - (x + 8);
-            const felucca_font_t *f = text_w(&FONT_B, ui.msg[1]) <= room ? &FONT_B
-                                    : text_w(&FONT_S, ui.msg[1]) <= room ? &FONT_S
-                                    : !LARGE || text_w(&FONT_XS, ui.msg[1]) <= room ? &FONT_XS
-                                    : text_w(&LFONT_S, ui.msg[1]) <= room ? &LFONT_S : &LFONT_XS;   /* (large: 15, 12) */
-            if (LARGE && f == &LFONT_XS && text_w(f, ui.msg[1]) > room) {   /* (two lines of 12 px in the 30) */
-                char l1[48];
-                uint32_t n = 0, cut = 0;
-                for (; ui.msg[1][n] && n < sizeof l1 - 1u; n++) {
-                    l1[n] = ui.msg[1][n];
-                    l1[n + 1] = 0;
-                    if (l1[n] == ' ' && text_w(f, l1) <= room)
-                        cut = n;
-                }
-                if (cut) {
-                    l1[cut] = 0;
-                    cv_text(x + 8, 2, f, l1, K_DIM);
-                    hdr_cut(f, ui.msg[1] + cut + 1, room);
-                    text_fit(x + 8, 14, f, ui.msg[1] + cut + 1, room, K_DIM);
-                } else {
-                    hdr_cut(f, ui.msg[1], room);
-                    text_fit(x + 8, cap_y(0, HDR_H, f), f, ui.msg[1], room, K_DIM);
-                }
-            } else {
-                if (LARGE)                           /* (the normal header's check: ui.c say_as) */
-                    hdr_cut(f, ui.msg[1], room);
-                text_fit(x + 8, LARGE ? cap_y(0, HDR_H, f) : f == &FONT_XS ? 6 : 4, f, ui.msg[1], room, K_DIM);
-            }
-        }
+        toast_row(ui.msg_no ? AL_NO : ui.msg_kind, ui.msg[0], ui.msg[1]);
     } else if (seq.rec_wait && playing()) {      /* recording on the first note: waiting for it */
         cv_text(8, 4, &FONT_B, "Play a note", K_TEXT);
         cv_round(222, 8, 9, 9, 4, K_REC);
@@ -2288,20 +2320,25 @@ static void page_knobs(knob_t *k)
     memset(k, 0, 4 * sizeof k[0]);
     for (int i = 0; i < 4; i++)
         k[i].live = -1;
-    if (rec_settings()) {                            /* REC held: START, +STEP (CLICK, COUNT-IN, REC MODE: SEL's) */
-        const int roll = sel_trk() < NTRK && !mod_sel();
-        if (ui.page == P_SONG || roll) {
-            static const char *const FROM[3] = {"song", "pattern", "bar"};   /* (the pattern editor: the last two) */
-            const int s = proj.rsv[RSV_REC] & (REC_TOP | REC_PAT);
-            if (ui.page == P_SONG)
-                kname(&k[0], "START", FROM, s & REC_TOP ? 0 : s ? 1 : 2, 3);
-            else
-                kname(&k[0], "START", FROM + 1, !s, 2);
-        }
-        if (ui.page != P_SONG && roll) {             /* (the piano roll's: T1-T8) */
+    if (rec_settings()) {                            /* REC held: +STEP (START: SEQ held's; CLICK, COUNT-IN, REC MODE: SEL's) */
+        if (ui.page != P_SONG && sel_trk() < NTRK && !mod_sel()) {   /* (the piano roll's: T1-T8) */
             static const char *const STEP[2] = {"0", "1"};
-            kname(&k[1], "+STEP", STEP, (proj.rsv[3] & REC_STEP) != 0, 2);
+            kname(&k[0], "+STEP", STEP, (proj.rsv[3] & REC_STEP) != 0, 2);
         }
+        return;
+    }
+    if (seq_alt() && (p == P_SONG || roll_page())) { /* SEQ held: START, LOOP (the other knobs kept free) */
+        static const char *const SONG[4] = {"song", "pattern", "bar", "loop"}, *const STEPS[4] = {"pattern", "bar", "step", "loop"};
+        static char lt[12];
+        const int v = p == P_SONG ? start_song() : start_steps();
+        kname(&k[0], "START", p == P_SONG ? SONG : STEPS, v, 4);
+        if (v == 3) {                                /* the bars looped: 1-3 (from - to, from 1) */
+            int a, b;
+            loop_get(p == P_SONG, &a, &b);
+            num_s((uint32_t)b, s_cat(num_s((uint32_t)a + 1u, lt), "-"));
+            kv(&k[1], "LOOP", lt, 0, 0);
+        } else
+            kv(&k[1], "LOOP", "off", 0, 0);
         return;
     }
     if (ui.lockpg) {
@@ -3499,15 +3536,9 @@ static void list_tempo(void)
 static void list_home(int keep)
 {
     if (keep == P_SONG) {
-        static char from_t[12], to_t[12];
         const song_t *sg = &pats.song;
         list_head("song");
         list_add(ACTION_NAME[A_PLAY_SONG], 0, LK_ACTION, A_PLAY_SONG);
-        num_s((uint32_t)ui.song_bar + 1u, s_cat(from_t, "bar "));
-        num_s((uint32_t)ui.song_bar + 1u, s_cat(to_t, "bar "));
-        list_add(ACTION_NAME[A_LOOP_FROM], from_t, LK_ACTION, A_LOOP_FROM);
-        list_add(ACTION_NAME[A_LOOP_TO], to_t, LK_ACTION, A_LOOP_TO);
-        list_add(ACTION_NAME[A_LOOP_ON], sg->flags & SG_LOOP ? "on" : "off", LK_PICK, A_LOOP_ON);
         list_add(ACTION_NAME[A_AT_END], sg->flags & SG_STOP ? "stop" : "loop", LK_PICK, A_AT_END);
         list_tempo();
         list_add(ACTION_NAME[A_GROOVE_TYPE], GR_NAME[proj.groove % NGROOVE], LK_PICK, A_GROOVE_TYPE);
@@ -4504,6 +4535,10 @@ static void draw_roll(void)
     h = hash_u(hash_u(h, (uint32_t)at | (uint32_t)len << 16 | (uint32_t)recording() << 30 | (uint32_t)playing() << 31),
                ink | (uint32_t)first << 16);
     h = hash_u(h, (uint32_t)(head + 1) | (uint32_t)shown << 16);
+    int la = -1, lb = 0;                             /* the pattern's loop (START "loop"): bars la .. lb - 1 */
+    if (start_steps() == 3)
+        loop_get(0, &la, &lb);
+    h = hash_u(h, (uint32_t)(la + 1) | (uint32_t)lb << 12);
     for (int s = 0; s < len; s++) {
         const step_t *st = pat_st(&pats, tp, s);
         h = hash_u(h, (uint32_t)st->note[0] | (uint32_t)st->note[1] << 8 | (uint32_t)st->note[2] << 16 |
@@ -4514,8 +4549,15 @@ static void draw_roll(void)
         return;
     {   /* the bars: a segment each, the one shown bright (a group of 16 at most: 256 steps) */
         const int nb = (len + 15) / 16;
-        for (int b = 0; b < nb; b++)
-            cv_rect(RL_X + 1 + b * (208 / nb), 0, 208 / nb - 2, 3, b == shown / 16 ? K_TEXT : K_LINE);
+        for (int b = 0; b < nb; b++) {
+            const int32_t x = RL_X + 1 + b * (208 / nb), w = 208 / nb - 2;
+            if (la >= 0 && b >= la && b < lb) {      /* looped: the song's yellow (the bar shown: white between) */
+                cv_rect(x, 0, w, 3, theme->ink[2]);
+                if (b == shown / 16)
+                    cv_rect(x, 1, w, 1, K_TEXT);
+            } else
+                cv_rect(x, 0, w, 3, b == shown / 16 ? K_TEXT : K_LINE);
+        }
     }
     for (int r = 0; r < rows; r++) {
         const int32_t y = RL_Y + r * rh;

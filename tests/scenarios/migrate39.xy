@@ -44,7 +44,7 @@ tap SEQ
 expect page Song
 tap SEL
 rowval AT END = stop
-rowval LOOP = off
+expect startsong 2
 tap SEQ
 expect page Song
 expect playing 0

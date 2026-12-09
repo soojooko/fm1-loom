@@ -26,7 +26,7 @@ expect rollpos 1
 press REC
 wait 500
 shot rec_knobs.png
-turn K2 1
+turn K1 1
 shot rec_knobs_step.png
 release REC
 wait 60
@@ -52,7 +52,7 @@ tapkey 7
 expect note 2 1 1 0
 expect rollpos 1
 press REC
-turn K2 -1
+turn K1 -1
 release REC
 tapkey 7
 expect rollpos 1

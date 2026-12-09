@@ -1,5 +1,5 @@
-# REC's START and the Steps cursor apart from the playhead (the user, 2026-12-09). START "bar" (the start): a take
-# begins at the cursor's bar; "pattern" / "song": at the beginning. Playing, ALGORITHM and MOVE work on the cursor
+# START (SEQ held, KNOB 1: one setting on the song, one on Steps, apart) and the Steps cursor apart from the playhead
+# (the user, 2026-12-09). START "bar" (the default): a take begins at the cursor's bar; "pattern" / "song": at the beginning. Playing, ALGORITHM and MOVE work on the cursor
 # while the playhead goes on.
 wait 300
 bpm 120
@@ -19,21 +19,25 @@ tap PLAY
 wait 300
 expect rollpos 40
 # ---- START pattern: from step 1
-press REC
+press SEQ
 turn K1 -1
 wait 400
+expect startsteps 0
 shot start_pattern.png
-release REC
+release SEQ
+expect page Steps
 tap REC
 tap PLAY
 wait 30
 expect step 2 0
 tap PLAY
 wait 300
-press REC
+press SEQ
 turn K1 1
+expect startsteps 1
 shot start_bar.png
-release REC
+release SEQ
+expect startsong 2
 # ---- COUNT-IN "first note", START bar: the first note lands on step 33
 tap SEL
 row COUNT-IN
@@ -147,11 +151,14 @@ tap REC
 tap PLAY
 wait 300
 # START pattern: the block under the cursor, from its own beginning
-press REC
+press SEQ
 turn K1 -1
 wait 400
+expect startsong 1
+expect startsteps 1
 shot start_song_pattern.png
-release REC
+release SEQ
+expect page Song
 cursor 7
 tap REC
 wait 100
@@ -171,22 +178,35 @@ tap REC
 wait 100
 expect playing 0
 expect rec 0
-# the pattern editor shows "pattern" for it too, and left of it there is nothing more
+# the pattern editor's START is its own: still "bar", and turning it leaves the song's alone
 tap SEQ
 expect page Steps
-press REC
-turn K1 -1
+expect startsteps 1
+press SEQ
+turn K1 1
 wait 400
-shot start_steps_from_song.png
-release REC
+expect startsteps 2
+expect startsong 1
+shot start_steps_step.png
+turn K1 1
+expect startsteps 3
+turn K1 1
+expect startsteps 3
+turn K1 -1
+turn K1 -1
+turn K1 -1
+expect startsteps 0
+turn K1 1
+release SEQ
 tap SEQ
 expect page Song
 # START song: the track's block at bar 1, whatever is under the cursor; the cursor goes there
-press REC
+press SEQ
 turn K1 -1
 wait 400
+expect startsong 0
 shot start_song.png
-release REC
+release SEQ
 cursor 7
 tap REC
 wait 100

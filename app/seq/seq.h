@@ -240,6 +240,8 @@ typedef struct {
     volatile uint8_t rest;            /* bit t: T1-T8 with no block at this bar, silent */
     volatile uint8_t block_on;        /* a block loop (SEQ's pattern editor): bars block_from .. block_to - 1 again and */
     volatile uint8_t block_from, block_to;   /* again, */
+    volatile uint8_t block_sub;       /* (it is only some bars of the pattern: with no song, the bars count all the same) */
+    volatile uint8_t block_ofs;       /* (a loop of bars inside a pattern: those bars of it come before block_from) */
     volatile uint8_t edit_trk;        /* this track playing its chosen pattern there (0xFF none) */
     volatile uint8_t rec_pend;        /* seq_rec_block: to the block at the next bar line, recording from there */
     volatile uint8_t req_bar, req_load;      /* a start's bar; a project loaded (seq_song_load) */
@@ -364,6 +366,8 @@ void seq_start_song(seq_t *s, int bar);        /* the song from that bar (the lo
  * pattern is stretched to it) again and again, trk playing its chosen
  * pattern, from its step `step` (below 0: from bar `bar` itself, a bar of the block); the others what the song has there */
 void seq_start_block(seq_t *s, int trk, int bar, int step);
+/* the pattern editor's loop: bars a .. b - 1 of the pattern at the block (or, none there, from that bar), again and again */
+void seq_start_loop(seq_t *s, int trk, int bar, int a, int b);
 /* playing: trk's block at bar looped from here on, and recorded: at once if it is the one sounding, else the transport
  * goes to it at the next bar line and recording starts there (no restart). seq_loop_off: the song on from where it is */
 void seq_rec_block(seq_t *s, int trk, int bar);

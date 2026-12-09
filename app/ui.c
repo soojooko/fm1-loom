@@ -71,7 +71,7 @@ static void say_as(const char *a, const char *b, uint32_t flags)
         }
     }
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
-    if (!LARGE && 8 + text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_B, ui.msg[1]) > 232) {   /* (large type: the
+    if (!LARGE && AL_X + text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_XS, ui.msg[1]) > 236) {   /* (large type: the
                                                      * header's own check, pages.c hdr_cut) */
         printf("  FAIL message too wide for the header: %s %s\n", ui.msg[0], ui.msg[1]);
         msg_too_wide++;
@@ -906,8 +906,36 @@ static void rec_say_on(void)
     else
         say("RECORDING", "press REC to stop");
 }
-/* REC's START "bar": the first step of the cursor's bar, as the grid and the header count them (16 steps) */
-static int rec_from_step(void) { return roll_at(inst_trk()) & ~15; }
+/* Which START rules PLAY: the song's on the song screen (and on the pages after it), Steps' on the piano roll (and
+ * on the pages after that); the aux tracks' step pages have none */
+static int song_family(void) { return ui.page == P_SONG || (!ui.last_roll && !steps_page(ui.page)); }
+/* the song's bar PLAY starts on, and which START that was (0 song, 1 pattern, 2 bar, 3 loop: its first bar; a pattern
+ * with no block there: the cursor's bar) */
+static int song_from(int *what)
+{
+    int from = 0, to;
+    int s = start_song();
+    if (s == 3) {
+        loop_get(1, &from, &to);
+        *what = 3;
+        return from;
+    }
+    if (s == 1 && !(sel_trk() < NTRK && !mod_sel() && song_at(&pats.song, sel_trk(), ui.song_bar, &from, &to) >= 0))
+        s = 2;
+    *what = s;
+    return s == 0 ? 0 : s == 1 ? from : ui.song_bar;
+}
+/* the block's step PLAY starts on (the piano roll's cursor), and which START (0 pattern, 1 bar: the first step of its
+ * bar, as the grid and the header count them, 16 steps; 2 step; 3 loop: its first bar's) */
+static int step_from(int *what)
+{
+    const int s = start_steps(), at = roll_at(inst_trk());
+    int a = 0, b;
+    if (s == 3)
+        loop_get(0, &a, &b);
+    *what = s;
+    return s == 0 ? 0 : s == 1 ? at & ~15 : s == 3 ? a * 16 : at;
+}
 /* REC on the song screen: a block recorded, looped, the screen staying; recording already: off, and the song plays on.
  * Stopped: it plays, the count-in first, from START: "song", the track's block at bar 1; "pattern", the block at the
  * cursor from its beginning; "bar", that block from the cursor's bar. Playing: the block at the cursor, without a restart (seq_rec_block) */
@@ -920,8 +948,11 @@ static void song_rec(void)
         rec_switch_off();
         return;
     }
-    const int top = !playing() && (proj.rsv[RSV_REC] & REC_TOP);
-    p = t < NTRK && !mod_sel() ? song_at(&pats.song, t, top ? 0 : ui.song_bar, &from, &to) : -1;
+    const int lp = start_song() == 3, top = !playing() && !lp && (proj.rsv[RSV_REC] & REC_TOP);
+    int la = 0, lb;
+    if (lp)
+        loop_get(1, &la, &lb);                   /* (START loop: the track's block at the loop's first bar) */
+    p = t < NTRK && !mod_sel() ? song_at(&pats.song, t, lp ? la : top ? 0 : ui.song_bar, &from, &to) : -1;
     if (p < 0) {
         say_no("PATTERN NOT SELECTED", 0);
         return;
@@ -937,23 +968,55 @@ static void song_rec(void)
     ui.rec_latched = 1;
     rec_say_on();
     if (playing()) {
-        seq_rec_block(&seq, t, ui.song_bar);
+        if (lp)
+            seq_rec(&seq, 1);                    /* (the loop goes on, recording from now) */
+        else
+            seq_rec_block(&seq, t, ui.song_bar);
         return;
     }
     seq_cue_pattern(&seq, t, p);                 /* (stopped: at once) */
     seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
     seq_rec(&seq, count_in() == CIN_NOTE ? 2 : 1);
-    seq_start_block(&seq, t, proj.rsv[RSV_REC] & (REC_TOP | REC_PAT) ? from : ui.song_bar, -1);
-}
-/* PLAY from a stop. The song screen: the song from the cursor's bar. The pattern editor (a sound track's), and the
- * other pages after it: the block at the cursor again and again, from the editor's step. top: from the start instead */
-static void play_here(int step, int top)
-{
-    if (ui.page == P_SONG || (!ui.last_roll && !steps_page(ui.page)))
-        seq_start_song(&seq, top ? 0 : ui.song_bar);
-    else if (inst_trk() >= 0 && (roll_page() || !steps_page(ui.page)))
-        seq_start_block(&seq, inst_trk(), ui.song_bar, top ? 0 : step);
+    if (lp)
+        seq_start_song(&seq, la);                /* (the song loops its looped stretch) */
     else
+        seq_start_block(&seq, t, proj.rsv[RSV_REC] & (REC_TOP | REC_PAT) ? from : ui.song_bar, -1);
+}
+/* PLAY from a stop, from START. The song screen (and the pages after it): the song, from the song's START: its bar 1,
+ * the block at the cursor's beginning, or the cursor's bar. The pattern editor (a sound track's), and the pages after
+ * it: the block at the cursor again and again, from Steps' START: its beginning, the cursor's bar or step. top: from
+ * the start instead (PLAY twice quickly). loud: the toast says where it started (not for a recording's) */
+static void play_here(int top, int loud)
+{
+    char t[12];
+    int w = 0;
+    if (song_family()) {
+        const int bar = top ? 0 : song_from(&w);
+        seq_start_song(&seq, bar);
+        num_s((uint32_t)bar + 1u, t);
+        if (w == 3 && !top) {                    /* (the loop: "1-3") */
+            int a, b;
+            loop_get(1, &a, &b);
+            num_s((uint32_t)b, s_cat(num_s((uint32_t)a + 1u, t), "-"));
+        }
+        if (loud)
+            say(w == 3 && !top ? "PLAY FROM LOOP" : w == 2 ? "PLAY FROM BAR" : w == 1 ? "PLAY FROM PATTERN" : "PLAY FROM SONG",
+                w == 2 || (w == 3 && !top) ? t : 0);
+    } else if (inst_trk() >= 0 && (roll_page() || !steps_page(ui.page))) {
+        const int step = top ? 0 : step_from(&w);
+        if (w == 3 && !top) {                    /* the pattern's loop: its bars of the block, again and again */
+            int a, b;
+            loop_get(0, &a, &b);
+            seq_start_loop(&seq, inst_trk(), ui.song_bar, a, b);
+            num_s((uint32_t)b, s_cat(num_s((uint32_t)a + 1u, t), "-"));
+        } else {
+            seq_start_block(&seq, inst_trk(), ui.song_bar, step);
+            num_s((uint32_t)(w == 1 ? step / 16 : step) + 1u, t);
+        }
+        if (loud)
+            say(top || w == 0 ? "PLAY FROM PATTERN" : w == 3 ? "PLAY FROM LOOP" : w == 1 ? "PLAY FROM BAR" : "PLAY FROM STEP",
+                top || w == 0 ? 0 : t);
+    } else
         seq_start(&seq, 1);
 }
 static void play_press(void)
@@ -989,19 +1052,11 @@ static void play_press(void)
         seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
         rec_say_on();
         rec_begin();
-        play_here(proj.rsv[RSV_REC] & (REC_TOP | REC_PAT) ? 0 : rec_from_step(), (proj.rsv[RSV_REC] & REC_TOP) != 0);
+        play_here(0, 0);
         return;
     }
-    if (roll_page() && roll_at(sel_trk()) && !twice && !seq.rec && !seq.rec_wait) {   /* the piano roll: from the
-                                                  * playhead (every track where it would be); twice quickly: the top */
-        char t[8];
-        if (ui.btn >> B_SEQ & 1u)
-            ui.btn_used |= 1u << B_SEQ;
-        play_here(roll_at(sel_trk()), 0);
-        num_s((uint32_t)roll_at(sel_trk()) + 1u, t);
-        say("PLAY FROM STEP", t);
-        return;
-    }
+    if (roll_page() && (ui.btn >> B_SEQ & 1u))
+        ui.btn_used |= 1u << B_SEQ;              /* (SEQ's release then stays on this page) */
     if ((ui.btn >> B_SEQ & 1u) && steps_page(ui.page) && !roll_page() && is_seqt(sel_trk()) && ui.bar && !seq.rec &&
         !seq.rec_wait) {
         char t[8];                               /* SEQ + PLAY: from the bar on screen (each track where it would be) */
@@ -1011,7 +1066,36 @@ static void play_press(void)
         say("PLAY FROM BAR", t);
         return;
     }
-    play_here(0, twice);
+    play_here(twice, 1);                         /* (twice quickly: the top) */
+}
+/* SEQ held, KNOB 2 (START "loop"): turned left, the loop's first bar is the cursor's; right, its last. An end before the
+ * start (or a start past the end) makes the loop that one bar, the start's, and says so. Undoable (one run) */
+static void loop_turn(int d)
+{
+    const int song = ui.page == P_SONG;
+    int a, b, bad = 0;
+    const int c = song ? ui.song_bar : roll_at(sel_trk()) / 16;
+    if ((song ? start_song() : start_steps()) != 3)
+        return;
+    loop_get(song, &a, &b);
+    undo_arr();
+    if (d < 0) {
+        a = c;
+        if (a >= b)
+            b = a + 1, bad = 1;
+    } else if (c < a)
+        b = a + 1, bad = 1;
+    else
+        b = c + 1;
+    if (song)
+        pats.song.loop_from = (uint8_t)a, pats.song.loop_to = (uint8_t)b;
+    else {
+        uint8_t *q = steps_loop_at(sel_trk(), cur_pat(sel_trk()));
+        q[0] = (uint8_t)a, q[1] = (uint8_t)b;
+    }
+    mark_dirty();
+    if (bad)
+        say_no("INVALID LOOP", 0);
 }
 #define REC_TAP_MS 400u                          /* REC held longer (to see its knobs): not a tap */
 static void rec_tap(void)                        /* REC clicked: released, nothing done while it was held */
@@ -1069,21 +1153,10 @@ static void rec_up(void)
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
 static void rec_knob(int k, int32_t e)
 {
-    const int roll = sel_trk() < NTRK && !mod_sel();
     ui.btn_used |= 1u << B_REC;
-    if (k == 0 && (roll || ui.page == P_SONG)) {  /* START: right towards the bar */
-        int s = proj.rsv[RSV_REC] & (REC_TOP | REC_PAT);
-        if (ui.page == P_SONG) {                  /* song, pattern, bar */
-            const int i = clampi((s & REC_TOP ? 0 : s ? 1 : 2) + (e > 0 ? 1 : -1), 0, 2);
-            s = i == 0 ? (int)REC_TOP : i == 1 ? (int)REC_PAT : 0;
-        } else                                    /* pattern, bar (the song's "song", a pattern's beginning here,
-                                                   * stays as it is) */
-            s = e > 0 ? 0 : s ? s : (int)REC_PAT;
-        proj.rsv[RSV_REC] = (uint8_t)((proj.rsv[RSV_REC] & ~(REC_TOP | REC_PAT)) | s);
-    } else if (k == 1 && roll && ui.page != P_SONG)
-        proj.rsv[3] = (uint8_t)(e > 0 ? proj.rsv[3] | REC_STEP : proj.rsv[3] & ~REC_STEP);
-    else
+    if (k != 0 || sel_trk() >= NTRK || mod_sel() || ui.page == P_SONG)
         return;
+    proj.rsv[3] = (uint8_t)(e > 0 ? proj.rsv[3] | REC_STEP : proj.rsv[3] & ~REC_STEP);   /* +STEP (the piano roll's) */
     mark_dirty();
 }
 
@@ -3537,8 +3610,17 @@ static void knob_do(int k, int32_t e)
         step_knob(k, e);
         return;
     }
-    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG))   /* SEQ held: no knobs yet */
+    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG)) {   /* SEQ held: START, the rest free */
+        if (k < 2 && (ui.page == P_SONG || roll_page())) {
+            ui.btn_used |= 1u << B_SEQ;          /* (letting go turns no page) */
+            if (k == 0) {
+                start_turn(ui.page == P_SONG, e > 0 ? 1 : -1);
+                mark_dirty();
+            } else
+                loop_turn(e > 0 ? 1 : -1);
+        }
         return;
+    }
     if (ui.page == P_MOD) {
         mod_knob(k, e);
         return;
@@ -3947,15 +4029,6 @@ static void list_change_do(int32_t e)
         case A_AT_END:                       /* the song's end: round again, or stop */
             undo_arr();
             pats.song.flags = (uint8_t)(d > 0 ? pats.song.flags | SG_STOP : pats.song.flags & ~SG_STOP);
-            mark_dirty();
-            break;
-        case A_LOOP_ON:                      /* the looped stretch (none set yet: the cursor's bar) */
-            undo_arr();
-            if (d > 0 && pats.song.loop_to <= pats.song.loop_from) {
-                pats.song.loop_from = ui.song_bar;
-                pats.song.loop_to = (uint8_t)(ui.song_bar + 1);
-            }
-            pats.song.flags = (uint8_t)(d > 0 ? pats.song.flags | SG_LOOP : pats.song.flags & ~SG_LOOP);
             mark_dirty();
             break;
         case A_LOOP_FREE:
@@ -5197,7 +5270,7 @@ static void action_run(int a)
         say("RESET", EG_NAME[proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE]);
         break;
     case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
-    case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_AT_END: case A_LOOP_ON: case A_GROOVE_TYPE:
+    case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_AT_END: case A_GROOVE_TYPE:
     case A_SCALE: case A_AUTOSAVE: case A_CLICK: case A_REC_MODE:
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
@@ -5207,25 +5280,6 @@ static void action_run(int a)
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
-    case A_LOOP_FROM: case A_LOOP_TO: {          /* the stretch's first or last bar: the cursor's, and it loops */
-        song_t *sg = &pats.song;
-        char t[16];
-        undo_arr();
-        if (a == A_LOOP_FROM) {
-            sg->loop_from = ui.song_bar;
-            if (sg->loop_to <= ui.song_bar)
-                sg->loop_to = (uint8_t)(ui.song_bar + 1);
-        } else {
-            sg->loop_to = (uint8_t)(ui.song_bar + 1);
-            if (sg->loop_from > ui.song_bar)
-                sg->loop_from = ui.song_bar;
-        }
-        sg->flags |= SG_LOOP;
-        mark_dirty();
-        num_s((uint32_t)sg->loop_to, s_cat(num_s((uint32_t)sg->loop_from + 1u, s_cat(t, "bars ")), " to "));
-        say("LOOP", t);
-        break;
-    }
     case A_CLEAR_SONG: ask("CLEAR THE SONG?", do_clear_song); return;
     case A_PLAY_SONG:                            /* (from the top: bar 1) */
         ui.page = P_SONG;

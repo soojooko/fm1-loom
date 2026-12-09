@@ -1,0 +1,123 @@
+# START "loop" on the song (the user, 2026-12-09, 0.21): START's 4th option; KNOB 2 (SEQ held) is LOOP: turned left the
+# loop's first bar is the cursor's, right its last; an end before the start (or a start past the end) makes the loop
+# that one bar and says INVALID LOOP; the last loop is kept; PLAY and REC begin at its first bar.
+wait 300
+bpm 120
+master 0
+track 2
+pat 2 1 64
+pat 2 2 64
+block 2 1 1 1
+block 2 5 4 2
+tap SEQ
+expect page Song
+listen
+# ---- not loop: LOOP is off and does nothing
+expect startsong 2
+press SEQ
+wait 400
+shot loop_off.png
+turn K2 1
+turn K2 -1
+expect startsong 2
+# ---- START loop: no loop yet, so 1-1 (bar 1)
+turn K1 1
+expect startsong 3
+expect loopfrom 1
+expect loopto 1
+wait 100
+shot loop_1_1.png
+# ---- right: the last bar is the cursor's; the first, left
+cursor 3
+turn K2 1
+expect loopfrom 1
+expect loopto 3
+cursor 2
+turn K2 -1
+expect loopfrom 2
+expect loopto 3
+wait 100
+shot loop_2_3.png
+# ---- an end before the start: the end is the start's, and it is said
+cursor 1
+turn K2 1
+expect loopfrom 2
+expect loopto 2
+said INVALID LOOP
+# ---- a start after the end: the loop is that bar
+cursor 7
+turn K2 -1
+expect loopfrom 7
+expect loopto 7
+said INVALID LOOP
+# ---- leaving loop and coming back: the last loop is kept
+turn K1 -1
+expect startsong 2
+turn K1 1
+expect startsong 3
+expect loopfrom 7
+expect loopto 7
+cursor 2
+turn K2 -1
+cursor 3
+turn K2 1
+expect loopfrom 2
+expect loopto 3
+# ---- undo takes the last run of edits back (HOME + REC)
+wait 1500
+cursor 4
+turn K2 1
+expect loopto 4
+release SEQ
+press HOME
+tap REC
+release HOME
+expect loopto 3
+expect loopfrom 2
+# ---- PLAY begins at the loop's first bar (the cursor elsewhere), and loops it, blocks or none
+cursor 1
+tap PLAY
+wait 100
+said PLAY FROM LOOP 2-3
+bars 0.5
+expect songpos 2
+bars 1
+expect songpos 3
+bars 1
+expect songpos 2
+tap PLAY
+wait 800
+# ---- REC with no block at the loop's first bar: said, nothing starts
+tap REC
+wait 100
+expect playing 0
+expect rec 0
+said PATTERN NOT SELECTED
+# ---- loop 5-6 (T2's block): REC starts at bar 5 and writes into it
+press SEQ
+cursor 5
+turn K2 -1
+cursor 6
+turn K2 1
+expect loopfrom 5
+expect loopto 6
+release SEQ
+cursor 1
+tap REC
+wait 100
+expect playing 1
+expect rec 1
+expect songpos 5
+tapkey 7
+wait 100
+expect note 2 2 2 60
+bars 0.5
+expect songpos 5
+bars 1
+expect songpos 6
+bars 1
+expect songpos 5
+tap REC
+tap PLAY
+wait 600
+expect tkmiss 0

@@ -1764,11 +1764,12 @@ static uint32_t arr_apply(seq_t *s)
 {
     const song_t *sg = &s->P->song;
     int len = song_len(sg), from, to, t;
+    const int act = len || (s->block_on && s->block_sub);   /* (bars count) */
     uint32_t ch = 0;
     uint8_t rest = 0;
     song_range(s, len, &from, &to);
     for (t = 0; t < NSEQT; t++) {
-        int left = len && to > s->bar ? to - s->bar : 0;
+        int left = act && to > s->bar ? to - s->bar : 0;
         if (!trk_free(s, t, len)) {
             int a, b, p = song_at(sg, t, s->bar, &a, &b);
             if (p < 0) {
@@ -1794,7 +1795,7 @@ static int32_t into_block(const seq_t *s, int t, int six)
     int a = 0, b;
     if (t < NTRK) {
         if (s->block_on && t == s->edit_trk)
-            a = s->block_from;
+            a = s->block_from - s->block_ofs;
         else if (song_at(&s->P->song, t, s->bar, &a, &b) < 0)
             return 0;
     }
@@ -3599,7 +3600,7 @@ static void punch_update(seq_t *s, const seq_sink_t *o)
 static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
-    const int len = song_len(&s->P->song);
+    const int len = song_len(&s->P->song), act = len || (s->block_on && s->block_sub);   /* (act: bars count) */
     if (from_top) {
         const int at = s->req_at;
         int six = 0, from = 0, to = 0;
@@ -3610,7 +3611,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         /* from a page: that many steps of the track asked for in (its scale: the others at the same time) */
         const int32_t h = at > 0 ? (int32_t)at * ts_halves(tpat(s, s->req_at_trk % NSEQT)) : 0;
         s->bar = 0;
-        if (len) {
+        if (act) {
             song_range(s, len, &from, &to);
             s->bar = (uint8_t)(s->req_bar < from || s->req_bar >= to ? from : s->req_bar);
             six = h / 2;
@@ -3623,9 +3624,9 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         for (t = 0; t < NSEQT; t++)
             track_reset(s, t);
         s->req_at = 0;
-        if (len || h > 0)
+        if (act || h > 0)
             for (t = 0; t < NSEQT; t++)
-                seek(s, t, len ? into_block(s, t, six) : h);
+                seek(s, t, act ? into_block(s, t, six) : h);
         s->bar_six = (uint32_t)six;
         s->bar16 = (uint8_t)six;
         s->step_tick = (uint32_t)six;
@@ -3813,7 +3814,7 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
                 }
                 s->pcue[t] = 0xFF;
             }
-        if (len) {
+        if (len || (s->block_on && s->block_sub)) {   /* (the song's bars, or a loop of a pattern's) */
             int from, to, wrap = song_range(s, len, &from, &to);
             if (s->bar + 1 >= to || s->rec_pend) {
                 if (!wrap) {          /* the song's over: stopped at its bar line, before this sixteenth's steps (the
@@ -4266,7 +4267,8 @@ void seq_start_song(seq_t *s, int bar)
     s->req_bar = (uint8_t)(bar > 0 && bar < NBARS ? bar : 0);
     s->req_start = 1;
 }
-void seq_start_block(seq_t *s, int trk, int bar, int step)
+/* the block loop's start (the request last, so the interrupt sees all of it): la .. lb - 1, bars of the pattern (lb 0: all) */
+static void block_go(seq_t *s, int trk, int bar, int step, int la, int lb)
 {
     int from, to;
     if (trk < 0 || trk >= NSEQT)
@@ -4282,6 +4284,14 @@ void seq_start_block(seq_t *s, int trk, int bar, int step)
     req_plain(s);
     s->block_from = (uint8_t)from;
     s->block_to = (uint8_t)(to > NBARS ? NBARS : to);
+    s->block_ofs = 0;
+    s->block_sub = 0;
+    if (lb > la && la >= 0) {                     /* only those bars of it */
+        s->block_from = (uint8_t)(from + la < NBARS ? from + la : NBARS - 1);
+        s->block_to = (uint8_t)(from + lb < NBARS ? from + lb : NBARS);
+        s->block_ofs = (uint8_t)la;
+        s->block_sub = (uint8_t)(la > 0 || lb < own);
+    }
     s->edit_trk = (uint8_t)trk;
     s->block_on = 1;
     if (step < 0)
@@ -4290,6 +4300,8 @@ void seq_start_block(seq_t *s, int trk, int bar, int step)
     s->req_at = (int16_t)(step > 0 && step < NSTEP ? step : 0);
     s->req_start = 1;
 }
+void seq_start_block(seq_t *s, int trk, int bar, int step) { block_go(s, trk, bar, step, 0, 0); }
+void seq_start_loop(seq_t *s, int trk, int bar, int a, int b) { block_go(s, trk, bar, 0, a, b); }
 void seq_rec_block(seq_t *s, int trk, int bar)
 {
     int from, to, p;
@@ -4299,6 +4311,8 @@ void seq_rec_block(seq_t *s, int trk, int bar)
     s->block_on = 0;                  /* (never half a loop to a bar line) */
     s->block_from = (uint8_t)from;
     s->block_to = (uint8_t)to;
+    s->block_ofs = 0;
+    s->block_sub = 0;
     s->edit_trk = (uint8_t)trk;
     s->block_on = 1;
     if (here)
@@ -4312,6 +4326,8 @@ void seq_rec_block(seq_t *s, int trk, int bar)
 void seq_loop_off(seq_t *s)
 {
     s->block_on = 0;
+    s->block_ofs = 0;
+    s->block_sub = 0;
     s->rec_pend = 0;
     s->edit_trk = 0xFF;
 }

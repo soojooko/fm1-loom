@@ -5,7 +5,7 @@ wait 300
 track 2
 expect trk 2
 press REC
-turn K2 1
+turn K1 1
 release REC
 wait 60
 tap REC

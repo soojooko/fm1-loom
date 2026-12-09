@@ -28,7 +28,7 @@ press REC
 wait 1000
 release REC
 wait 400
-said START
+said +STEP
 tap SEL
 wait 400
 said list

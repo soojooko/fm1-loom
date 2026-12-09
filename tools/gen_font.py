@@ -40,7 +40,10 @@ FONTSETS = {
                ("S", "BarlowSemiCondensed-Medium.ttf", 15, 1, False, 32, 126),
                ("B", "BarlowSemiCondensed-Bold.ttf", 15, 1, False, 32, 126),
                ("M", "BarlowSemiCondensed-SemiBold.ttf", 23, 1, False, 32, 95),
-               ("L", "BarlowSemiCondensed-Bold.ttf", 31, 1, False, 32, 126)],
+               ("L", "BarlowSemiCondensed-Bold.ttf", 31, 1, False, 32, 126),
+               # the message row (white, 19 px, capitals): two weights with the same cap height (13 rows: Medium rounds to 14)
+               ("H19", "BarlowSemiCondensed-Bold.ttf", 19, 1, False, 32, 95),
+               ("R19", "BarlowSemiCondensed-SemiBold.ttf", 19, 1, False, 32, 95)],
     "inter": [("XS", "Inter[opsz,wght].ttf@wght=600", 11, 1, False, 32, 126),
               ("S", "Inter[opsz,wght].ttf@wght=500", 14, 1, False, 32, 126),
               ("B", "Inter[opsz,wght].ttf@wght=700", 14, 1, False, 32, 126),

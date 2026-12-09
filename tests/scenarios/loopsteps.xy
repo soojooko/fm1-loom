@@ -1,0 +1,91 @@
+# START "loop" on Steps (the user, 2026-12-09, 0.21): bars of the pattern, kept for each pattern, never past its end;
+# PLAY and REC begin at the loop's first bar and loop it; the song is not touched.
+wait 300
+bpm 120
+master 0
+track 2
+pat 2 1 64
+pat 2 2 32
+tapkey 7
+expect page Steps
+listen
+expect startsteps 1
+expect sloopfrom 1
+expect sloopto 1
+# ---- START: pattern, bar, step, loop
+press SEQ
+turn K1 1
+turn K1 1
+expect startsteps 3
+wait 400
+shot loop_steps.png
+release SEQ
+# ---- the loop's bars: the cursor's bar 3 is its end, bar 2 its start
+turn ALGO 32
+expect rollpos 33
+press SEQ
+turn K2 1
+expect sloopfrom 1
+expect sloopto 3
+release SEQ
+turn ALGO -16
+expect rollpos 17
+press SEQ
+turn K2 -1
+expect sloopfrom 2
+expect sloopto 3
+wait 100
+shot loop_steps_2_3.png
+# ---- the end can not be before the start
+release SEQ
+turn ALGO -16
+press SEQ
+turn K2 1
+expect sloopfrom 2
+expect sloopto 2
+said INVALID LOOP
+release SEQ
+turn ALGO 32
+expect rollpos 33
+press SEQ
+turn K2 1
+expect sloopfrom 2
+expect sloopto 3
+release SEQ
+turn ALGO -32
+expect rollpos 1
+# ---- PLAY: bar 2 of the pattern, then round bars 2-3 only
+tap PLAY
+wait 40
+expect step 2 16
+said PLAY FROM LOOP 2-3
+bars 1.5
+expect step 2 >35
+bars 1
+expect step 2 >19
+expect step 2 <28
+tap PLAY
+wait 800
+expect rollpos 1
+# ---- the song is not touched, and the loop belongs to the pattern: pattern 2 has its own
+expect songbars 0
+turn K1 1
+expect sloopfrom 1
+expect sloopto 1
+tap PLAY
+wait 40
+expect step 2 0
+said PLAY FROM LOOP 1-1
+tap PLAY
+wait 800
+turn K1 -1
+expect sloopfrom 2
+expect sloopto 3
+# ---- a pattern shortened below the loop: the loop stays inside it (never past its end)
+pat 2 1 16
+expect sloopfrom 1
+expect sloopto 1
+pat 2 1 64
+expect sloopfrom 2
+expect sloopto 3
+expect tkmiss 0

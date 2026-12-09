@@ -519,6 +519,19 @@ int app_expect(const char *what, int *got)
         *got = song_len(&pats.song);
     else if (!strcmp(what, "cursorbar"))            /* the song screen's cursor, from 1 */
         *got = ui.song_bar + 1;
+    else if (!strcmp(what, "startsong"))            /* the song's START: 0 song, 1 pattern, 2 bar */
+        *got = start_song();
+    else if (!strcmp(what, "startsteps"))           /* Steps' START: 0 pattern, 1 bar, 2 step, 3 loop */
+        *got = start_steps();
+    else if (!strcmp(what, "loopfrom") || !strcmp(what, "loopto")) {   /* the song's loop's bars, from 1 (to: its last) */
+        int a, b;
+        loop_get(1, &a, &b);
+        *got = what[4] == 'f' ? a + 1 : b;
+    } else if (!strcmp(what, "sloopfrom") || !strcmp(what, "sloopto")) {   /* the pattern on screen's, the same */
+        int a, b;
+        loop_get(0, &a, &b);
+        *got = what[5] == 'f' ? a + 1 : b;
+    }
     else if ((!strncmp(what, "block", 5) || !strncmp(what, "blen", 4)) && strchr(what, '.')) {   /* blockT.B: the pattern
                                                      * at track T's bar B (0 none); blenT.B: that block's bars */
         const int len = what[1] == 'l' && what[2] == 'e';

@@ -27,7 +27,6 @@ expect songpos 1
 tap PLAY
 # ---- at the end: stop (the SEL list)
 tap SEL
-rowval LOOP = off
 rowval AT END = loop
 row AT END
 turn ALGO 1
@@ -39,18 +38,22 @@ bars 0.5
 expect playing 1
 bars 1
 expect playing 0
-# ---- a looped stretch: from here, to here
+# ---- a looped stretch: START loop (SEQ held, KNOB 1), LOOP (KNOB 2): left the first bar, right the last
+expect page Song
 cursor 2
-tap SEL
-row LOOP FROM HERE
-tap SEL
+press SEQ
+turn K1 1
+expect startsong 3
+expect loopfrom 1
+expect loopto 1
+turn K2 -1
+expect loopfrom 2
+expect loopto 2
 cursor 3
-tap SEL
-row LOOP TO HERE
-tap SEL
-tap SEL
-rowval LOOP = on
-tap SEQ
+turn K2 1
+expect loopto 3
+release SEQ
+expect page Song
 expect playing 0
 cursor 1
 tap PLAY
@@ -62,10 +65,11 @@ bars 1
 expect songpos 2
 shot looping.png
 tap PLAY
+press SEQ
+turn K1 -1
+release SEQ
+expect startsong 2
 tap SEL
-row LOOP
-turn ALGO -1
-rowval LOOP = off
 # ---- tempo, groove type and groove amount are rows too
 row TEMPO
 turn ALGO 5

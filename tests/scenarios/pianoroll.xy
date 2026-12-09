@@ -147,6 +147,11 @@ tap REC
 expect recarmed 0
 turn ALGO -3
 expect rollpos 9
+# START step (SEQ held, KNOB 1): PLAY from the cursor's step
+press SEQ
+turn K1 1
+release SEQ
+expect page Steps
 tap PLAY
 wait 40
 expect playing 1
@@ -171,12 +176,12 @@ wait 40
 expect step 2 0
 tap PLAY
 wait 600
-# from another page PLAY is from the top as before
+# from another page PLAY goes by the page last on (here Steps' START: the cursor's step)
 tap HOME
 expect page Home
 tap PLAY
 wait 40
-expect step 2 0
+expect step 2 8
 tap PLAY
 wait 600
 tap SEQ
@@ -185,7 +190,7 @@ expect page Steps
 expect rollpos 9
 # ---- REC's +STEP 1: the playhead moves on after a note; ALGORITHM moves it
 press REC
-turn K2 1
+turn K1 1
 release REC
 turn ALGO -8
 expect rollpos 1
@@ -225,7 +230,7 @@ expect rollpos 4
 turn ALGO 3
 expect rollpos 7
 press REC
-turn K2 -1
+turn K1 -1
 release REC
 wait 1200
 tap REC

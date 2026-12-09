@@ -1,0 +1,110 @@
+# START for plain PLAY (the user, 2026-12-09, 0.20): SEQ held + KNOB 1 on the song (song / pattern / bar) and on the
+# piano roll (pattern / bar / step), one setting each; PLAY begins there and the toast says where.
+wait 300
+bpm 120
+master 0
+track 2
+pat 2 1 64
+tapkey 7
+turn ALGO 39
+expect rollpos 40
+expect startsteps 1
+expect startsong 2
+listen
+# ---- Steps, START bar (the default): the cursor's bar, step 33
+tap PLAY
+wait 30
+expect step 2 32
+said PLAY FROM BAR 3
+tap PLAY
+wait 800
+expect rollpos 40
+# ---- START step: the cursor's step 40
+press SEQ
+turn K1 1
+release SEQ
+expect page Steps
+expect startsteps 2
+tap PLAY
+wait 30
+expect step 2 39
+said PLAY FROM STEP 40
+tap PLAY
+wait 800
+# ---- START pattern: step 1, whatever the cursor
+press SEQ
+turn K1 -1
+turn K1 -1
+release SEQ
+expect startsteps 0
+tap PLAY
+wait 30
+expect step 2 0
+said PLAY FROM PATTERN
+tap PLAY
+wait 800
+# ---- PLAY twice quickly: from the top, START "step" or not
+press SEQ
+turn K1 2
+release SEQ
+tap PLAY
+wait 400
+tap PLAY
+wait 40
+tap PLAY
+wait 40
+expect step 2 0
+tap PLAY
+wait 800
+# ---- the song: T2 P1 in bar 1, T2 P2 (64 steps) in bars 5-8
+pat 2 2 64
+block 2 1 1 1
+block 2 5 4 2
+tap SEQ
+expect page Song
+cursor 7
+# START bar (the default): the cursor's bar
+tap PLAY
+wait 100
+expect songpos 7
+said PLAY FROM BAR 7
+tap PLAY
+wait 800
+# START pattern: the block under the cursor, from its beginning
+press SEQ
+turn K1 -1
+release SEQ
+expect startsong 1
+expect startsteps 2
+tap PLAY
+wait 100
+expect songpos 5
+said PLAY FROM PATTERN
+tap PLAY
+wait 800
+# START pattern, no block under the cursor: the cursor's bar
+cursor 3
+tap PLAY
+wait 100
+expect songpos 3
+said PLAY FROM BAR 3
+tap PLAY
+wait 800
+# START song: bar 1, wherever the cursor is
+press SEQ
+turn K1 -1
+release SEQ
+expect startsong 0
+cursor 7
+tap PLAY
+wait 100
+expect songpos 1
+said PLAY FROM SONG
+tap PLAY
+wait 800
+# the settings are saved apart: back on Steps the pattern editor's is as it was
+tap SEQ
+expect page Steps
+expect startsteps 2
+tap HOME
+expect tkmiss 0

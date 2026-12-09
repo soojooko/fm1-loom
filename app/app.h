@@ -259,9 +259,11 @@ typedef struct {
 } settings_t;
 enum { MIX_ON, MIX_MUTE, MIX_WET };
 #define RSV_BARS 8                      /* proj.rsv[RSV_BARS]: the song's bars when saved (format 39; before: scenes) */
-#define RSV_REC 9                       /* proj.rsv[RSV_REC]: bits, REC's START (neither: the cursor's bar) */
-#define REC_TOP 1u                      /* the song's beginning (the pattern editor: the pattern's) */
-#define REC_PAT 2u                      /* the pattern's beginning (the song: the block at the cursor's) */
+#define RSV_REC 9                       /* proj.rsv[RSV_REC]: bits, START: where PLAY and REC begin (SEQ held, knob 1) */
+#define REC_TOP 1u                      /* the song's START "song": bar 1 */
+#define REC_PAT 2u                      /* the song's START "pattern": the block at the cursor's beginning (neither: "bar") */
+#define REC_SP_PAT 4u                   /* Steps' START "pattern": the block's beginning (0.20; before: shared with the song's) */
+#define REC_SP_STEP 8u                  /* Steps' START "step": the cursor's step (neither: "bar") */
 
 typedef struct {
     char name[NAME_LEN];
