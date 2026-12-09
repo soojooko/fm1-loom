@@ -23,7 +23,9 @@ shot aoff_setup.png
 expect dirty 0
 tap SEQ
 tap SEQ
+tap REC
 tapkey w2
+tap REC
 wait 4500
 expect dirty 1
 reboot

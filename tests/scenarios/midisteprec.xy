@@ -1,9 +1,13 @@
-# the keys from MIDI in (midicc.c key_midi). Step record: REC tapped while stopped arms it; a note over MIDI for the track on
+# the keys from MIDI in (midicc.c key_midi). REC tapped while stopped turns writing on (+STEP 1 here: the playhead moves on); a note over MIDI for the track on
 # the screen (its channel, or 12 to 16) writes the cursor step as the FM-1's keys do, notes held together make a
 # chord, the first note's velocity is the step's; another track's channel writes nothing; the mode off, nothing
 wait 300
 track 2
 expect trk 2
+press REC
+turn K2 1
+release REC
+wait 60
 tap REC
 wait 60
 # C4 on channel 2 (T2), velocity 100: step 1

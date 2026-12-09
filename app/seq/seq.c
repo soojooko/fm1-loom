@@ -3178,7 +3178,11 @@ static void rec_key_off(seq_t *s, int t, int note)
             step_t *st = pat_stw(s->P, tp, s->rec_step[i]);
             uint32_t L = s->t[t].step_q8 ? s->t[t].step_q8 : seq_step_q8(s, t);
             int len = (int)((s->rec_age[i] + L / 8u) / (L / 4u)), most = pat_len(tp) * 4;   /* quarter steps, rounded */
-            len = step_len_code(len > most ? most : len);   /* (as long as the pattern at most) */
+            /* QUANT pulls the length to whole steps (one at least) as it pulls the start; at 100 a one-step note has
+             * the pattern's own length (0), as one written by hand. (T1-T8 only: a throw or a chord lasts as held) */
+            const int q = t >= NTRK ? 0 : tp->quant > 100 ? 100 : tp->quant, whole = (int)((s->rec_age[i] + L / 2u) / L);
+            len += ((whole > 1 ? whole : 1) * 4 - len) * q / 100;
+            len = q == 100 && len == 4 ? 0 : step_len_code(len > most ? most : len);   /* (the pattern's length at most) */
             if (is_drum(s, t)) {
                 if (kit_has(st, note))
                     st->len = (uint8_t)len;
@@ -3201,12 +3205,18 @@ static void tracks_go(seq_t *s)
 
 /* the first key after REC + PLAY: the transport starts now, with the key on step 1 of its track (the step
  * fires right after and skips this note: the key itself is its sound) */
-static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the note onto step 1, sounding once */
+/* the step track t starts on: step 1, or where a start from further in puts it */
+static int first_step(const seq_t *s, int t)
+{
+    return s->t[t].start_at ? s->t[t].start_at - 1 : loop_from(tpat(s, t));
+}
+static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the note onto the first step, sounding once */
 {
     tpat_t *tp = tpat(s, t);
     if (t == s->rec_target)
         s->ext_noted = 1;              /* (the take has a note: rec_key_on) */
-    step_t *st = pat_stw(s->P, tp, 0);
+    const int p = first_step(s, t);
+    step_t *st = pat_stw(s->P, tp, p);
     int i;
     if (is_drum(s, t)) {
         if (step_empty(st)) {
@@ -3215,7 +3225,7 @@ static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the no
             st->nudge = (int8_t)nudge;
         }
         if (kit_add(st, note))
-            kit_rec_fresh(s, t, 0, note);
+            kit_rec_fresh(s, t, p, note);
     } else if (step_empty(st)) {
         st->note[0] = (uint8_t)note;
         st->vel = (uint8_t)vel;
@@ -3236,11 +3246,11 @@ static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the no
         if (!s->rec_note[i]) {
             s->rec_note[i] = (uint8_t)note;
             s->rec_trk[i] = (uint8_t)t;
-            s->rec_step[i] = 0;
+            s->rec_step[i] = (uint8_t)p;
             s->rec_age[i] = 0;
             break;
         }
-    skip_add(&s->t[t], 0, note, is_drum(s, t));
+    skip_add(&s->t[t], p, note, is_drum(s, t));
 }
 
 static void rec_go(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
@@ -3273,11 +3283,13 @@ static void rec_count_in(seq_t *s, int t, int note, int vel)
     left = (s->six_to_next < SEQ_DUE ? 0u : s->six_to_next) + (16u - s->countin_six) * six;
     if (left > L / 2u)
         return;
-    if (s->rec_replace && t == s->rec_target && !(s->rec_written[t][0] & 1u)) {   /* replace: step 1's old notes go */
+    const int p = first_step(s, t);
+    const uint32_t bit = 1u << (p & 31);
+    if (s->rec_replace && t == s->rec_target && !(s->rec_written[t][p >> 5 & 1] & bit)) {   /* replace: its old notes go */
         for (int i = 0; i < SN; i++)
-            pat_stw(s->P, tp, 0)->note[i] = 0;
+            pat_stw(s->P, tp, p)->note[i] = 0;
     }
-    s->rec_written[t][0] |= 1u;
+    s->rec_written[t][p >> 5 & 1] |= bit;
     ticks = -(int32_t)(left * PPS / L);
     ticks = ticks * (int32_t)(100u - q) / 100;
     rec_step1(s, t, note, vel, ticks < -12 ? -12 : ticks);
@@ -3600,7 +3612,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         s->bar = 0;
         if (len) {
             song_range(s, len, &from, &to);
-            s->bar = (uint8_t)(s->block_on || s->req_bar < from || s->req_bar >= to ? from : s->req_bar);
+            s->bar = (uint8_t)(s->req_bar < from || s->req_bar >= to ? from : s->req_bar);
             six = h / 2;
             if (to > from)
                 s->bar = (uint8_t)(from + (s->bar - from + six / 16) % (to - from));
@@ -3670,6 +3682,7 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
 {
     int t;
     s->playing = 0;
+    s->rec_pend = 0;
     ext_trim(s);
     s->rest = 0;
     for (t = 0; t < NSEQT; t++) {      /* stopped: every track shows its chosen pattern */
@@ -3802,7 +3815,7 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
             }
         if (len) {
             int from, to, wrap = song_range(s, len, &from, &to);
-            if (s->bar + 1 >= to) {
+            if (s->bar + 1 >= to || s->rec_pend) {
                 if (!wrap) {          /* the song's over: stopped at its bar line, before this sixteenth's steps (the
                                        * sixteenth first in seq_advance) and its clock */
                     stop_now(s, o);
@@ -3820,6 +3833,10 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         }
         if (ch)
             restart(s, ch);
+        if (s->rec_pend) {            /* seq_rec_block's block, here now (rec only: its downbeat clicks) */
+            seq_rec(s, 1);
+            click |= s->metronome == 1;
+        }
     }
     s->six_in_bar = (uint8_t)(s->step_tick & 15u);
     mod_tick(s, s->step_tick && !(s->step_tick & 15u), o);
@@ -4223,6 +4240,7 @@ void seq_keys_live(seq_t *s, uint32_t lead, const seq_sink_t *o)
 static void req_plain(seq_t *s)          /* a start of the song, not of a block */
 {
     s->block_on = 0;
+    s->rec_pend = 0;
     s->edit_trk = 0xFF;
     s->req_bar = 0;
     s->req_at = 0;
@@ -4255,18 +4273,47 @@ void seq_start_block(seq_t *s, int trk, int bar, int step)
         trk = 0;
     if (bar < 0 || bar >= NBARS)
         bar = 0;
+    const int own = pat_bars(&s->P->pat[trk][s->P->song.cur[trk] % NPATT]);
     if (trk >= NTRK || song_at(&s->P->song, trk, bar, &from, &to) < 0) {   /* no block: the pattern's bars from here */
         from = bar;
-        to = bar + pat_bars(&s->P->pat[trk][s->P->song.cur[trk] % NPATT]);
-    }
+        to = bar + own;
+    } else if (step >= 0 && to - from < own)      /* (the editor's: all of a pattern longer than its block is heard) */
+        to = from + own;
     req_plain(s);
     s->block_from = (uint8_t)from;
     s->block_to = (uint8_t)(to > NBARS ? NBARS : to);
     s->edit_trk = (uint8_t)trk;
     s->block_on = 1;
+    if (step < 0)
+        s->req_bar = (uint8_t)bar;
     s->req_at_trk = (uint8_t)trk;
     s->req_at = (int16_t)(step > 0 && step < NSTEP ? step : 0);
     s->req_start = 1;
+}
+void seq_rec_block(seq_t *s, int trk, int bar)
+{
+    int from, to, p;
+    if (trk < 0 || trk >= NTRK || (p = song_at(&s->P->song, trk, bar, &from, &to)) < 0)
+        return;
+    const int here = s->bar >= from && s->bar < to && !(s->rest >> trk & 1u) && s->ppat[trk] == p;
+    s->block_on = 0;                  /* (never half a loop to a bar line) */
+    s->block_from = (uint8_t)from;
+    s->block_to = (uint8_t)to;
+    s->edit_trk = (uint8_t)trk;
+    s->block_on = 1;
+    if (here)
+        seq_rec(s, 1);
+    else {
+        seq_rec(s, 0);
+        s->pcue[trk] = (uint8_t)p;
+        s->rec_pend = 1;
+    }
+}
+void seq_loop_off(seq_t *s)
+{
+    s->block_on = 0;
+    s->rec_pend = 0;
+    s->edit_trk = 0xFF;
 }
 void seq_stop(seq_t *s)
 {
@@ -4329,6 +4376,7 @@ void seq_maestro_record(seq_t *s, int trk, const uint8_t *notes, int n)
 void seq_rec(seq_t *s, int on)
 {
     s->rec = (uint8_t)(on != 0);
+    s->rec_pend = 0;
     s->rec_wait = (uint8_t)(on == 2 && !s->playing);
     if (on) {                                         /* auto: a take on an empty pattern finds its length */
         const tpat_t *tp = s->rec_target < NSEQT ? tpat(s, s->rec_target) : 0;

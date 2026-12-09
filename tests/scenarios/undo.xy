@@ -27,7 +27,9 @@ turn SELECT -1
 expect trk 1
 tap SEQ
 tap SEQ
+tap REC
 tapkey w0
+tap REC
 expect note 1 1 1 1
 press HOME
 tap REC

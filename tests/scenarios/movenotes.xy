@@ -66,12 +66,14 @@ track 1
 pat 1 1 16
 turn ALGO 1
 expect rollpos 1
+tap REC
 tapkey b0
 expect note 1 1 1 1
 turn ALGO 2
 tapkey b1
 turn ALGO 2
 tapkey b0
+tap REC
 turn ALGO -4
 expect rollpos 1
 turn SELECT -1

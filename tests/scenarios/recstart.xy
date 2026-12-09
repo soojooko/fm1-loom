@@ -1,0 +1,227 @@
+# REC's START and the Steps cursor apart from the playhead (the user, 2026-12-09). START "bar" (the start): a take
+# begins at the cursor's bar; "pattern" / "song": at the beginning. Playing, ALGORITHM and MOVE work on the cursor
+# while the playhead goes on.
+wait 300
+bpm 120
+master 0
+track 2
+pat 2 1 64
+tapkey 7
+turn ALGO 39
+expect rollpos 40
+# ---- Steps, START bar: REC then PLAY starts on step 33, the cursor's bar
+tap REC
+tap PLAY
+wait 30
+expect step 2 32
+expect rec 1
+tap PLAY
+wait 300
+expect rollpos 40
+# ---- START pattern: from step 1
+press REC
+turn K1 -1
+wait 400
+shot start_pattern.png
+release REC
+tap REC
+tap PLAY
+wait 30
+expect step 2 0
+tap PLAY
+wait 300
+press REC
+turn K1 1
+shot start_bar.png
+release REC
+# ---- COUNT-IN "first note", START bar: the first note lands on step 33
+tap SEL
+row COUNT-IN
+turn ALGO 3
+tap HOME
+tap REC
+tap PLAY
+wait 600
+tapkey 7
+wait 100
+expect note 2 1 33 60
+expect note 2 1 1 0
+tap PLAY
+wait 300
+# ---- COUNT-IN 1 bar, START bar: a note just before the downbeat lands on step 33
+pat 2 1 64
+tap SEL
+row COUNT-IN
+turn ALGO -2
+shot record_rows.png
+tap HOME
+tap REC
+tap PLAY
+wait 1880
+tapkey 9
+wait 100
+expect noteat 2 1 33 2 62
+expect note 2 1 1 0
+tap PLAY
+wait 300
+tap SEL
+row COUNT-IN
+turn ALGO -1
+tap HOME
+# ---- the cursor apart from the playhead
+pat 2 1 64
+notes 2 1 3 1 100 60
+turn ALGO -37
+expect rollpos 3
+tapkey 7
+tap PLAY
+wait 3000
+expect rollpos 3
+expect rollfirst >8
+shot playing_away.png
+# ALGORITHM takes the cursor: onto the screen being shown, and the grid stays with it
+turn ALGO 1
+expect rollpos >9
+wait 100
+shot cursor_taken.png
+# SEQ held and ALGORITHM back to the first bar: the grid stays there while the playhead goes on
+press SEQ
+turn ALGO -5
+release SEQ
+expect rollpos 1
+wait 2500
+expect playing 1
+expect rollfirst 1
+shot playhead_gone.png
+tap PLAY
+wait 300
+expect rollpos 1
+# MOVE while it plays: the note under the cursor, the playhead going on
+track 3
+notes 3 1 3 1 100 60
+turn ALGO 2
+expect rollpos 3
+tapkey 7
+tap PLAY
+wait 100
+turn K3 1
+wait 60
+expect playing 1
+expect note 3 1 3 0
+expect note 3 1 4 60
+expect rollpos 4
+turn K3 4
+expect note 3 1 8 60
+expect rollpos 8
+shot moved_playing.png
+wait 600
+shot moved_playing_later.png
+turn ALGO 3
+expect rollpos 11
+tap PLAY
+wait 300
+expect rollpos 11
+# ---- the song: T2 P1 in bar 1, T2 P2 (64 steps) in bars 5-8; T3 only in bar 5
+track 2
+pat 2 2 64
+block 2 1 1 1
+block 2 5 4 2
+block 3 5 1 1
+tap SEQ
+expect page Song
+# START bar: the block under the cursor, from the cursor's bar (its third), looped
+cursor 7
+tap REC
+wait 100
+expect playing 1
+expect rec 1
+expect songpos 7
+tapkey 14
+wait 100
+expect note 2 2 34 67
+expect note 2 2 1 0
+wait 4000
+expect songpos 5
+shot song_from_bar.png
+tap REC
+tap PLAY
+wait 300
+# START pattern: the block under the cursor, from its own beginning
+press REC
+turn K1 -1
+wait 400
+shot start_song_pattern.png
+release REC
+cursor 7
+tap REC
+wait 100
+expect playing 1
+expect rec 1
+expect songpos 5
+expect cursorbar 7
+tapkey 16
+wait 100
+expect note 2 2 2 69
+tap REC
+tap PLAY
+wait 300
+# no block under the cursor: told so
+cursor 3
+tap REC
+wait 100
+expect playing 0
+expect rec 0
+# the pattern editor shows "pattern" for it too, and left of it there is nothing more
+tap SEQ
+expect page Steps
+press REC
+turn K1 -1
+wait 400
+shot start_steps_from_song.png
+release REC
+tap SEQ
+expect page Song
+# START song: the track's block at bar 1, whatever is under the cursor; the cursor goes there
+press REC
+turn K1 -1
+wait 400
+shot start_song.png
+release REC
+cursor 7
+tap REC
+wait 100
+expect playing 1
+expect rec 1
+expect songpos 1
+expect cursorbar 1
+tap REC
+tap PLAY
+wait 300
+# no block at the start of T3: told so, nothing starts
+turn SELECT 1
+expect trk 3
+cursor 5
+listen
+tap REC
+wait 100
+expect playing 0
+expect rec 0
+said PATTERN NOT SELECTED
+# ---- the record settings are in both SEL lists
+tap SEL
+row REC MODE
+turn ALGO 2
+expect rowval REC_MODE replace
+shot song_record_rows.png
+row CLICK
+turn ALGO -2
+expect rowval CLICK off
+tap HOME
+tap SEQ
+tap SEL
+row CLICK
+expect rowval CLICK off
+row REC MODE
+expect rowval REC_MODE replace
+tap HOME
+expect tkmiss 0

@@ -1,0 +1,227 @@
+# REC as a switch (the user, 2026-12-09). Steps: the keys only play until REC is on; stopped they write and remove notes
+# at the playhead (+STEP: on a step after a note); REC then PLAY records; playing, a click turns recording on and off.
+# The song: REC records the block under the cursor, looped, the screen staying.
+wait 300
+bpm 120
+master 0
+expect page Steps
+track 2
+pat 2 1 16
+# ---- REC off: a key plays and writes nothing
+tapkey 7
+expect note 2 1 1 0
+expect rollpos 1
+# ---- REC on, stopped: written at the playhead, which stays; the same key takes it away
+tap REC
+expect recarmed 1
+expect rec 0
+tapkey 7
+expect note 2 1 1 60
+expect rollpos 1
+shot armed.png
+tapkey 7
+expect note 2 1 1 0
+expect rollpos 1
+# ---- REC held: START and +STEP; holding it leaves REC as it was
+press REC
+wait 500
+shot rec_knobs.png
+turn K2 1
+shot rec_knobs_step.png
+release REC
+wait 60
+expect recarmed 1
+# +STEP 1: a note moves the playhead on, a chord once, at the last key up; taking one away does not
+tapkey 7
+expect note 2 1 1 60
+expect rollpos 2
+key 9 down
+wait 60
+key 11 down
+wait 60
+key 9 up
+wait 60
+expect rollpos 2
+key 11 up
+wait 60
+expect noteat 2 1 2 1 62
+expect noteat 2 1 2 2 64
+expect rollpos 3
+turn ALGO -2
+tapkey 7
+expect note 2 1 1 0
+expect rollpos 1
+press REC
+turn K2 -1
+release REC
+tapkey 7
+expect rollpos 1
+# ---- REC on and PLAY: playing and recording, REC not held; the keys land on the pattern's steps (QUANT 100)
+tap PLAY
+wait 40
+expect playing 1
+expect rec 1
+expect recarmed 0
+wait 450
+tapkey 14
+wait 100
+expect note 2 1 6 67
+shot recording.png
+# ---- a click: recording off, the music on (not restarted); a click again: on
+wait 200
+tap REC
+wait 60
+expect rec 0
+expect playing 1
+tapkey 16
+wait 300
+tap REC
+wait 60
+expect rec 1
+expect playing 1
+tap REC
+expect rec 0
+tap PLAY
+wait 300
+expect playing 0
+expect recarmed 0
+# stopped again: REC is off, a key writes nothing
+tapkey 18
+expect note 2 1 1 60
+expect noteat 2 1 1 2 0
+# ---- holding REC while it plays on Steps shows the settings and records nothing
+tap PLAY
+wait 100
+press REC
+wait 600
+expect rec 0
+release REC
+wait 60
+expect rec 0
+tap PLAY
+wait 300
+# ---- the song: T2 P1 in bar 1, T2 P2 in bar 5; T1 P1 in bars 1-8
+pat 2 2 16
+block 1 1 8 1
+block 2 1 1 1
+block 2 5 1 2
+tap SEQ
+expect page Song
+# nothing under the cursor: told so, nothing starts
+cursor 3
+listen
+tap REC
+wait 100
+expect playing 0
+expect rec 0
+said PATTERN NOT SELECTED
+shot no_pattern.png
+# over a block, stopped: it plays, records, stays on the song and loops that block
+cursor 5
+tap REC
+wait 100
+expect playing 1
+expect rec 1
+expect page Song
+expect songpos 5
+wait 450
+tapkey 14
+wait 100
+shot song_rec.png
+expect note 2 2 6 67
+expect note 2 1 6 67
+wait 2000
+expect songpos 5
+expect rec 1
+# the cursor and the blocks stay while it records
+turn ALGO -2
+expect cursorbar 5
+turn SELECT 1
+expect trk 2
+turn K1 -2
+expect songbars 8
+# a click: recording off, the song goes on past the block
+tap REC
+wait 60
+expect rec 0
+expect playing 1
+wait 2000
+expect songpos 6
+tap PLAY
+wait 300
+# ---- the song playing, REC off: a click records the block under the cursor from the next bar line, no restart
+cursor 1
+tap PLAY
+wait 2300
+expect songpos 2
+cursor 5
+tap REC
+wait 60
+expect recpend 1
+expect rec 0
+expect songpos 2
+wait 2000
+expect recpend 0
+expect rec 1
+expect songpos 5
+expect page Song
+wait 2000
+expect songpos 5
+tap REC
+wait 60
+expect rec 0
+wait 2000
+expect songpos 6
+tap PLAY
+wait 300
+# the block that is sounding: recording at once
+cursor 1
+tap PLAY
+wait 300
+tap REC
+wait 60
+expect rec 1
+expect recpend 0
+expect songpos 1
+wait 2100
+expect songpos 1
+tap PLAY
+wait 300
+expect rec 0
+expect playing 0
+# ---- COUNT 1 bar: a bar of click before the block's recording
+tap SEL
+row COUNT-IN
+turn ALGO 1
+tap HOME
+wait 60
+expect playing 0
+cursor 5
+tap REC
+wait 500
+expect playing 1
+expect songpos 5
+expect rec 1
+wait 2000
+tapkey 7
+wait 100
+expect rec 1
+shot count_in_rec.png
+tap PLAY
+wait 300
+# ---- COUNT first note: REC off again before a note is played: stopped, not left waiting
+tap SEL
+row COUNT-IN
+turn ALGO 2
+tap HOME
+wait 60
+cursor 5
+tap REC
+wait 200
+expect playing 1
+expect rec 1
+tap REC
+wait 200
+expect rec 0
+expect playing 0
+expect tkmiss 0

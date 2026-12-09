@@ -2,15 +2,43 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-08; read this first, it overrides older notes below)
+## Where things stand (2026-12-09; read this first, it overrides older notes below)
 
-- **Latest version: 0.15**, flashed and working. Branch **`seq-hold-free`**, pushed to `origin`: **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
-- **Next version: 0.16.** Installer `app/build/site` holds 0.15; copy it to `app/build/site-0.15` before packaging 0.16 (older ones: `site-0.5` .. `site-0.14`).
-- **Next focus: how recording works** ("Next up" near the end of this file), part of the song and pattern editors' work. The accessibility pass is paused.
+- **Latest version: 0.19**, flashed; the user: "It works" (2026-12-09). 0.16-0.19 are the recording changes: see the sections below. Branch **`rec-switch`** (off `seq-hold-free`), committed and pushed to `origin` at the user's request (2026-12-09; further pushes still need their say-so): **start new work on a new branch off it**. Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
+- **Next version: 0.20.** Installer `app/build/site` holds 0.19; copy it to `app/build/site-0.19` before packaging 0.20 (older ones: `site-0.5` .. `site-0.18`).
+- The accessibility pass is paused.
 - Work in this folder itself, not a git worktree: the build tools in `base/.toolchain/` are git-ignored and would be missing there.
 - Saved projects are **format 40** (older notes below that say 39 are out of date).
-- Sizes on 0.15: image 580,328 of 597,948 B (17,620 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
+- Sizes on 0.19: image 582,324 of 597,948 B (15,624 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
+
+## REC as a switch (the user's spec, 2026-12-09; version 0.16, branch `rec-switch` off `seq-hold-free`)
+
+- **The spec.** Steps: keys only play unless REC is on; REC on + stopped = a key draws / removes at the playhead, no advance; REC's knobs: QUANT gone, **+STEP** (0 / 1, default 0) in its place; REC on + PLAY = record (no holding); REC click while playing turns recording on / off without a restart. Song: REC with no block under the cursor = "PATTERN NOT SELECTED"; on a block = play (count-in), loop that block, record into it, stay on the song, MODE as set; the same while the song plays; REC again = stop recording, the song plays on.
+- **Built and packaged as 0.16 on 2026-12-09 while the user was away; the user flashed it: "working nicely".** Identity FM-1_10001600, build id F5E241F5; installer `app/build/site`, way back `app/build/site-0.15`. All tests pass (new: `recswitch.xy`; 3 skipped lines: no node / emcc), update-path tests also run on the package; image 581,496 of 597,948 B, RAM free 1,720 B. +STEP is `proj.rsv[3]` bit 128 (`REC_STEP`, unused before, so no format bump).
+- **Claude's choices (tell the user, they may change them):** REC+PLAY still records; armed + PLAY starts at step 1 (as REC+PLAY did); stop turns REC off; entering the song page disarms; on sound pages a stopped REC writes nothing on T1-T8 (the old step record is now only COND / THROW); on sound pages while playing, holding REC still records while held (knob punch-in) and a click latches; on Steps and the song, holding REC only shows the settings; song playing elsewhere: the jump to the block is at the next bar line (`seq_rec_block`, `rec_pend`); while the song records, its cursor and blocks are locked; REC off while waiting for a "first note" stops the transport; +STEP moves one step even after a length set with ALGO.
+- Known limit, unchanged: in a block loop, MODE extend / auto cannot grow a pattern past its block.
+
+## START knob, and the cursor apart from the playhead (the user, 2026-12-09; version 0.17, same branch `rec-switch`)
+
+- The user flashed 0.16 ("working nicely") and asked: (1) CLICK, COUNT, MODE off the REC knobs into the SEQ / Song SEL lists; a **START** knob: "Song / Pattern" or "Bar" (where a take starts); song start with no block at the track's bar 1 = the "no pattern" toast. (2) While playing, the Steps cursor decoupled from the playhead, so notes can be edited (e.g. moved).
+- **Built and packaged as 0.17; the user flashed it** (problems found: see "Fixes after 0.17"). Identity FM-1_10001700, build id 9B8DF4ED; installer `app/build/site`, way back `app/build/site-0.16`; all tests pass (3 skipped lines: no node / emcc), update-path tests also run on the package; image 582,064 of 597,948 B, RAM free 1,720 B. REC held: KNOB 1 START, KNOB 2 +STEP (song page: START only); KNOBs 3-4 empty. SEL "record" section: CLICK, COUNT-IN, REC MODE. START is `proj.rsv[RSV_REC]` (byte 9, unused before) bit `REC_TOP`; no format bump.
+- Claude's choices (tell the user): START defaults to **bar**; it applies only to takes that start from stopped (playing: 0.16's behaviour); song "bar" starts at the cursor's bar inside the block and loops the whole block; song "song" moves the cursor to bar 1; while playing the grid follows the playhead until the cursor is moved, then stays with it until the stop; keys still do not write at the cursor while playing (REC off: audition; REC on: live take at the playhead).
+- `roll_at` is now the cursor, `roll_head` the playhead, `roll_view_at` what the grid follows (`ui.roll_free`). Test `recstart.xy`.
+
+## Fixes after 0.17 (the user, 2026-12-09; version 0.18, same branch `rec-switch`)
+
+- The user flashed 0.16 / 0.17 and reported: playback at double speed while the click was right; START on Steps always from step 1; the playhead jumping somewhere random on PLAY with a 1-bar count-in; live-recorded note lengths ending part-way through a step.
+- **Double speed was not a bug in the clock:** the pattern's SCALE was "1/2" (reproduced: SEL on Steps, SCALE was the first row, one ALGO click). SCALE now sits after QUANT / GATE / SHAPE. Projects keep the "1/2" until the user sets SCALE back to "1" (per pattern).
+- Fixed: START "bar" is the grid's 16 steps at any SCALE; a block shorter than the pattern is stretched to the pattern's bars when playing / recording **from Steps** (the Song page still loops the block); the count-in / first-note wait shows the playhead at the start step.
+- Live record: QUANT now also pulls lengths to whole steps (100: whole, one step stored as 0 like a hand-written note; 0: as played). T1-T8 only.
+- Note: blocks do not follow a pattern's LENGTH when it is changed on Steps (BARS on the song sets it). Not asked to change.
+- **Built and packaged as 0.18; the user flashed it: "It works".** Identity FM-1_10001800, build id 46045304; installer `app/build/site`, way back `app/build/site-0.17`; all tests pass (3 skipped lines: no node / emcc), update-path tests also run on the package; image 582,200 of 597,948 B, RAM free 1,720 B. Test `recfix.xy`.
+
+## Song START gets "pattern" (the user, 2026-12-09; version 0.19, same branch `rec-switch`)
+
+- The user: the Song page's START should also offer "pattern", between "song" and "bar" (the block under the cursor, from its beginning). The last piece of this round of recording work.
+- Built and packaged as 0.19 (identity FM-1_10001900, build id 14B87893; installer `app/build/site`, way back `app/build/site-0.18`; all tests pass, update-path tests also run on the package). `proj.rsv[RSV_REC]`: `REC_TOP` (song), new `REC_PAT` (pattern), neither = bar; one setting for both pages (the pattern editor shows "pattern" for either, and turning there does not turn "song" into "pattern"). No format bump.
 
 ## SEQ-hold knobs freed (the user, 2026-12-08; version 0.15, branch `seq-hold-free` off `song-groove`)
 
@@ -209,7 +237,7 @@ The user lists UI tweaks one at a time; mock up in the simulator first (copy of 
   - The user OK'd switching on fm1-base's `APP_BATTERY_RAW` (`app/app.h`): `plat_battery_raw` / `plat_battery_charging` (P33 power registers, **not measured on an FM-1**). Blocks at raw 531/551/571/591; green when state 2 (top block held back); state 1 and 0 show the level white. **To check on the device:** unplugged level sensible; part-drained and plugged in shows green (if white, the charger flag does not work on the FM-1); full shows 5 white.
 - `app/build/tests/*.log` keeps logs of deleted tests; clear them before reading failures from them.
 
-## Next up: how recording works (the user, 2026-12-08)
+## How recording worked on 0.15 (history; changed by 0.16-0.18, see the sections near the top)
 
 The user wants to tweak recording, **both inserting notes by hand and recording while playing**, in a new session. They have not said what to change: ask, or wait for it. Part of the editor work below.
 

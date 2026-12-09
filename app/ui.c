@@ -745,7 +745,7 @@ static void sl_tick(void)
 static int sl_oct(int d)
 {
     int k = -1;
-    if (!sl_page() || lst.open || ui.ask || (ui.rec_armed && !playing()) ||
+    if (!sl_page() || lst.open || ui.ask || srec_on() ||
         (ui.btn & (1u << B_HOME | 1u << B_SAVE | 1u << B_SEQ | 1u << (d > 0 ? B_OCTDN : B_OCTUP))))
         return 0;
     for (int i = 0; i < NKEYS; i++)
@@ -885,8 +885,65 @@ static void rec_off(void)
 {
     ui.rec_latched = 0;
     ui.rec_held = 0;
-    if (seq.rec || seq.rec_wait)
+    if (seq.rec || seq.rec_wait || seq.rec_pend)
         rec_end();
+}
+static int rec_live(void) { return seq.rec || seq.rec_wait || seq.rec_pend; }
+static void rec_switch_off(void)                 /* REC: recording off, the music on */
+{
+    const int waiting = seq.rec_wait;
+    rec_off();
+    if (waiting)                                 /* ("first note", none played: nothing has moved, so a stop) */
+        engine_transport(0);
+    say("RECORD OFF", 0);
+}
+static void rec_say_on(void)
+{
+    if (!playing() && count_in() == CIN_NOTE)
+        say("RECORDING", "play a note to start");
+    else if (!playing() && count_in())
+        say("COUNT-IN", "then recording");
+    else
+        say("RECORDING", "press REC to stop");
+}
+/* REC's START "bar": the first step of the cursor's bar, as the grid and the header count them (16 steps) */
+static int rec_from_step(void) { return roll_at(inst_trk()) & ~15; }
+/* REC on the song screen: a block recorded, looped, the screen staying; recording already: off, and the song plays on.
+ * Stopped: it plays, the count-in first, from START: "song", the track's block at bar 1; "pattern", the block at the
+ * cursor from its beginning; "bar", that block from the cursor's bar. Playing: the block at the cursor, without a restart (seq_rec_block) */
+static void song_rec(void)
+{
+    const int t = sel_trk();
+    int from, to, p;
+    if (rec_live()) {
+        seq_loop_off(&seq);
+        rec_switch_off();
+        return;
+    }
+    const int top = !playing() && (proj.rsv[RSV_REC] & REC_TOP);
+    p = t < NTRK && !mod_sel() ? song_at(&pats.song, t, top ? 0 : ui.song_bar, &from, &to) : -1;
+    if (p < 0) {
+        say_no("PATTERN NOT SELECTED", 0);
+        return;
+    }
+    if (top)
+        ui.song_bar = 0;                         /* (the cursor on the block being recorded) */
+    if (pats.song.cur[t] != p) {                 /* (the one SEQ's editor then shows, and the block loop plays) */
+        pats.song.cur[t] = (uint8_t)p;
+        mark_dirty();
+    }
+    undo_pat(t, p, UNDO_REC_MS);                 /* (a take: one undo for it) */
+    seq.rec_target = (uint8_t)t;
+    ui.rec_latched = 1;
+    rec_say_on();
+    if (playing()) {
+        seq_rec_block(&seq, t, ui.song_bar);
+        return;
+    }
+    seq_cue_pattern(&seq, t, p);                 /* (stopped: at once) */
+    seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
+    seq_rec(&seq, count_in() == CIN_NOTE ? 2 : 1);
+    seq_start_block(&seq, t, proj.rsv[RSV_REC] & (REC_TOP | REC_PAT) ? from : ui.song_bar, -1);
 }
 /* PLAY from a stop. The song screen: the song from the cursor's bar. The pattern editor (a sound track's), and the
  * other pages after it: the block at the cursor again and again, from the editor's step. top: from the start instead */
@@ -904,6 +961,14 @@ static void play_press(void)
     uint32_t now = plat_ms();
     int twice = now - ui.play_t < PLAY_TWICE_MS, rec_down = ui.btn >> B_REC & 1u;
     ui.play_t = now;
+    if (ui.page == P_SONG && rec_down) {         /* REC + PLAY on the song: as REC there */
+        ui.btn_used |= 1u << B_REC;
+        if (!rec_live())
+            song_rec();
+        else
+            ui.rec_latched = 1;
+        return;
+    }
     if (playing()) {
         if (rec_down) {                          /* REC + PLAY while playing: recording stays on */
             ui.rec_latched = 1;
@@ -916,26 +981,16 @@ static void play_press(void)
         rec_off();
         return;
     }
-    if (rec_down) {                              /* REC + PLAY stopped: live recording from step 1, at once */
-        ui.btn_used |= 1u << B_REC;
+    if (rec_down || ui.rec_armed) {              /* REC on (or held) and PLAY: live recording, from REC's START */
+        if (rec_down)
+            ui.btn_used |= 1u << B_REC;
         ui.rec_armed = 0;
         ui.rec_latched = 1;
         seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
+        rec_say_on();
         rec_begin();
-        if (count_in() == CIN_NOTE)
-            say("RECORDING", "play a note to start");
-        else
-            say(seq.count_in ? "COUNT-IN" : "RECORDING", seq.count_in ? "then recording" : "press REC to stop");
-        play_here(0, 0);
+        play_here(proj.rsv[RSV_REC] & (REC_TOP | REC_PAT) ? 0 : rec_from_step(), (proj.rsv[RSV_REC] & REC_TOP) != 0);
         return;
-    }
-    if (ui.rec_armed) {
-        ui.rec_armed = 0;
-        if (count_in()) {
-            seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
-            rec_begin();
-            ui.rec_latched = 1;
-        }
     }
     if (roll_page() && roll_at(sel_trk()) && !twice && !seq.rec && !seq.rec_wait) {   /* the piano roll: from the
                                                   * playhead (every track where it would be); twice quickly: the top */
@@ -959,56 +1014,76 @@ static void play_press(void)
     play_here(0, twice);
 }
 #define REC_TAP_MS 400u                          /* REC held longer (to see its knobs): not a tap */
-static void rec_tap(void)                        /* REC released, unused, while stopped */
+static void rec_tap(void)                        /* REC clicked: released, nothing done while it was held */
 {
     if (plat_ms() - ui.btn_t[B_REC] >= REC_TAP_MS)
         return;
-    if (playing() || mod_sel())                  /* (the MOD track: no step record; REC held while playing writes) */
+    if (ui.page == P_SONG) {
+        song_rec();
+        return;
+    }
+    if (playing()) {                             /* recording on or off, the music going on */
+        if (rec_live())
+            rec_switch_off();
+        else {
+            ui.rec_latched = 1;
+            rec_say_on();
+            rec_begin();
+        }
+        return;
+    }
+    if (mod_sel())                               /* (the MOD track: nothing to write stopped) */
         return;
     ui.rec_armed = (uint8_t)!ui.rec_armed;
     if (ui.rec_armed) {
         step_rec_start();
-        say("STEP RECORD", "play to add notes");
+        say("RECORD ON", roll_page() ? "keys write notes" : srec_on() ? "play to add notes" : "PLAY records");
     } else
         say("RECORD OFF", 0);
 }
-static void rec_down(void)                       /* REC pressed while playing: momentary recording */
+/* REC pressed while playing. The song and Steps: a click's job, at the release (rec_tap), and held it only shows the
+ * record settings. The sound pages: recording at once, for as long as it is held (a click: it stays on) */
+static void rec_down(void)
 {
-    if (!playing())
+    if (!playing() || ui.page == P_SONG || steps_page(ui.page))
         return;
     if (ui.rec_latched) {                        /* latched: a press turns it off */
-        rec_off();
-        say("RECORD OFF", 0);
+        rec_switch_off();
         ui.btn_used |= 1u << B_REC;
         return;
     }
     ui.rec_held = 1;
     rec_begin();
-    ui.btn_used |= 1u << B_REC;
 }
 static void rec_up(void)
 {
-    if (ui.rec_held && !ui.rec_latched)
-        rec_end();
+    if (ui.rec_held && !ui.rec_latched) {
+        if (!(ui.btn_used >> B_REC & 1u) && plat_ms() - ui.btn_t[B_REC] < REC_TAP_MS) {
+            ui.rec_latched = 1;                  /* (a click, nothing played or turned meanwhile) */
+            rec_say_on();
+        } else
+            rec_end();
+    }
     ui.rec_held = 0;
 }
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
 static void rec_knob(int k, int32_t e)
 {
-    int trk = sel_trk();
+    const int roll = sel_trk() < NTRK && !mod_sel();
     ui.btn_used |= 1u << B_REC;
-    if (k == 0) {
-        proj.metronome = (uint8_t)clampi(proj.metronome + e, 0, 2);
-        engine_metronome(proj.metronome);
-    } else if (k == 1)
-        proj.rsv[0] = (uint8_t)clampi(count_in() + e, 0, NCIN - 1);
-    else if (k == 2) {
-        if (!is_seqt(trk))
-            return;
-        tpat(trk)->quant = (uint8_t)clampi(tpat(trk)->quant + e, 0, 100);
-    } else {
-        rec_mode_set(clampi(rec_mode() + (e > 0 ? 1 : -1), 0, 3));
-    }
+    if (k == 0 && (roll || ui.page == P_SONG)) {  /* START: right towards the bar */
+        int s = proj.rsv[RSV_REC] & (REC_TOP | REC_PAT);
+        if (ui.page == P_SONG) {                  /* song, pattern, bar */
+            const int i = clampi((s & REC_TOP ? 0 : s ? 1 : 2) + (e > 0 ? 1 : -1), 0, 2);
+            s = i == 0 ? (int)REC_TOP : i == 1 ? (int)REC_PAT : 0;
+        } else                                    /* pattern, bar (the song's "song", a pattern's beginning here,
+                                                   * stays as it is) */
+            s = e > 0 ? 0 : s ? s : (int)REC_PAT;
+        proj.rsv[RSV_REC] = (uint8_t)((proj.rsv[RSV_REC] & ~(REC_TOP | REC_PAT)) | s);
+    } else if (k == 1 && roll && ui.page != P_SONG)
+        proj.rsv[3] = (uint8_t)(e > 0 ? proj.rsv[3] | REC_STEP : proj.rsv[3] & ~REC_STEP);
+    else
+        return;
     mark_dirty();
 }
 
@@ -1441,15 +1516,15 @@ static void roll_row(int d)                       /* (a turn right: down, as dow
         ann_later(is_drum(sel_trk()) ? DL_SOUND_NAME[ui.dsound % DL_NSOUND] : t, 0, 150u, plat_ms());
     }
 }
-static void roll_move(int d)                      /* the playhead d steps, round the pattern (stopped) */
+static void roll_move(int d)                      /* the cursor d steps, round the pattern */
 {
     const int len = tp_len(tpat(sel_trk()));
     char t[16];
-    if (playing())
-        return;
-    if (ui.rec_armed) {
-        step_rec_move(d % len);
-        return;
+    if (playing() && !ui.roll_free) {             /* taken from the music: off the screen, it comes onto it (where */
+        const int at = roll_at(sel_trk()), f = ui.roll_first;   /* the grid need not move), which then stays */
+        if (at < f || at > f + 15)
+            ui.roll_pos = (uint8_t)clampi(clampi(at, f + 4, f + 11), 0, len - 1);
+        ui.roll_free = 1;
     }
     ui.roll_pos = (uint8_t)(((roll_at(sel_trk()) + d) % len + len) % len);
     ui.bar = ui.bar_want = (uint8_t)(ui.roll_pos / 16);
@@ -1467,47 +1542,38 @@ static void roll_jump(int d)
     if (n)
         roll_move(n);
 }
-/* key k, stopped: its note v (a kit: its sound) written at the playhead; one sounding there already goes when the key
- * is let go, unless ALGORITHM was turned meanwhile (its length then) */
-static void roll_write(int k, int v)
+/* the piano roll with REC on, stopped: note v (a kit: its sound) written at the playhead, its step; -1: no room */
+static int roll_put(int v, int vel)
 {
-    const int trk = sel_trk(), drum = is_drum(trk);
-    int s = roll_find(trk, v, roll_at(trk)), n = 0;
+    const int trk = sel_trk(), drum = is_drum(trk), s = roll_at(trk);
+    int n = 0;
     step_t *st;
-    if (s >= 0) {
-        ui.roll_rm |= 1u << k;
-    } else {
-        s = roll_at(trk);
-        for (int i = 0; !drum && i < SN; i++)
-            n += pat_st(&pats, tpat(trk), s)->note[i] != 0;
-        if (n >= SN) {
-            say_no("STEP FULL", "4 notes at most");
-            return;
-        }
-        undo_keep();
-        st = pat_stw(&pats, tpat(trk), s);
-        if (step_empty(st)) {                     /* (fresh: no length or tricks of one removed) */
-            memset(st, 0, sizeof *st);
-            st->vel = 100;
-        }
-        if (!drum)
-            step_toggle_note(st, v);
-        else if (kit_add(st, v))
-            hit_sound_off(trk, cur_pat(trk), s, v - 1);
-        step_say(s, 1);
-        mark_dirty();
+    for (int i = 0; !drum && i < SN; i++)
+        n += pat_st(&pats, tpat(trk), s)->note[i] != 0;
+    if (n >= SN) {
+        say_no("STEP FULL", "4 notes at most");
+        return -1;
     }
-    ui.roll_keys |= 1u << k;
-    ui.key_t[k] = (uint32_t)s;                    /* (its step, for the release and ALGORITHM) */
+    undo_keep();
+    st = pat_stw(&pats, tpat(trk), s);
+    if (step_empty(st)) {                         /* (fresh: no length or tricks of one removed) */
+        memset(st, 0, sizeof *st);
+        st->vel = (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel);
+    }
+    if (!drum)
+        step_toggle_note(st, v);
+    else if (kit_add(st, v))
+        hit_sound_off(trk, cur_pat(trk), s, v - 1);
+    ui.roll_added = 1;
+    step_say(s, 1);
+    mark_dirty();
+    return s;
 }
-static void roll_key_up(int k)
+static void roll_erase(int s, int v)              /* note v off step s, where it starts */
 {
-    const int trk = sel_trk(), v = ui.knote[k], s = (int)(ui.key_t[k] % NSTEP);
-    const uint32_t m = 1u << k, rm = ui.roll_rm & m;
+    const int trk = sel_trk();
     step_t *st;
-    ui.roll_keys &= ~m;
-    ui.roll_rm &= ~m;
-    if (!rm || roll_find(trk, v, s) != s)
+    if (roll_find(trk, v, s) != s)
         return;
     undo_keep();
     st = pat_stw(&pats, tpat(trk), s);
@@ -1519,6 +1585,35 @@ static void roll_key_up(int k)
     step_fresh_if_empty(st);
     step_say(s, 0);
     mark_dirty();
+}
+static void roll_step(void)                       /* the keys all up: +STEP, a step on after a note written */
+{
+    if (ui.roll_added && (proj.rsv[3] & REC_STEP) && ui.rec_armed)
+        roll_move(1);
+    ui.roll_added = 0;
+}
+/* key k: its note written at the playhead; one sounding there already goes when the key is let go, unless ALGORITHM
+ * was turned meanwhile (its length then) */
+static void roll_write(int k, int v)
+{
+    int s = roll_find(sel_trk(), v, roll_at(sel_trk()));
+    if (s >= 0)
+        ui.roll_rm |= 1u << k;
+    else if ((s = roll_put(v, 100)) < 0)
+        return;
+    ui.roll_keys |= 1u << k;
+    ui.key_t[k] = (uint32_t)s;                    /* (its step, for the release and ALGORITHM) */
+}
+static void roll_key_up(int k)
+{
+    const int v = ui.knote[k], s = (int)(ui.key_t[k] % NSTEP);
+    const uint32_t m = 1u << k, rm = ui.roll_rm & m;
+    ui.roll_keys &= ~m;
+    ui.roll_rm &= ~m;
+    if (rm)
+        roll_erase(s, v);
+    if (!ui.roll_keys)
+        roll_step();
 }
 /* a note's key held and ALGORITHM turned: its step's length (every note starting there has the one), a step a click
  * (past 64: a beat); one step: the pattern's own note length again */
@@ -1667,6 +1762,7 @@ static void track_select(int t)
     engine_keys_off(sel_trk());
     ui.sl_keys = 0;
     ui.roll_keys = ui.roll_rm = 0;
+    ui.roll_added = 0;
     ui.nchord = 0;
     ui.held = 0;
     ui.trickpg = 0;
@@ -1756,7 +1852,7 @@ static int page_btn_held(int b)
 static int tk_take(int k, int trk, int note);   /* (below: the keys on time) */
 static void keyboard_down(int k)
 {
-    int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = ui.rec_armed && !playing();
+    int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = srec_on();
     if (trk == AUX_BRAIN) {
         ui.kmode[k] = KM_BRAIN;
         ui.knote[k] = (uint8_t)key_note(k);
@@ -1895,12 +1991,12 @@ static void tk_predict(void)
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
-/* the piano roll's key: played, its row picked; stopped and not recording, written at the playhead too (SEQ held:
- * played only). Step record writes it itself (keyboard_down) */
+/* the piano roll's key: played, its row picked; with REC on and stopped, written at the playhead too (SEQ held:
+ * played only) */
 static void roll_key(int k)
 {
     const int drum = is_drum(sel_trk()), v = drum ? key_sound(k) : key_note(k);
-    const int write = !playing() && !ui.rec_armed && !seq.rec && !seq.rec_wait && !(ui.btn >> B_SEQ & 1u);
+    const int write = !playing() && ui.rec_armed && !seq.rec && !seq.rec_wait && !(ui.btn >> B_SEQ & 1u);
     keyboard_down(k);
     if (v < 1 || v > 127)
         return;
@@ -1908,10 +2004,6 @@ static void roll_key(int k)
         ui.roll_note = (uint8_t)v;
     if (write)
         roll_write(k, v);
-    else if (ui.rec_armed && !playing()) {       /* (step record wrote it: held, ALGORITHM sets its length too) */
-        ui.roll_keys |= 1u << k;
-        ui.key_t[k] = ui.cursor;
-    }
 }
 static void key_down(int k)
 {
@@ -2224,7 +2316,7 @@ static void key_up(int k)
         chord_del(ui.knote[k]);
         if (ui.roll_keys >> k & 1u)
             roll_key_up(k);
-        if (ui.rec_armed && !playing())
+        if (srec_on())
             step_rec_key_up();
         break;
     case KM_STEPCHORD:
@@ -2292,13 +2384,13 @@ static void key_up(int k)
         break;
     case KM_PUNCH:
         punch_key(k, 0);
-        if (ui.rec_armed && !playing() && trk == AUX_PUNCH && !home_held())
+        if (srec_on() && trk == AUX_PUNCH && !home_held())
             step_rec_key_up();
         break;
     case KM_BRAIN:
         engine_brain_key(ui.knote[k], 0);
         chord_del(ui.knote[k]);
-        if (ui.rec_armed && !playing())
+        if (srec_on())
             step_rec_key_up();
         break;
     case KM_SOUND:
@@ -2469,7 +2561,7 @@ static void button_up(int b)
             break;
         }
         if (roll_page() && !home_held() && !(ui.btn >> B_SEQ & 1u) &&
-            !(ui.rec_armed && !playing() && (ui.btn >> B_REC & 1u))) {   /* the piano roll: the keys' octave, the
+            !(srec_on() && (ui.btn >> B_REC & 1u))) {   /* the piano roll: the keys' octave, the
                                                   * view with it; a kit (no octaves): a bar back or on */
             if (is_drum(sel_trk())) {
                 roll_move(d * 16);
@@ -2487,7 +2579,7 @@ static void button_up(int b)
             say("OCTAVE", t);
             break;
         }
-        if (ui.rec_armed && !playing() && is_seqt(sel_trk())) {   /* OCT+ a step on, OCT- back a step, the steps kept;
+        if (srec_on() && is_seqt(sel_trk())) {   /* OCT+ a step on, OCT- back a step, the steps kept;
                                                                     * REC held: OCT+ clears the step and goes on (a
                                                                     * rest), OCT- goes back and clears that one */
             int clr = ui.btn >> B_REC & 1u;
@@ -2636,10 +2728,8 @@ static void roll_move_note(int d)
     const uint16_t key = (uint16_t)(trk | pt << 3 | v << 6);
     tpat_t *tp = tpat(trk);
     const int len = tp_len(tp);
-    if (playing()) {
-        say_no("STOP TO MOVE", 0);
-        return;
-    }
+    if (playing())
+        ui.roll_free = 1;                         /* (the grid to the cursor: the note moved is seen) */
     for (; d; d -= dir) {
         const int s = roll_find(trk, v, roll_at(trk)), t = s + dir;
         int notes = 0, shares, n, k;
@@ -2713,6 +2803,14 @@ static void roll_move_note(int d)
         mark_dirty();
     }
 }
+/* recording on the song: the cursor and the blocks stay as they are, until REC again */
+static int song_busy(void)
+{
+    if (!seq.rec && !seq.rec_wait && !seq.rec_pend)
+        return 0;
+    say_no("RECORDING", "press REC to stop");
+    return 1;
+}
 /* the song's cursor d bars along */
 static void song_cursor(int d) { ui.song_bar = (uint8_t)clampi(ui.song_bar + d, 0, NBARS - 1); }
 /* SELECT on the song: its rows, T1-T8 */
@@ -2729,7 +2827,7 @@ static void song_knob(int k, int32_t e)
     const int t = sel_trk(), dir = e > 0 ? 1 : -1;
     song_t *sg = &pats.song;
     int from = 0, to = 0, p, want, n;
-    if (t >= NTRK || mod_sel() || k > 2)
+    if (t >= NTRK || mod_sel() || k > 2 || song_busy())
         return;
     p = song_at(sg, t, ui.song_bar, &from, &to);
     if (k == 0) {
@@ -3867,6 +3965,15 @@ static void list_change_do(int32_t e)
             break;
         case A_COUNT_IN:
             proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
+            mark_dirty();
+            break;
+        case A_CLICK:
+            proj.metronome = (uint8_t)clampi(proj.metronome + d, 0, 2);
+            engine_metronome(proj.metronome);
+            mark_dirty();
+            break;
+        case A_REC_MODE:
+            rec_mode_set(clampi(rec_mode() + d, 0, 3));
             mark_dirty();
             break;
         case A_THEME:
@@ -5091,7 +5198,7 @@ static void action_run(int a)
         break;
     case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
     case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_AT_END: case A_LOOP_ON: case A_GROOVE_TYPE:
-    case A_SCALE: case A_AUTOSAVE:
+    case A_SCALE: case A_AUTOSAVE: case A_CLICK: case A_REC_MODE:
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
@@ -5391,8 +5498,10 @@ static void input(void)
             list_move(e);
         else if (roll_page())
             roll_row((int)e);
-        else if (ui.page == P_SONG)
-            song_row((int)e);
+        else if (ui.page == P_SONG) {
+            if (!song_busy())
+                song_row((int)e);
+        }
         else
             track_step((int)e);
     }
@@ -5400,8 +5509,10 @@ static void input(void)
                                                   * SEQ held on the piano roll: the playhead a bar; another page button
                                                   * held: nothing (a hand on it never changes an engine or a value) */
         const int hb = held_page_btn();
-        if (ui.page == P_SONG && !lst.open && (hb < 0 || hb == B_SEQ))
-            song_cursor((int)e * (hb == B_SEQ ? 4 : 1));
+        if (ui.page == P_SONG && !lst.open && (hb < 0 || hb == B_SEQ)) {
+            if (!song_busy())
+                song_cursor((int)e * (hb == B_SEQ ? 4 : 1));
+        }
         else if (hb == B_SEQ && roll_page() && !lst.open && !ui.roll_keys)
             roll_jump((int)e);
         else if (hb >= 0 && !(hb == B_SEQ && ui.roll_keys))
@@ -5450,7 +5561,7 @@ static void leds(void)
         if (roll_page()) {                       /* the piano roll: the keys of what sounds at the playhead; a kit's
                                                   * picked sound's key full */
             const tpat_t *tp = tpat(trk);
-            const int at = roll_at(trk), len = tp_len(tp), drum = is_drum(trk);
+            const int at = playing() ? roll_head(trk) : roll_at(trk), len = tp_len(tp), drum = is_drum(trk);
             for (int back = 0; back < len; back++) {   /* (one pass: the steps whose notes reach the playhead) */
                 const step_t *st = pat_st(&pats, tp, (at - back + len) % len);
                 if (step_empty(st) || (back && !(st->len && step_len_q(st->len) > back * 4)))
@@ -6258,16 +6369,21 @@ void ui_frame(void)
         ui.playing = (uint8_t)playing();
         if (!ui.playing) {
             rec_off();
-            ui.roll_first = ui.roll_kept;        /* (the piano roll's view as it was before PLAY, with its playhead) */
+            if (!ui.roll_free)                   /* (the piano roll's view as it was before PLAY, unless the cursor */
+                ui.roll_first = ui.roll_kept;    /* was moved meanwhile) */
+            ui.roll_free = 0;
             ui.song_first = ui.song_kept;
         } else {
             ui.roll_kept = ui.roll_first;
+            ui.roll_free = 0;
             ui.song_kept = ui.song_first;
         }
     }
     cc_out_mutes();
     mix_send();
     kits_check();
+    if (ui.page == P_SONG)
+        ui.rec_armed = 0;                        /* (REC there records a block at once: nothing waits armed) */
     if (steps_page(ui.page) && !ui.last_roll && !playing())
         roll_from_song();                        /* (just here from the song) */
     if (ui.page == P_SONG || steps_page(ui.page))
@@ -6275,7 +6391,7 @@ void ui_frame(void)
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
     cc_in_drain();                               /* MIDI in: the CC map (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
-    if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&
+    if (seq.rec && playing() && steps_page(ui.page) && !roll_page() && is_seqt(sel_trk()) && !ui.held &&
         eng_step[sel_trk()] / 16 != ui.bar) {    /* live recording: the bar shown follows the playhead (the user,
                                                   * 2026-12-04: a take that grows the pattern shows its new bars) */
         ui.bar = ui.bar_want = (uint8_t)(eng_step[sel_trk()] / 16);

@@ -1,7 +1,9 @@
 # projects: the autosave (stopped and quiet, 3 s after the last change), RENAME on the keys (OCT- capitals, OCT+ digits,
 # G5 deletes), NEW PROJECT in the first free slot, the Song page's knobs on the slot just added (its bars the one before's)
-wait 300
+wait 140
+tap REC
 tapkey w0
+tap REC
 expect dirty 1
 wait 3500
 expect dirty 0

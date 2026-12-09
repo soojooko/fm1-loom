@@ -241,6 +241,7 @@ typedef struct {
     volatile uint8_t block_on;        /* a block loop (SEQ's pattern editor): bars block_from .. block_to - 1 again and */
     volatile uint8_t block_from, block_to;   /* again, */
     volatile uint8_t edit_trk;        /* this track playing its chosen pattern there (0xFF none) */
+    volatile uint8_t rec_pend;        /* seq_rec_block: to the block at the next bar line, recording from there */
     volatile uint8_t req_bar, req_load;      /* a start's bar; a project loaded (seq_song_load) */
     uint8_t bar_left[NSEQT];          /* bars left of the track's block, this one counted (0: none): FILL, LAST */
     uint8_t six_in_bar;               /* the sixteenth of the bar being played, 0..15 */
@@ -359,9 +360,14 @@ void seq_stop(seq_t *s);
 void seq_continue(seq_t *s);
 void seq_ext_clock(seq_t *s);                  /* one 24-ppqn tick */
 void seq_start_song(seq_t *s, int bar);        /* the song from that bar (the looped stretch: inside it) */
-/* the block loop: trk's block at bar (none there: its pattern's bars from bar) again and again, trk playing its chosen
- * pattern, from its step `step`; the others what the song has there */
+/* the block loop: trk's block at bar (none there: its pattern's bars from bar; from a step, a block shorter than the
+ * pattern is stretched to it) again and again, trk playing its chosen
+ * pattern, from its step `step` (below 0: from bar `bar` itself, a bar of the block); the others what the song has there */
 void seq_start_block(seq_t *s, int trk, int bar, int step);
+/* playing: trk's block at bar looped from here on, and recorded: at once if it is the one sounding, else the transport
+ * goes to it at the next bar line and recording starts there (no restart). seq_loop_off: the song on from where it is */
+void seq_rec_block(seq_t *s, int trk, int bar);
+void seq_loop_off(seq_t *s);
 void seq_song_load(seq_t *s);                  /* a project loaded: its chosen patterns */
 void seq_bar_go(seq_t *s, int trk, int go, int from, int to);   /* jump to step GO and play the loop FROM .. TO (to 0 = all), at the next bar line (at once while stopped) */
 void seq_cue_pattern(seq_t *s, int trk, int pat);   /* one track's pattern at its wrap */

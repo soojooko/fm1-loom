@@ -150,16 +150,18 @@ static void cc_track(int t, int cc, int v)
  *    its keys never pick steps).
  * Only a note counted here is let go here (md: what counted it): an off from before a mode, or on another track's
  * channel, moves nothing; a mode left is not let go into */
-enum { MD_SREC = 1, MD_CHORD = 2, MD_MEM = 4 };   /* what counted the note down */
+enum { MD_SREC = 1, MD_CHORD = 2, MD_MEM = 4, MD_ROLL = 8 };   /* what counted the note down */
 static uint8_t md[128];
 static void key_midi(int ch, int note, int on, int vel)
 {
     int trk = sel_trk(), t = engine_ch_tracks(ch) >> trk & 1 ? trk : -1;
-    int srec = ui.rec_armed && !playing(), cmode = ui.chordmode && ui.page == P_STEPS && !is_drum(trk);
+    int srec = srec_on(), roll = ui.rec_armed && !playing() && roll_page(), cmode = ui.chordmode && ui.page == P_STEPS && !is_drum(trk);
     uint8_t *m = &md[note & 127];
     if (!on) {                                     /* a release: let go from whatever counted it */
         if ((*m & MD_SREC) && srec)
             step_rec_key_up();
+        if ((*m & MD_ROLL) && ui.srec_down && !--ui.srec_down)
+            roll_step();
         if ((*m & MD_CHORD) && cmode && !ui.chord_pool)
             step_chord_key_up();
         if (*m & MD_MEM)
@@ -182,6 +184,16 @@ static void key_midi(int ch, int note, int on, int vel)
     if (!is_drum(trk) && !(*m & MD_MEM)) {
         *m |= MD_MEM;
         chord_remember(note);
+    }
+    if (roll && !(*m & MD_ROLL)) {                 /* the piano roll, REC on: as its keys, with its velocity */
+        const int s = roll_find(trk, note, roll_at(trk));
+        *m |= MD_ROLL;
+        if (!ui.srec_down++)
+            ui.roll_added = 0;
+        if (s >= 0)
+            roll_erase(s, note);
+        else
+            roll_put(note, vel);
     }
     if (srec && !(*m & MD_SREC)) {
         *m |= MD_SREC;

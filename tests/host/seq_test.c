@@ -2612,10 +2612,10 @@ static void t_record(void)
     run(L16 * 6 / 10);                /* 60 % into step 1: nearer step 2 */
     seq_key(&S, 0, 60, 1, 99);
     CHECK(seq_rec_pos(&S, 0) == 1);
-    run(L16 * 5 / 10);                /* held for half a step: a quarter-step pair */
+    run(L16 * 5 / 10);                /* held for half a step: QUANT 100 makes it a whole one (len 0) */
     seq_key(&S, 0, 60, 0, 0);
     run(10);
-    CHECK(st(0, 1)->note[0] == 60 && st(0, 1)->vel == 99 && st(0, 1)->nudge == 0 && st(0, 1)->len == 2);
+    CHECK(st(0, 1)->note[0] == 60 && st(0, 1)->vel == 99 && st(0, 1)->nudge == 0 && st(0, 1)->len == 0);
     /* overdub: a second note on the same step, the next pass (60 % into step 1 again) */
     run_to(16 * L16 + L16 * 6 / 10);
     seq_key(&S, 0, 64, 1, 80);
@@ -2662,7 +2662,7 @@ static void t_record(void)
     run(10);
     seq_key(&S, 0, 64, 0, 0);
     run(10);
-    CHECK(st(0, 2)->note[0] == 60 && st(0, 2)->len == 4 && st(0, 2)->note[1] == 0 && st(0, 3)->note[0] == 0);
+    CHECK(st(0, 2)->note[0] == 60 && st(0, 2)->len == 0 && st(0, 2)->note[1] == 0 && st(0, 3)->note[0] == 0);   /* (one step) */
     printf("ok %s\n", cur);
 }
 
@@ -2683,7 +2683,7 @@ static void t_rec_wait(void)
     CHECK(st(0, 0)->note[0] == 60 && st(0, 0)->vel == 100 && st(0, 0)->nudge == 0);
     seq_key(&S, 0, 60, 0, 0);
     run(10);
-    CHECK(st(0, 0)->len == 2);
+    CHECK(st(0, 0)->len == 0);        /* (half a step held: a whole one at QUANT 100) */
     run_to(3 * L16 + 1 + 16 * L16);  /* the next pass plays the recorded note */
     run(10);
     CHECK(count(E_ON, 0) == 2 && on_n(1)->a == 60 && (on_n(1)->tag & 0x10000u));

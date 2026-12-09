@@ -183,17 +183,17 @@ expect mst.color 1
 midi BA 14 03
 wait 40
 expect mst.color 0
-# recorded: REC held while playing, a CC on channel 3 writes T3's lane, not T2's (T2 selected); REC off records nothing
+# recorded: REC clicked while playing, a CC on channel 3 writes T3's lane, not T2's (T2 selected); REC off records nothing
 turn SELECT 1
 tap PLAY
 wait 300
-press REC
+tap REC
 wait 20
 midi B2 07 10
 wait 200
 midi B2 07 70
 wait 200
-release REC
+tap REC
 wait 20
 midi B2 0A 20
 wait 200

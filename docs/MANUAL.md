@@ -171,11 +171,13 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | use the send effects | Press **FX** and turn **SELECT** to Sends to set the track's sends. To set up the send effects themselves, press **GLO** and turn **SELECT** past Mix to FX I or FX II. You can also reach them from the Sends page's **SEL** list. On those pages, turn **PRESETS** to choose the effect and **KNOB 4** to set its return. |
 | put an effect on the whole mix | Press **GLO** and turn **SELECT** to Master FX. Turn **PRESETS** to choose the effect and **KNOB 4** to set the mix. |
 | play | On the song, **PLAY** plays from the cursor's bar. On the pattern editor, it loops the block you are editing. Press it twice quickly to start from the top. |
-| record live | Hold **REC** and press **PLAY**. Recording starts from step 1 straight away, or after the count-in if you set one. With COUNT on "first note", nothing moves until you play, and your first note lands on step 1. |
-| record while playing | While it plays, hold **REC** and play. LOOM-8 records for as long as you hold **REC**. To leave recording on, hold **REC** and press **PLAY**. |
+| record live | While stopped, tap **REC**, then press **PLAY**. Recording starts from the bar your cursor is in, or from the beginning if START says so (hold **REC**, **KNOB 1**). With COUNT-IN on "first note", nothing moves until you play, and your first note lands where the take starts. |
+| record while playing | While it plays, click **REC** to turn recording on, and click it again to turn it off. The music keeps going. On a sound page you can also hold **REC**, which records for as long as you hold it. |
+| record on the song |  On the song, put the cursor on a block and click **REC**. LOOM-8 loops that block and records into it, staying on the song. Click **REC** again to stop recording; the song plays on. |
 | record a knob's motion | While it plays, on a sound page, hold **REC** and turn the knob. The motion is recorded for as long as you hold **REC**. |
-| set the click, count-in, quantize | While stopped, hold **REC** and turn the knobs to set CLICK, COUNT, QUANT and MODE (auto, overdub, replace or extend). |
-| record step by step | While stopped, on Steps, tap **REC**. The red cursor starts after the last note. Each note or chord you play is written there, and the cursor moves on. Press **OCT+** to skip a step and **OCT−** to go back. Hold **REC** and press **OCT+** to clear a step and move on, or **OCT−** to go back and clear one. Tap **REC** again to finish. |
+| set the record knobs | Hold **REC** and turn **KNOB 1** for START (on the pattern editor: pattern or bar; on the song: song, pattern or bar) and **KNOB 2** for +STEP. |
+| set the click, count-in, mode | CLICK, COUNT-IN and REC MODE (auto, overdub, replace or extend) are in the **SEL** list of the song and of the pattern editor. QUANT is in the pattern editor's list. |
+| write notes by hand | While stopped, on the piano roll, tap **REC**. A key writes its note at the playhead, and the same key takes it away. Move the playhead with **ALGORITHM**, or set +STEP to 1 to move on after each note. Tap **REC** again to finish. |
 | undo | Hold **HOME** and press **REC**. Hold **HOME** and press **PLAY** to redo. |
 | set the tempo | Press **HOME** and turn **KNOB 1**. To set tenths, hold **HOME** and turn it. On any page, you can also hold **HOME** and turn **SELECT**. You can also set it on GLO's Setup list: press **GLO**, turn **SELECT** to Setup, press **SEL**, choose TEMPO under VERSION and turn **ALGORITHM**. |
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key in the lower octave for the drums, or in the upper octave for the melodic tracks. To record throws into the THROW track, hold **REC** while it plays. <!-- hint: press FX; turn SELECT; white 1-16 --> |
@@ -202,8 +204,8 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 
 | Control | What it does |
 | --- | --- |
-| **PLAY** | Starts and stops. On the song it plays from the cursor's bar; on the pattern editor it loops the block you are editing, from the playhead; other pages do what the SEQ page you left would. Press it twice quickly to start from the top. If you change a track's scale or length, it stays in time with the others. Hold **REC** and press **PLAY** to record live. |
-| **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
+| **PLAY** | Starts and stops. On the song it plays from the cursor's bar; on the pattern editor it loops the block you are editing, from the playhead; other pages do what the SEQ page you left would. Press it twice quickly to start from the top. If you change a track's scale or length, it stays in time with the others. With **REC** on, **PLAY** records live. |
+| **REC** | A click turns recording on and off. Stopped, on the piano roll, the keys then write notes at the playhead; **PLAY** records live. On the song it records the block under the cursor. Hold it to set START and +STEP with the knobs. On a sound page while playing, holding it records for as long as you hold it, knobs too. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When LOOM-8 asks a question, **SEL** means yes. |
 | **HOME** | Opens its page, which is empty for now. Hold it as a shift key. With **HOME** held, **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob puts it back to its default. On the HOME page, held with **KNOB 1**, it sets the tempo in tenths. |
 | **SEQ** | Opens [the song](#the-song). Press it again for the pattern editor: on T1 to T8 the [piano roll](#the-piano-roll-t1-to-t8). On the MOD track, it opens Lanes. Held on the editor, the keys play without writing, and **ALGORITHM** moves the playhead a bar. |
@@ -214,7 +216,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **ARP** | Opens Players. With the arp, page 2 has its second set of knobs and page 3 is hold. With random, page 2 has its randomization and page 3 the octaves. Weave is last. |
 | **GLO** | Opens the GLO page you had open last, or Mix the first time. Press it again on a GLO page for the next one: FX I, FX II, Master EQ, Master FX, Master filter, Master out, LFO (the shared LFO), Setup and Status, then round to Mix. |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
-| **OCT−** / **OCT+** | Move the keys an octave. On the piano roll the view moves with them; on a drum track, which has no octaves, they go back or on a bar. On the conductor's and the throws' Steps, they show the bar before or after. Hold **SEQ** and press them to move the pattern an octave. In step record, hold **REC** and press them to clear the step. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
+| **OCT−** / **OCT+** | Move the keys an octave. On the piano roll the view moves with them; on a drum track, which has no octaves, they go back or on a bar. On the conductor's and the throws' Steps, they show the bar before or after. Hold **SEQ** and press them to move the pattern an octave. In step record (the conductor and the throws), hold **REC** and press them to clear the step. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
 | **SELECT** | Chooses the track. On the song it chooses the row (T1 to T8). On the piano roll, it chooses the note or drum row (change track on the song). On the MOD track's Lanes page, it chooses the lane first. Hold **HOME** and turn it to set the tempo. In a list, it moves up and down. |
 | **ALGORITHM** | Depends on the page. On the song it moves the cursor a bar, four bars with **SEQ** held. On the piano roll it moves the playhead (a bar with **SEQ** held), or with a note's key held sets the note's length. On the Engine page it changes the engine; in a list it changes the row's value. With another page button held it does nothing. |
 | **PRESETS** | With a page button held (**HOME**, **SEQ**, **EDIT**, **ENV**, **FX**, **LFO**, **ARP** or **GLO**), it moves through that button's pages, round both ways. Otherwise, it picks the preset of whatever the page shows: the track's sound (on a drum track's piano roll, its kit), a drum key, an effect (it stops at the list's first and last), a filter type, a scene. On the conductor's Steps it changes the pattern, and on the MOD track's Lanes page the lane's shape. |
@@ -278,7 +280,8 @@ The left edge is a piano keyboard, or on a drum track the names of its eleven so
 - Turn **PRESETS** to change the track's sound, or on a drum track its kit. **HOME** + **REC** undoes it. Change the pattern with **KNOB 1**.
 - Press **OCT−** or **OCT+** to move the keys and the view an octave (on a drum track: a bar back or on).
 - Press **PLAY** to play from the playhead; twice quickly, from the top. While it plays, the playhead follows the music and the keys just play, unless you are recording. When it stops, the playhead goes back to where it was.
-- Tap **REC** while stopped for step record: each note or chord you play replaces the step at the playhead and moves it on. Hold a key and turn **ALGORITHM** for its length.
+- The keys only play until you tap **REC**. Then a key writes its note at the playhead and the same key takes it away. Hold a key and turn **ALGORITHM** for its length. With +STEP at 1 (hold **REC**, **KNOB 2**), the cursor moves on after each note.
+- While it plays, the playhead runs on its own and the cursor stays yours: move it with **ALGORITHM**, move a note with **KNOB 3**. The grid follows the playhead until you move the cursor, then stays with the cursor.
 
 The piano roll doesn't yet have a way to hold a step, so on T1 to T8 you can't set a step's velocity, chance, pitch, nudge, tricks, chord mode or (but on a kit's **EDIT** pages) locks. A pattern that already has them still plays them.
 
@@ -393,7 +396,7 @@ With no step held, turn **KNOB 1** to choose the pattern (P1 to P8) and **KNOB 2
 
 <img src="img/screen-list.png" width="240" alt="SEL on Steps: the pattern's actions (copy to empty, copy, clear, rotate, shift notes, double), then the bar's (copy, clear, duplicate)" title="The Steps list">
 
-The editor's **SEL** list has three more settings for the pattern. QUANT sets how far notes you record live are pulled onto the steps (it is also on **KNOB 3** while you hold **REC**). GATE sets the length of notes that have none of their own, as a percentage of a step. SHAPE smooths the pattern's locks into ramps.
+The editor's **SEL** list has three more settings for the pattern. QUANT sets how far notes you record live are pulled onto the steps, and their lengths to whole steps. GATE sets the length of notes that have none of their own, as a percentage of a step. SHAPE smooths the pattern's locks into ramps.
 
 Press **SEL** on either page for the actions. The pattern's actions come first, then the bar's, then the two pages' knobs. A row with a ▸ is a choice. Turn **ALGORITHM** to choose it, and press **SEL** to do it.
 
@@ -449,20 +452,30 @@ To keep a weave, press **SEL** on the Weave page and choose KEEP AS PATTERN. It 
 
 ## Recording
 
-- To record live, hold **REC** and press **PLAY**. Every track starts from step 1, and recording starts at once,
-  after the count-in if you set one. The keys write steps as you play, quantized by QUANT, and a chord lands
-  together on one step. Press **PLAY** to stop. With COUNT on "first note", the header shows "Play a note" and nothing
-  moves until you play. That note lands on step 1, and everything runs from there.
-- To record while it plays, hold **REC** and play. It records only while you hold **REC**. To keep recording on,
-  hold **REC** and press **PLAY**. Press **REC** again to turn it off.
+- Recording is a switch: click **REC** to turn it on, and click again to turn it off. Without it, the keys only play.
+- **Writing by hand.** While stopped, on the piano roll, click **REC**. The playhead turns red. A key writes its note
+  at the playhead, and the same key takes it away; keys held together make a chord. Set +STEP to 1 to move the
+  playhead on a step after each note. The sound pages write nothing while stopped.
+- **Recording live.** With **REC** on, press **PLAY**. START (hold **REC**, **KNOB 1**) says where from: "bar", the
+  start of the bar your cursor is in; "pattern", step 1. Recording starts at once, after the count-in if you set one. The keys write steps as you play, quantized by the pattern's QUANT, and a chord
+  lands together on one step. Press **PLAY** to stop; **REC** is then off. With COUNT on "first note", the header shows
+  "Play a note" and nothing moves until you play. That note lands where the take starts, and everything runs from there.
+- While it plays, click **REC** to start recording and again to stop. Nothing restarts. On a sound page, holding
+  **REC** records only for as long as you hold it.
+- **On the song**, put the cursor on a block and click **REC**. If there is no block there, it says "pattern not
+  selected". Otherwise that block loops and is recorded into, with the screen staying on the song. Stopped, it starts
+  playing, after the count-in, from where START says: "bar", the cursor's bar; "pattern", the beginning of that block;
+  "song", it records the track's block at bar 1 instead, wherever the cursor is. Playing, nothing restarts, and START does not apply: if another part of the song is sounding, it moves to your
+  block at the next bar line. While it records, the cursor and blocks stay put. Click **REC** again and the song plays
+  on from there.
 - While you record, any knob you turn on a sound page (Engine, Envelope, Filter, Insert 1, Sends, LFO ...) writes
   its motion onto the steps as locks as they play. To punch it in, hold **REC** while it plays and turn the knob.
   It records while you hold **REC**, and the keys record too.
 - To record chords on the conductor, turn **ALGORITHM** to COND and record the same way. Each chord lands on the
   nearest step and replaces the chord that was there. On Steps, turn **KNOB 3** to 4 for the conductor, so that a
   step is a beat.
-- To change the record settings, hold **REC** while stopped (or on Steps) and turn the knobs. Set CLICK to off, while recording, or on. Set COUNT to a count-in of off, 1 or 2 bars, or to "first note", which waits for your first note. Use QUANT to set how far notes are pulled onto the steps. Set MODE to auto, overdub, replace or extend. Auto is where a project starts. Recording on an empty pattern, the pattern goes round at its length until you play a note. From then on, it grows by a bar each time the playhead reaches its end, up to 256 steps, so the part you play sets the pattern's length. Recording on a pattern that has notes, it adds to them, as overdub does. Overdub always adds to the pattern at its length, replace clears the steps the playhead passes as you record over them, and extend grows the pattern on every take, also from its first note. When a take that grew a pattern ends, the pattern is cut back to its last bar with notes, and never shorter than it was. While you record, Steps shows the bar the playhead is in, so you see each new bar as the pattern grows. Holding **REC** to turn them changes nothing else.
-- To record step by step, tap **REC** while stopped. On Steps, the keys become a keyboard, and a red cursor marks the step they write, starting after the pattern's last note. Play a key, or several keys together, to write the step. The cursor moves on when you let go. Press **OCT+** to skip a step or **OCT−** to go back one, leaving the steps as they are. To clear steps, hold **REC** and press **OCT+** to clear the step and move on, leaving a rest, or press **OCT−** to go back and clear the step before, like backspace. On a drum track, the sound is added to the step. A MIDI keyboard (USB, Bluetooth or the jack) writes steps the same way when it plays the track on the screen, on the track's channel or on a channel no track is set to. Notes held together make a chord, and the first note's velocity becomes the step's. The notes you hold on it also become what a step tap writes next, with no need to hold **SEQ**. When you're writing a chord into a held step (hold a step and tap **SEQ**), they write that step. Tap **REC** again to stop. Step recording works on the sound pages too, with a strip of the bar along the bottom of the screen.
+- The other record settings are in the **SEL** list of the song and of the pattern editor, under "record". Set CLICK to off, while recording, or on. Set COUNT-IN to a count-in of off, 1 or 2 bars, or to "first note", which waits for your first note. Set REC MODE to auto, overdub, replace or extend. Auto is where a project starts. Recording on an empty pattern, the pattern goes round at its length until you play a note. From then on, it grows by a bar each time the playhead reaches its end, up to 256 steps, so the part you play sets the pattern's length. Recording on a pattern that has notes, it adds to them, as overdub does. Overdub always adds to the pattern at its length, replace clears the steps the playhead passes as you record over them, and extend grows the pattern on every take, also from its first note. When a take that grew a pattern ends, the pattern is cut back to its last bar with notes, and never shorter than it was. While you record, Steps shows the bar the playhead is in, so you see each new bar as the pattern grows.
+- The conductor and the throws record step by step: tap **REC** while stopped. On Steps, the keys become a keyboard, and a red cursor marks the step they write, starting after the pattern's last note. Play a key, or several keys together, to write the step. The cursor moves on when you let go. Press **OCT+** to skip a step or **OCT−** to go back one, leaving the steps as they are. To clear steps, hold **REC** and press **OCT+** to clear the step and move on, leaving a rest, or press **OCT−** to go back and clear the step before, like backspace. On a drum track, the sound is added to the step. A MIDI keyboard (USB, Bluetooth or the jack) writes steps the same way when it plays the track on the screen, on the track's channel or on a channel no track is set to. Notes held together make a chord, and the first note's velocity becomes the step's. The notes you hold on it also become what a step tap writes next, with no need to hold **SEQ**. When you're writing a chord into a held step (hold a step and tap **SEQ**), they write that step. Tap **REC** again to stop.
 - Throws you hold while you record are written into the THROW track's pattern.
 
 <img src="img/screen-step-record.png" width="240" alt="REC tapped on Steps: the red cursor waits on the step after the last note" title="Step record armed">
@@ -1239,7 +1252,7 @@ On Setup, use the knobs to set the lights, the MIDI clock, whether LOOM-8 sends 
 
 Use CPU to set the FM-1's processor speed. It comes set to 360 MHz, and 396 MHz gives about 10 % more room for voices and effects. The new speed starts the next time you turn the FM-1 on, and "(restart)" shows until then. 396 MHz is the top speed the chip's maker gives, but they don't use it for mass production, so it's off to start with. It uses a little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360 instead.
 
-All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. On every page, the header shows the scene that's playing ("S3") before the tempo. The projects are in **GLO**'s **SEL** list. To set the count-in, hold **REC** while stopped and turn **KNOB 2** (COUNT).
+All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. On every page, the header shows the scene that's playing ("S3") before the tempo. The projects are in **GLO**'s **SEL** list. The count-in is COUNT-IN in the song's and the pattern editor's **SEL** list.
 
 The **LFO** page comes after Master out, and it holds the shared LFO. The project has one, and it moves the tracks you choose. Use it to open the filters of a few tracks together in one sweep, or to make a one-bar loop breathe across a 16-bar section.
 
@@ -1369,7 +1382,7 @@ switch of the selected instrument track.
 | 71 | - | Master filter: the resonance (all three) |
 | 93 | feed into FX II (channel 9 only) | - |
 
-A mute CC (CC 9, or 16 to 26 on a kit) works like a black key on Arrange. It mutes the track's notes and is saved into the scene that's playing. The Mix page's mutes turn off the sound, and they have no CC. The mutes for a kit's sounds work on the first four kit tracks, as on Arrange. While you record, a CC on a track's parameter records into that track's own automation. That works while you hold **REC** during playback, and while you record with **REC** held and **PLAY** pressed.
+A mute CC (CC 9, or 16 to 26 on a kit) works like a black key on Arrange. It mutes the track's notes and is saved into the scene that's playing. The Mix page's mutes turn off the sound, and they have no CC. The mutes for a kit's sounds work on the first four kit tracks, as on Arrange. While you record, a CC on a track's parameter records into that track's own automation. That works whenever recording is on during playback.
 
 To choose scenes 1 to 32 over MIDI, send Program Change 0 to 31 on channel 11, or notes 36 to 67 (C1 up) on that channel. This works like Arrange's white keys, and SWITCH SCENES AT decides when the change happens.
 
@@ -1486,7 +1499,7 @@ Yes. With the arp on, a step's notes play as an arpeggio for as long as the step
 
 ### Does live recording quantize?
 
-Yes. Hold **REC** while stopped and turn **KNOB 3** (QUANT) to set how far notes are pulled onto the steps, from 0 to 100 %.
+Yes. Set QUANT in the pattern editor's **SEL** list: how far notes are pulled onto the steps, from 0 to 100 %.
 
 ### Can it record knob movements?
 

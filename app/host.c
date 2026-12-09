@@ -509,6 +509,12 @@ int app_expect(const char *what, int *got)
         *got = seq.bar + 1;
     else if (!strcmp(what, "rest"))                 /* T1-T8 with no block at that bar (bit t-1) */
         *got = seq.rest;
+    else if (!strcmp(what, "rec"))                  /* live recording on (the keys write as it plays) */
+        *got = seq.rec;
+    else if (!strcmp(what, "recarmed"))             /* REC on while stopped */
+        *got = ui.rec_armed;
+    else if (!strcmp(what, "recpend"))              /* the song's: recording from the next bar line */
+        *got = seq.rec_pend;
     else if (!strcmp(what, "songbars"))             /* the song's length in bars */
         *got = song_len(&pats.song);
     else if (!strcmp(what, "cursorbar"))            /* the song screen's cursor, from 1 */

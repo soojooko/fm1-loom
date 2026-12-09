@@ -20,13 +20,15 @@ wait 400
 said PATTERN
 tap SEQ
 wait 400
+tap REC
 tapkey w0
 said step 1 on
+tap REC
 press REC
 wait 1000
 release REC
 wait 400
-said CLICK
+said START
 tap SEL
 wait 400
 said list
