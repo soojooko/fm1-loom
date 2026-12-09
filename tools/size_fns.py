@@ -104,25 +104,25 @@ COLD = {
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "jump_set", "arp_fire", "kit_group",
                   "apply_locks", "kit_emit", "step_note", "brain_note", "next_pos", "roll_fire", "step_roll_fire",
-                  "kit_lanes", "chord_at", "groove_vel", "fill_hit", "rand_wrap", "midi_on", "fill_collect",
-                  "brain_chord_of_root", "fire_off", "add_off", "sounding_off", "grid_index", "loop_release",
+                  "kit_lanes", "chord_at", "groove_vel", "rand_wrap", "midi_on",
+                  "brain_chord_of_root", "fire_off", "add_off", "sounding_off", 
                   "brain_set_near_notes", "lane_masks_make", "kit_rec_fresh", "tracks_go", "brain_shift", "arp_off",
                   "bar_len_update",
                   # (the LEDs', the pages', PLAY's, the recording's)
-                  "punch_of_key", "seq_brain_root", "seq_start_at", "seq_start_song", "seq_start_block", "seq_rec",
+                  "seq_brain_root", "seq_start_at", "seq_start_song", "seq_start_block", "seq_rec",
                   # (2026-11-26: a step's, a sixteenth's, a ratchet's, a stop's, an external clock's tick: inlined into
                   # seq_advance they were its 13 KB)
                   "fire_step", "six_tick", "fire_sub", "step_arp_end", "stop_now", "ext_ticks",
                   # (and seq_advance's bookkeeping once a block, most of it a look and out: the keys' queue, the
                   # throws, the players' and FOLLOW's settings, a track's grid, its bend, the locks' ramps)
-                  "keys_play", "punch_update", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
+                  "keys_play", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
                   "locks_tick",
                   # (2026-11-26: the MOD track's, a sixteenth's at most: its steps, a scene's lanes, a knob let go)
                   "mod_tick", "mod_step", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
                   "seq_mod_hand",
                   # (2026-11-27, flash for the mod envelopes: a step's, a note's, a key's, a stop's, as the rest)
                   "rand_notes", "rand_pool", "step_strum", "strum_learn", "maestro_play", "brain_key_in",
-                  "rec_count_in", "do_stop", "ext_tempo", "fill_slices", "mod_plan", "resolve_set", "tonal",
+                  "rec_count_in", "do_stop", "ext_tempo", "mod_plan", "resolve_set", "tonal",
                   "kit_step", "weave_at", "step_off"],
 }
 # the two FX slots' and the master's per-sample code, closed under calls (~18 KB; the 24 KB RAMTEXT region holds

@@ -9,7 +9,6 @@ wait 400
 listen
 where
 wait 600
-said P1
 unsaid woven
 tap ARP
 wait 100
@@ -24,7 +23,6 @@ tap SEQ
 wait 600
 where
 wait 600
-said woven T2 P5
 shot woven.png
 key w0 down
 wait 900
@@ -39,11 +37,9 @@ wait 100
 expect page Weave
 turn K4 1
 wait 2500
-said PLAYS on WEAVE
 tap SEQ
 tap SEQ
 wait 600
-said Steps
 where
 wait 600
 unsaid woven T2
@@ -60,7 +56,6 @@ tap SEQ
 wait 600
 where
 wait 600
-said woven T2 P5
 tap ARP
 wait 100
 tap ARP
@@ -72,7 +67,6 @@ said WEAVE OFF
 tap SEQ
 tap SEQ
 wait 600
-said Steps
 where
 wait 600
 unsaid woven

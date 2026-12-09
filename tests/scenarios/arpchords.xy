@@ -14,7 +14,6 @@ expect page Hold
 listen
 turn K2 1
 wait 100
-said KEYS chords
 wait 40
 shot arp_keys_chords.png
 key w1 down
@@ -35,4 +34,3 @@ turn K2 1
 wait 100
 turn K2 -1
 wait 100
-said KEYS notes

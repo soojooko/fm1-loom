@@ -1,5 +1,5 @@
 # the song commands tools/demos/*.xy use (app/host.c): knobs by name, presets by name, patterns, drum strings,
-# notes by name, tricks, chances, locks, the song and its playback by bars, the master, throws, stats
+# notes by name, tricks, chances, locks, the song and its playback by bars, the master, stats
 wait 300
 # knob: names for parameters and values (an engine, a filter type, a drum key's model and mode, a sample)
 knob 3 engine slice
@@ -72,9 +72,7 @@ expect playing 1
 expect songpos 1
 bars 1.5
 expect songpos 2
-throw stutter on perc
 bars 0.25
-throw stutter off perc
 play 4 C4 on 100
 play 4 C4 off
 bars 0.5

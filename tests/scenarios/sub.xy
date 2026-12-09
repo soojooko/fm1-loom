@@ -26,7 +26,6 @@ tap EDIT
 tap EDIT
 expect page Levels
 wait 400
-said Levels
 shot sub_off.png
 # the interval, on Osc 2: the screen reader says it
 tap EDIT
@@ -37,7 +36,6 @@ expect page Osc_2
 spin K1 7
 expect par3.x1 71
 wait 400
-said interval +7 st
 spin K1 -40
 expect par3.x1 40
 spin K1 60
@@ -98,7 +96,6 @@ knob 3 engine rayon
 tap EDIT
 expect page Sub
 wait 400
-said Sub, page 2 of 5
 spin K1 30
 expect par3.x1 30
 tap EDIT

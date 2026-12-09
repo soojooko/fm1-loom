@@ -431,7 +431,7 @@ void project_random_sounds(uint32_t seed)
 /* the FM-1's own settings, not a project's: Setup's list (the lights, the clock, MIDI notes, USB audio, the autosave,
  * loop throws, CC OUT, SCENES OUT, MOD VIEW, Bluetooth) and the theme. A new project starts with them and a project
  * loaded takes them (app.h project_device_get / put around the load) */
-#define DEV_BITS (4u | 8u | 16u | 32u | 64u | 128u)   /* rsv[2]: pages.c AUTOSAVE_OFF, LOOP_FREE, CC_OUT_OFF, SCENES_OUT,
+#define DEV_BITS (4u | 8u | 16u | 32u | 64u | 128u)   /* rsv[2]: pages.c AUTOSAVE_OFF, (8: LOOP_FREE, gone), CC_OUT_OFF, SCENES_OUT,
                                                         * bt.c BT_AUDIO_ON, BT_MIDI_OFF */
 #define CPU_396 4u                                     /* rsv[3]: the CPU at 396 MHz from the next start (Setup's CPU:
                                                         * app_cpu_396 below; 360 by default) */
@@ -1876,7 +1876,6 @@ void project_apply(void)
     engine_groove();
     seq.clock = proj.clock < SEQ_NCLK ? proj.clock : SEQ_CLK_RECEIVE;
     seq.send_notes = proj.send_notes;
-    seq.loop_free = (uint8_t)((proj.rsv[2] & 8u) != 0);   /* (pages.c LOOP_FREE: a loop throw let go drifts) */
     seq.metronome = proj.metronome;
     engine_song_load();                                   /* (each track's pattern, WEAVE, the chord) */
     engine_metronome(proj.metronome);

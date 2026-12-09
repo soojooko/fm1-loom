@@ -77,7 +77,6 @@ wait 300
 tap SEL
 row SAVE KIT
 wait 300
-said K1 (empty)
 tap SEL
 wait 40
 said KIT SAVED

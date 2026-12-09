@@ -41,7 +41,6 @@ rowval rumble = in use
 row delay
 listen
 tap SEL
-said no memory
 expect listopen 1
 expect par2.ctype 17
 tap HOME
@@ -88,7 +87,6 @@ wait 40
 shot pool_not_playing.png
 listen
 where
-said memory full, so it's silent
 # FX I's delay set again (MIDI, a lock: the same): it waits too
 param 11 ctype 16
 wait 100

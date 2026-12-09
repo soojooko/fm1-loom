@@ -13,12 +13,10 @@ expect par3.o2wave 0
 expect par3.o2shape 0
 listen
 wait 400
-said Osc 2
 shot osc2_same.png
 # the wave: saw, square, pulse each set the shape where they sit
 spin K3 1
 wait 400
-said wave saw
 expect par3.o2wave 1
 expect par3.o2shape 0
 spin K3 1
@@ -37,7 +35,6 @@ shot osc2_pulse.png
 spin K3 1
 expect par3.o2wave 4
 wait 400
-said wave triangle
 spin K3 1
 expect par3.o2wave 5
 spin K3 1
@@ -49,7 +46,6 @@ expect par3.o2shape 64
 spin K2 12
 expect par3.fine 76
 wait 400
-said fine +12 ct
 wait 40
 shot osc2_square.png
 # Osc 2 is EDIT's second page: SELECT back to Engine, on to Mod and Levels

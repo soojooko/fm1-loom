@@ -3,7 +3,6 @@
 """LOOM-8's resource region (fm1-base's device/res.c; fm1.toml resources): what the firmware keeps out of its image,
 written by the installer after an update and read in place. Its sections:
   N9S1  the 909 cymbals' samples (tools/gen_909res.py: dsp/d909.c reads them)
-  LFL1  the biggest face's glyphs (tools/gen_font.py in_region: app/gfx_loom.c loom_text)
   WTB1  jacquard's nine wavetables (tools/gen_wavetables.py in_region: dsp/synth.c synth_wt)
 The payload (little-endian): u32 magic "LRS1", u16 count, u16 0; count entries of u32 tag, u32 offset (from the
 payload's start), u32 length; the sections, each 4-aligned. Deterministic: the same bytes every run.
@@ -26,8 +25,7 @@ def tag(s): return struct.unpack("<I", s.encode())[0]
 
 
 def payload():
-    sections = [("N9S1", gen_909res.payload()), ("LFL1", gen_font.in_region()),
-                ("WTB1", gen_wavetables.in_region())]
+    sections = [("N9S1", gen_909res.payload()), ("WTB1", gen_wavetables.in_region())]
     head = 8 + 12 * len(sections)
     out, at, table = b"", head, b""
     for t, b in sections:

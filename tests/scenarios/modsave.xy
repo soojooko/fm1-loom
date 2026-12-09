@@ -9,7 +9,7 @@ bpm 132
 wait 50
 expect tempo 132
 # ALGORITHM to the MOD track (after WEAVE), its Lanes page
-spin SELECT 11
+spin SELECT 10
 tap SEQ
 wait 100
 expect trk 14

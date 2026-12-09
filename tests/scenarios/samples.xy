@@ -172,4 +172,3 @@ wait 60
 shot sample_user_empty.png
 listen
 where
-said sample

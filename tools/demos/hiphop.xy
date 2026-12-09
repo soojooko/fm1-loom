@@ -297,11 +297,7 @@ knob 1 cut 118
 bars 0.25
 # verse 8: a mute throw on the drums for the last beat (the classic drop-out)
 bars 7.75
-throw mute on perc
-throw mute on mel 1
 bars 0.25
-throw mute off perc
-throw mute off mel 1
 # hook 4
 bars 4
 # verse 2, 4: the keys' tremolo faster
@@ -310,9 +306,7 @@ bars 4
 knob 4 lspeed 76
 # hook 4
 bars 3.5
-throw echo on mel 5
 bars 0.5
-throw echo off mel 5
 # outro 2: the break into the filter
 knob 1 cut 90
 bars 1

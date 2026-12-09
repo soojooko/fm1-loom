@@ -37,7 +37,7 @@ shot kit_edit_sends.png
 # from the WEAVE track, ARP goes back to the last track picked (as Mix's FX strips: ALGO passed T8 on the way)
 turn SELECT 1
 expect trk 2
-turn SELECT 9
+turn SELECT 8
 expect trk 13
 tap ARP
 expect trk 8

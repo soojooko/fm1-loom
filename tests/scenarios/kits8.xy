@@ -37,7 +37,6 @@ tap SEL
 row SAVE KIT
 turn ALGO 7
 wait 300
-said K8 (empty)
 tap SEL
 wait 40
 said KIT SAVED

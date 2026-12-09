@@ -329,24 +329,18 @@ bars 1
 knob 4 cut 127
 # groove 8: the last beat stuttered
 bars 7.75
-throw stutter on perc
 bars 0.25
-throw stutter off perc
 # hook 8
 bars 8
 # breakdown 4: the chops; the delay longer
 knob 11 e1 92
 bars 3.5
-throw build on perc
 bars 0.5
-throw build off perc
 knob 11 e1 85
 # hook 2, 8
 bars 8
 # outro 2: the voice echoes away
-throw echo on mel 4
 bars 2
-throw echo off mel 4
 wait 2500
 wavstop
 stats

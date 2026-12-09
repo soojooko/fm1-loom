@@ -77,9 +77,7 @@ tap FX
 expect page Sends
 wait 40
 shot sends.png
-# FX: Insert 1, Insert 2, Sends, Throws (FX I and FX II are GLO's, after Mix); Sends' SEL list goes to them
-tap FX
-expect page Throws
+# FX: Insert 1, Insert 2, Sends (FX I and FX II are GLO's, after Mix); Sends' SEL list goes to them
 tap FX
 expect page Insert_1
 tap FX
@@ -212,9 +210,6 @@ shot brain.png
 tap EDIT
 wait 40
 shot brain_routing.png
-spin SELECT 1
-wait 40
-shot punch.png
 spin SELECT 1
 expect trk 13
 wait 40

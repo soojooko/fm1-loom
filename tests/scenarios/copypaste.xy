@@ -17,7 +17,6 @@ listen
 tap SEL
 row PASTE SOUND
 wait 200
-said PASTE SOUND from T2
 tap SEL
 wait 50
 expect par3.cut 20
@@ -38,7 +37,6 @@ tapkey b1
 tap SEL
 row PASTE DRUM
 wait 200
-said PASTE DRUM from kick
 tap SEL
 wait 50
 expect par1.d2.model 5

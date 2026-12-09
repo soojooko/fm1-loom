@@ -15,11 +15,10 @@ pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
 listen
-spin SELECT 11
+spin SELECT 10
 wait 600
 expect trk 14
 expect page Lanes
-said Lanes
 # a new project plays no MOD pattern ("-"): the page says so (not another pattern's lanes), KNOB 1 picks one
 expect modchosen 0
 expect modsel 0
@@ -54,7 +53,6 @@ wait 100
 expect modlanes 1 1
 expect modglide 1 1 1
 expect modshape 1 1 4
-said LANE ADDED T2 cutoff
 # the lane's values: a tap on step 1 takes the knob's (40), step 9 held and KNOB 4 turned to 100
 tapkey w0
 wait 100
@@ -117,7 +115,6 @@ expect modglide 1 2 1
 # lane 2 picked, no step tapped on it: KNOB 4 sets nothing
 spin K4 5
 wait 50
-said HOLD A STEP
 # the list in sections: lanes, this lane (the learned one, picked), new lane
 tap SEL
 wait 100
@@ -152,24 +149,20 @@ expect modsel 2
 row SHAPE
 spin ALGO -1
 expect modshape 1 2 3
-said EASE OUT master mix
 spin ALGO -1
 spin ALGO -1
 spin ALGO -1
 spin ALGO -1
 expect modshape 1 2 0
 expect modglide 1 2 0
-said STEP master mix
 # its target: TARGET KNOB left, the master's melodic filter (its steps and values kept), right, the mix's again;
 # TARGET TRACK right from the master: T1 (its first page's first knob a lane can take); left: the master again
 row TARGET KNOB
 spin ALGO -1
-said TARGET master melodic
 expect modlanes 1 2
 expect modval 1 mst melf 1 255
 rowval lane 2, master melodic = 
 spin ALGO 1
-said TARGET master mix
 rowval TARGET PAGE = Master filter
 row TARGET TRACK
 spin ALGO 1
@@ -200,7 +193,6 @@ expect page Master_filter
 spin K2 -10
 wait 100
 expect page Lanes
-said TARGET master melodic
 expect modlanes 1 2
 expect modsel 2
 tap SEL
@@ -213,16 +205,13 @@ wait 100
 spin K3 1
 wait 100
 expect page Lanes
-said TARGET master mix
 # PRESETS on the page: the lane picked's next shape, round (step, linear, ease in, ease out, smooth, step)
 turn PRESET 1
 expect modshape 1 2 1
-said LINEAR master mix
 turn PRESET 1
 turn PRESET 1
 turn PRESET 1
 expect modshape 1 2 4
-said SMOOTH master mix
 turn PRESET 1
 expect modshape 1 2 0
 expect modglide 1 2 0

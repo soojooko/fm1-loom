@@ -397,9 +397,7 @@ knob 1 e3 64
 bars 0.0625
 # drop A, 8 bars; a stutter on everything for the last half bar
 bars 7.5
-throw stutter on mel
 bars 0.5
-throw stutter off mel
 # the change, 4 bars: the stabs' delay longer
 knob 11 e3 100
 bars 4
@@ -408,15 +406,11 @@ knob 11 e3 84
 knob 6 level 100
 knob 6 cut 90
 bars 7.75
-throw repeat on mel 1
 bars 0.25
-throw repeat off mel 1
 # outro, 4 bars: echo out on the last bar
 knob 1 cut 80
 bars 3
-throw echo on mel
 bars 1
-throw echo off mel
 wait 3000
 wavstop
 stats

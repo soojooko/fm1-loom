@@ -17,7 +17,6 @@ expect cur2 1
 listen
 tap SEL
 wait 200
-said COPY TO EMPTY P2
 shot copy_list.png
 tap SEL
 wait 100
@@ -29,14 +28,12 @@ expect lane 2 2 e1 1
 # the list opens on the row used last, now pointing at P3
 tap SEL
 wait 200
-said COPY TO EMPTY P3
 tap HOME
 # CLEAR BAR on the copy's bar 2: its note goes, bar 1 stays, the original keeps both; undone
 tap OCT+
 tap SEL
 row CLEAR BAR
 wait 200
-said bar 2. CLEAR BAR
 tap SEL
 wait 50
 expect note 2 2 17 0
@@ -50,7 +47,6 @@ tap OCT-
 # opens on CLEAR BAR again
 tap SEL
 wait 200
-said CLEAR BAR
 # ROTATE: R1 to start with; the list closes, and opens on ROTATE again
 row ROTATE
 tap SEL
@@ -59,7 +55,6 @@ expect listopen 0
 expect note 2 2 2 60
 tap SEL
 wait 200
-said ROTATE R1
 tap SEL
 wait 50
 expect note 2 2 3 60
@@ -67,7 +62,6 @@ expect note 2 2 3 60
 tap SEL
 turn ALGO -2
 wait 200
-said ROTATE L2
 tap SEL
 wait 50
 expect note 2 2 1 60
@@ -76,7 +70,6 @@ tap SEL
 row SHIFT NOTES
 turn ALGO 3
 wait 200
-said SHIFT NOTES +4
 tap SEL
 wait 50
 expect listopen 0
@@ -88,7 +81,6 @@ expect note 2 2 1 68
 tap SEL
 turn ALGO -15
 wait 200
-said SHIFT NOTES -12
 tap SEL
 wait 50
 expect note 2 2 1 56
@@ -103,7 +95,6 @@ row CLEAR
 turn ALGO -2
 turn ALGO 1
 wait 200
-said CLEAR locks
 tap SEL
 wait 50
 expect listopen 0

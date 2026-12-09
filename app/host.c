@@ -11,7 +11,6 @@
  *   step T PAT S NOTE VEL        write one note on step S (NOTE 0 clears the step)
  *   chord T PAT S LEN N1 N2 [N3 [N4]]  notes together on step S, LEN quarter steps long
  *   scene N                      switch to scene N now
- *   punch KEY on|off             a punch-in key (0..26 = F3..G5, or w0../b0..) held or released, on the group
  *   brainkey N on|off            a key on the BRAIN track (MIDI note N)
  *   bpm N                        the project's tempo (a decimal allowed: 0.1 BPM steps)
  *   projnew                      a new project (Setup's NEW PROJECT)
@@ -27,8 +26,7 @@
  *                                guard, cores, dirty, ask, mem (the last save's
  *                                share of a project slot, %), model_avg /
  *                                model_peak (the last meter's, %), tempo, trk, user / userbytes / rateN (the user bank's
- *                                samples, its data's bytes, user N's rate), punch_drum / punch_mel (the masks in effect,
- *                                PX_* bits), parT.P (P a number or a name: par2.x1, par1.d3.decay), mst.NAME (a
+ *                                samples, its data's bytes, user N's rate), parT.P (P a number or a name: par2.x1, par1.d3.decay), mst.NAME (a
  *                                master value, the mst command's names), pump (the
  *                                pump's duck now, tenths of a dB), modview (MOD VIEW shows), modcut / envdot (the
  *                                Filter curve's cutoff and the Envelope dot as last drawn: x, -1 none), modticks (the
@@ -220,19 +218,16 @@ static void sb_note_off(void *x, int t, uint32_t tag) { (void)x; (void)t; (void)
 static void sb_drum(void *x, int t, int s, int v, int p, int a, int b) { (void)x; (void)t; (void)s; (void)v; (void)p; (void)a; (void)b; }
 static void sb_lock(void *x, int t, int p, int v) { (void)x; (void)t; (void)p; (void)v; }
 static void sb_bend(void *x, int t, int c) { (void)x; (void)t; (void)c; }
-static void sb_punch(void *x, uint32_t a, uint32_t b) { (void)x; (void)a; (void)b; }
 static void sb_midi(void *x, uint8_t a, uint8_t b, uint8_t c) { (void)x; (void)a; (void)b; (void)c; }
 static void sb_step(void *x, int t, int s) { (void)x; (void)t; (void)s; }
 static void sb_metro(void *x, int a) { (void)x; (void)a; }
 static void sb_pan(void *x, int t, int p) { (void)x; (void)t; (void)p; }
 static void sb_drum_off(void *x, int t, int s) { (void)x; (void)t; (void)s; }
-static void sb_ghost(void *x, int t, int s, int v) { (void)x; (void)t; (void)s; (void)v; }
 static void seq_bench(int bars, const char *file)
 {
     static const seq_sink_t NUL = {.note_on = sb_note_on, .note_off = sb_note_off, .drum = sb_drum, .lock = sb_lock,
-                                   .bend = sb_bend, .punch = sb_punch, .midi = sb_midi, .step = sb_step,
-                                   .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off,
-                                   .ghost = sb_ghost, .ctx = 0};
+                                   .bend = sb_bend, .midi = sb_midi, .step = sb_step,
+                                   .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off, .ctx = 0};
     static seq_t c;
     double per[16] = {0}, tot = 0.0, worst = 0.0;
     uint32_t start, calls = 0, ws = 0, i;
@@ -297,9 +292,8 @@ static void seq_bench(int bars, const char *file)
 static void seq_fire(int reps, int six)
 {
     static const seq_sink_t NUL = {.note_on = sb_note_on, .note_off = sb_note_off, .drum = sb_drum, .lock = sb_lock,
-                                   .bend = sb_bend, .punch = sb_punch, .midi = sb_midi, .step = sb_step,
-                                   .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off,
-                                   .ghost = sb_ghost, .ctx = 0};
+                                   .bend = sb_bend, .midi = sb_midi, .step = sb_step,
+                                   .metro = sb_metro, .pan = sb_pan, .drum_off = sb_drum_off, .ctx = 0};
     static seq_t c, c0;
     uint32_t k = 0, guard = 0;
     uint64_t a, b;
@@ -561,9 +555,6 @@ int app_expect(const char *what, int *got)
         *got = epar[t][p];
     } else if (!strcmp(what, "large"))              /* large type as it shows: its faces and its bands (not the setting) */
         *got = lt_on && LARGE;
-    else if (!strcmp(what, "bigface"))              /* the biggest face's letters are the resource region's own (0:
-                                                     * missing, the 15 px bold face enlarged) */
-        *got = loom_src(&LFONT_L) == &LFONT_L;
     else if (!strcmp(what, "wavetables"))           /* jacquard's nine tables are there (the resource region's) */
         *got = !wt_missing(0);
     else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
@@ -713,10 +704,6 @@ int app_expect(const char *what, int *got)
         const smp_t *sm = smp_get(smp_factory() + atoi(what + 4) - 1);
         *got = sm ? sm->rate : 0;
     }
-    else if (!strcmp(what, "punch_drum"))           /* the punch masks in effect (seq.h PX_* bits) */
-        *got = (int)eng_punch_drum;
-    else if (!strcmp(what, "punch_mel"))
-        *got = (int)eng_punch_mel;
     else if (!strcmp(what, "pump"))                 /* the pump's duck now, tenths of a dB */
         *got = (int)(eng_pump_db * 10.0f + 0.5f);
     else if (!strcmp(what, "tkmiss"))               /* key presses the tick played but the main loop routed elsewhere */
@@ -1160,8 +1147,6 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *                                mix's filters, 64 off; fres their resonance)
  *   groove NAME                  the project's groove type (swing lilt weave ...)
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave
- *   throw NAME on|off perc|mel [T]   a throw (mute stutter repeat echo build floor jumble warble pan octave chop
- *                                ring) held or let go, on the percussive or melodic group, or on track T only
  *   bars N                       run N bars at the tempo (in sixteenths: 0.25 a beat), counted from the start on the
  *                                sequencer's own sixteenths while it plays (the waits never drift)
  *   stats [reset]                the peaks since the last reset: synth and drum voices, guard trips, and the load
@@ -2108,15 +2093,6 @@ static int song_cmd(const char *cmd)
             host_die("play T NOTE on|off [VEL]", "");
         engine_key(atoi(w[1]) - 1, note_of(w[2]), !strcmp(w[3], "on"), n > 4 ? atoi(w[4]) : 100);
         run_ms(1);
-    } else if (!strcmp(cmd, "throw")) {             /* throw NAME on|off perc|mel [T]: HOME + its key */
-        int fx;
-        for (k = 0; k < NPUNCH && !ieq(w[1], PUNCH_NAME[k]); k++)
-            ;
-        if (k == NPUNCH || n < 4)
-            host_die("throw NAME on|off perc|mel [T]", w[1]);
-        fx = k + (!strcmp(w[3], "mel") ? PX_MEL : 0);
-        engine_punch(fx, !strcmp(w[2], "on"), n > 4 ? atoi(w[4]) - 1 : -1);
-        run_ms(1);
     } else if (!strcmp(cmd, "bars")) {              /* on the sequencer's sixteenths while it plays: no drift */
         static uint32_t mark, base, last;
         uint32_t six = (uint32_t)(atof(w[1]) * 16.0 + 0.5), guard = 0;
@@ -2202,7 +2178,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (int r = 0; r < lst.n; r++)
             if (list_pickable(r) && strlen(lst.row[r].name) == l && !strncmp(lst.row[r].name, nm, l)) {
                 list_move(r - lst.sel);
-                sp_in_t = plat_ms();                 /* (as a turn of SELECT: the reader says the row) */
                 run_ms(80);
                 return 1;
             }
@@ -2376,14 +2351,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         step_set_notes(pat_stw(&pats, tp, s), notes, n, 90);
         pat_stw(&pats, tp, s)->len = (uint8_t)atoi(d);
-    } else if (!strcmp(cmd, "punch")) {               /* punch KEY on|off: through the key's punch bit, on the group */
-        int fx = punch_of_key(key_of(a));
-        if (fx < 0) {
-            printf("key %s has no punch-in fx\n", a);
-            exit(2);
-        }
-        engine_punch(fx, !strcmp(b, "on"), -1);
-        run_ms(1);
     } else if (!strcmp(cmd, "brainkey")) {          /* brainkey NOTE on|off */
         engine_brain_key(atoi(a), !strcmp(b, "on"));
         run_ms(1);
@@ -2519,7 +2486,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     return 1;
 }
 
-void app_speak_dump(void) { speak_dump(); }
 void app_host_reboot(void) { memset(&proj, 0, sizeof proj); }   /* what RAM forgets (the flash keeps the rest) */
 int app_host_fails(void)
 {

@@ -20,17 +20,13 @@ listen
 # SEL on Setup: Setup's own list, on BT MIDI; AUDIO DEVICE three below says what SEL does
 tap SEL
 wait 300
-said BT MIDI on
 row AUDIO DEVICE
 wait 300
-said AUDIO DEVICE choose, action
 shot bt_glo_list.png
 # SEL: the audio devices, looked for while the list is up
 tap SEL
 wait 300
-said Audio devices list. looking for devices...
 wait 600
-said choose one and press SEL. Speaker new
 shot bt_audio_list.png
 # SEL: connect it (audio turns on, kept in the project)
 tap SEL
@@ -44,10 +40,8 @@ tap SEL
 row AUDIO DEVICE
 tap SEL
 wait 300
-said choose one and press SEL. Speaker playing
 row FORGET
 wait 100
-said FORGET Speaker
 shot bt_audio_forget.png
 # FORGET asks; HOME says no
 tap SEL
@@ -62,7 +56,6 @@ tap SEL
 row BT AUDIO
 turn ALGO -1
 wait 200
-said BT AUDIO off
 tap SEL
 wait 600
 said BT AUDIO Speaker
@@ -72,11 +65,9 @@ tap SEL
 row BT MIDI
 turn ALGO -1
 wait 200
-said BT MIDI off
 expect ble 0
 row MIDI DEVICE
 wait 100
-said MIDI DEVICE BT MIDI off
 tap SEL
 wait 100
 said BT MIDI OFF turn it on first
@@ -102,7 +93,6 @@ wait 100
 shot bt_after_reboot.png
 listen
 where
-said BT audio Speaker, BT MIDI off
 # BT MIDI on again (SEL toggles it too)
 tap SEL
 row BT MIDI
@@ -113,12 +103,9 @@ expect ble 2
 # the MIDI devices: MIDI DEVICE's list looks while it is up
 row MIDI DEVICE
 wait 100
-said MIDI DEVICE choose
 tap SEL
 wait 200
-said MIDI devices list. looking for MIDI devices...
 wait 700
-said choose one and press SEL. BLE MIDI found
 shot bt_dev_list.png
 tap SEL
 wait 600
@@ -130,7 +117,6 @@ tap SEL
 row MIDI DEVICE
 tap SEL
 wait 200
-said Press SEL to disconnect. DISCONNECT BLE MIDI
 tap SEL
 wait 200
 said DISCONNECTED
@@ -141,7 +127,6 @@ wait 100
 tap SEL
 row MIDI DEVICE
 wait 100
-said MIDI DEVICE computer connected
 tap SEL
 wait 200
 said NO DEVICE computer connected

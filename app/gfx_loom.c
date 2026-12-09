@@ -261,10 +261,9 @@ static uint32_t loom_alpha(const uint8_t *t, const uint8_t *d, uint32_t *bit)
     return 0;
 }
 
-static const uint8_t *loom_l;                        /* L's data in the resource region (app.c res_load), 0 when missing */
-/* the face whose glyphs f draws: its own, or L's (L itself and the faces scaled from it); without L's data, B's
- * enlarged: the same sizes and nearly the same widths, so every screen keeps its layout */
-static const loom_font_t *loom_src(const loom_font_t *f) { return f->data ? f : loom_l ? &LFONT_L : &LFONT_B; }
+/* the face whose glyphs f draws: its own (a face drawn at another size than its own is no more: the biggest face, and with
+ * it large type, are gone) */
+static const loom_font_t *loom_src(const loom_font_t *f) { return f; }
 
 static int32_t loom_track;                           /* letters this much closer (a label a few pixels too wide: 1) */
 static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's advance, scaled to the face's size */
@@ -284,7 +283,7 @@ static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's ad
 static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char *s, uint16_t c)
 {
     const loom_font_t *sf = loom_src(f);
-    const uint8_t *data = sf->data ? sf->data : loom_l;
+    const uint8_t *data = sf->data;
     const uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
     const int32_t sized = f->px != sf->px, n = sized ? f->px : 1, d = sized ? sf->px : 1, dd = d * d;
     uint16_t row[LOOM_GW], sum[LOOM_GW];
@@ -400,32 +399,21 @@ static int32_t app_sys_h(int face) { return SYS_FACE[face]->h; }
 static int32_t app_sys_w(int face, const char *s) { return loom_text_w(SYS_FACE[face], s); }
 static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t c) { loom_text(x, y, SYS_FACE[face], s, c); }
 
-/* large type (Setup > SEL > LARGE TYPE): the roles' faces one size up or more, all drawn from the biggest face (L):
- * shrunk to 18 px for XS's labels and to 20 px for S's and B's, the values as it is (31 px). S and B are then
- * the same face. The hints keep the small face (LFONT_XS): they are hints. loom_type(1) switches
- * every FONT_* below at once */
-static const loom_font_t LFONT_L18 = {19, 2, 32, 126, 18, 15, 0, 0, 0, 0}, LFONT_L20 = {20, 2, 32, 126, 20, 16, 0, 0, 0, 0};
-/* large type left out of this build (2026-12-07: about 9 KB of flash, for the piano roll); 1 brings it back */
+/* large type is gone from this build (2026-12-07 its setting; 2026-12-09 its faces): loom_type keeps its callers */
 #define LOOM_LARGE_TYPE 0
-static uint8_t lt_on;
-static const loom_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B, *lt_m = &LFONT_M;
-static int loom_type(int large)                      /* -> large type on */
+#define lt_on 0
+static int loom_type(int large)                      /* -> large type on (never) */
 {
-    lt_on = (uint8_t)(LOOM_LARGE_TYPE && large != 0);
-    lt_xs = lt_on ? &LFONT_L18 : &LFONT_XS;
-    lt_s = lt_on ? &LFONT_L20 : &LFONT_S;
-    lt_b = lt_on ? &LFONT_L20 : &LFONT_B;
-    lt_m = lt_on ? &LFONT_L : &LFONT_M;
-    return lt_on;
+    (void)large;
+    return 0;
 }
 
 /* from here on, the app draws with these */
 #define felucca_font_t loom_font_t
-#define FONT_XS (*lt_xs)
-#define FONT_S (*lt_s)
-#define FONT_B (*lt_b)
-#define FONT_M (*lt_m)
-#define FONT_L LFONT_L
+#define FONT_XS LFONT_XS
+#define FONT_S LFONT_S
+#define FONT_B LFONT_B
+#define FONT_M LFONT_M
 #define FONT_HINT LFONT_XS                           /* (the hints: small in large type too) */
 #define cv_begin loom_begin
 #define cv_line loom_line

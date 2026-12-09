@@ -63,7 +63,6 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
  * written the region since: it stops the sound first, and starts the screen again after) */
 static void res_load(void)
 {
-    loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
     synth_wt = (const int8_t *)res_data(RES_TAG('W', 'T', 'B', '1'), synth_wt_len);
 }
 
@@ -186,8 +185,8 @@ void app_splash(void)
     lcd_fill(0, 0, 240, 240, t->bg);
     cv_begin(240, 96, t->bg);
     {
-        int32_t w = text_w(&FONT_L, "LOOM-8");
-        cv_text((240 - w) / 2, 0, &FONT_L, "LOOM-8", t->text);
+        int32_t w = text_w(&FONT_M, "LOOM-8");
+        cv_text((240 - w) / 2, 0, &FONT_M, "LOOM-8", t->text);
         for (int i = 0; i < 8; i++)                  /* the warp: eight threads, each over and under the weft */
             for (int j = 0; j < 12; j++)
                 cv_rect(56 + i * 16, 44 + j * 3, 8, (i + j) & 1 ? 3 : 2, (i + j) & 1 ? t->ink[i] : t->panel2);
@@ -223,7 +222,6 @@ void app_backup_restored(void)
 #undef FONT_S
 #undef FONT_B
 #undef FONT_M
-#undef FONT_L
 #undef cv_begin
 #undef cv_line
 #undef cv_text

@@ -140,10 +140,9 @@ command -v node >/dev/null && run kit-page node tests/host/kit_page.mjs "$PY"   
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"
 run layout-sweep $B/host/loom_host build/gen/layout_sweep.xy "$B/scenarios/layout_sweep"
-# again on an FM-1 whose resource region is missing (updated, not yet written): the biggest letters are then drawn
-# from the 15 px bold face, in the same layout (large type: left out of this build, 2026-12-07)
+# again on an FM-1 whose resource region is missing (updated, not yet written)
 n=layout_sweep_nores
-{ printf 'res 0\nreboot\nexpect bigface 0\n'; cat build/gen/layout_sweep.xy; echo 'expect bigface 0'; } > build/gen/$n.xy
+{ printf 'res 0\nreboot\n'; cat build/gen/layout_sweep.xy; } > build/gen/$n.xy
 rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
 run layout-sweep-nores $B/host/loom_host build/gen/$n.xy "$B/scenarios/$n"
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"

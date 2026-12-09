@@ -64,13 +64,10 @@ listen
 tap EDIT
 wait 400
 shot lock_play.png
-said step 1, Play
 tap EDIT
 wait 400
-said step 1, Play 2
 tap EDIT
 wait 400
-said step 1, Engine
 unsaid Slices
 key w0 up
 wait 800
@@ -79,19 +76,16 @@ wait 1500
 listen
 tap SEL
 wait 400
-said Engine list. sound. PRESET
 shot edit_list.png
 tap HOME
 param 3 2 3
 tap SEL
 wait 400
-said , 1 of 20
 tap HOME
 param 3 2 4
 wait 20
 tap SEL
 wait 400
-said , 1 of 20
 tap HOME
 # ---- gone under the user: SLICES (undone here), another engine with a page in its place, another track
 param 3 2 3
@@ -158,7 +152,6 @@ listen
 param 3 0 8
 wait 400
 expect page Engine
-said Engine
 param 3 0 7
 param 3 1 17
 param 3 2 4
@@ -201,7 +194,6 @@ param 3 1 40
 wait 1500
 listen
 where
-said slice none, start none, fine none, zoom none. stopped, tempo 120. load a sample on the samples page
 expect sel 0
 shot missing.png
 spin K2 1
@@ -326,12 +318,10 @@ turn K1 9
 turn K1 9
 expect sel 11
 wait 600
-said slice 11 of 11, start 54.01 s
 shot long_11.png
 turn K1 -9
 expect sel 2
 wait 600
-said start 6.042 s
 # ---- OCT elsewhere is as it was: Play (the keys' octave, a key held or not), Steps' bars
 tap EDIT
 tap EDIT

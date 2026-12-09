@@ -25,7 +25,6 @@ wait 60
 shot custom_points.png
 listen
 where
-said custom
 # a key held: the slice playing is tinted, the picture still has the five cuts
 key w2 down
 wait 60
@@ -44,7 +43,6 @@ expect par3.2 3
 spin K2 1
 wait 400
 expect par3.2 4
-said custom
 param 3 1 17
 wait 60
 # leftover lock values, as another engine's project may have left them: 90 on step 1, a custom lock of 4 on step 2;

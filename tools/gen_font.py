@@ -39,11 +39,7 @@ FONTSETS = {
     "barlow": [("XS", "BarlowSemiCondensed-SemiBold.ttf", 12, 1, False, 32, 126),
                ("S", "BarlowSemiCondensed-Medium.ttf", 15, 1, False, 32, 126),
                ("B", "BarlowSemiCondensed-Bold.ttf", 15, 1, False, 32, 126),
-               ("M", "BarlowSemiCondensed-SemiBold.ttf", 23, 1, False, 32, 95),
-               ("L", "BarlowSemiCondensed-Bold.ttf", 31, 1, False, 32, 126),
-               # the message row (white, 19 px, capitals): two weights with the same cap height (13 rows: Medium rounds to 14)
-               ("H19", "BarlowSemiCondensed-Bold.ttf", 19, 1, False, 32, 95),
-               ("R19", "BarlowSemiCondensed-SemiBold.ttf", 19, 1, False, 32, 95)],
+               ("M", "BarlowSemiCondensed-SemiBold.ttf", 23, 1, False, 32, 95)],
     "inter": [("XS", "Inter[opsz,wght].ttf@wght=600", 11, 1, False, 32, 126),
               ("S", "Inter[opsz,wght].ttf@wght=500", 14, 1, False, 32, 126),
               ("B", "Inter[opsz,wght].ttf@wght=700", 14, 1, False, 32, 126),
@@ -296,18 +292,15 @@ def face(name, ttf, px, scale, pixel, first, last):
         assert huff_unpack(data, o, len(c)) == c       # decodes to the glyph's pixels exactly
     assert len(data) < 65536 and all(max(b) < 256 for b in boxes)
     assert max(b[2] for b in boxes) <= GLYPH_W, f"{name}: a glyph wider than loom_text's rows"
-    if name == "B":                                  # (drawn at L's 31 px while L's letters are missing)
-        assert (2 * px * scale - 2 + max(b[2] for b in boxes) * 31) // (px * scale) <= GLYPH_W, \
-            "B: a glyph too wide for loom_text's rows at L's size"
     return h, PAD * scale, first, last, px * scale, base, [a for a, _, _ in glyphs], boxes, offs, data
 
 
-REGION = "L"                                        # the face whose data the resource region has, not the image
+REGION = None                                       # the face whose data the resource region has, not the image (none now)
 
 
 def in_region():
     """that face's data (tools/gen_res.py, section LFL1), its other tables in the image"""
-    return bytes(face(*next(e for e in SIZES if e[0] == REGION))[-1])
+    return b""
 
 
 def main(out):

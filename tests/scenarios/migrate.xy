@@ -148,7 +148,6 @@ tap SEL
 row KIT
 turn ALGO -1
 wait 300
-said K8 kit
 tap SEL
 wait 40
 expect par1.d2.model 12
@@ -187,7 +186,6 @@ tap SEL
 row KIT
 turn ALGO -1
 wait 300
-said K8 kit
 tap SEL
 wait 40
 expect par1.d2.model 12

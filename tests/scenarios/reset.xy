@@ -57,7 +57,6 @@ spin K4 1
 release HOME
 expect par2.pan 64
 expect par2.level 100
-said pan
 # an effect's knob: drive on T2's Insert 1, its amount turned, back to drive's own (64)
 tap FX
 expect page Insert_1

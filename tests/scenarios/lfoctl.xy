@@ -20,7 +20,6 @@ expect par2.lx 11
 listen
 turn K1 -1
 wait 100
-said control sweep
 expect par2.lx 10
 wait 40
 shot lfo_control_sweep.png
@@ -35,7 +34,6 @@ listen
 turn K1 -1
 turn K1 1
 wait 100
-said control low cut
 tap LFO
 turn K4 -1
 expect par2.ldest 1

@@ -14,7 +14,6 @@ expect par3.fine 64
 listen
 spin K2 12
 wait 400
-said fine +12 ct
 shot fine_page.png
 spin K2 60
 expect par3.fine 114

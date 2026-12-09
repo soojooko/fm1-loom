@@ -4,13 +4,24 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (2026-12-09; read this first, it overrides older notes below)
 
-- **Latest version: 0.21, built and packaged, NOT yet flashed or committed** (0.20 = "START per page and the white message row", 0.21 = "Loop as a START option", both below; 0.20 was not flashed on its own). 0.19 was flashed ("It works"). Branch **`play-start`** (off `rec-switch`, which holds 0.16-0.19, committed and pushed to `origin`; further pushes need the user's say-so). Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
-- **Next version: 0.22.** Installer `app/build/site` holds 0.21; copy it to `app/build/site-0.21` before packaging 0.22 (`site-0.20` and `site-0.19` are the way back; older ones: `site-0.5` .. `site-0.18`).
+- **Latest version: 0.22, built and packaged (identity FM-1_10002200; installer `app/build/site`, way back `app/build/site-0.21`; all tests pass, 3 skipped lines: no node / emcc; update-path tests also run on the package), NOT yet flashed or committed** = 0.21 plus "the cleanup" (next section). 0.21 (START per page + the white toast, then loop as a START option) was flashed ("It works well") and committed on `play-start` as e3ae0f9, pushed to `origin`. 0.19 was flashed earlier. Branch **`play-start`** (off `rec-switch`; further pushes need the user's say-so). Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
+- **Next version: 0.23.** Installer `app/build/site` holds 0.22: copy it to `app/build/site-0.22` before packaging 0.23 (`site-0.21`, `site-0.20` and `site-0.19` are the way back; older ones: `site-0.5` .. `site-0.18`).
 - The accessibility pass is paused.
 - Work in this folder itself, not a git worktree: the build tools in `base/.toolchain/` are git-ignored and would be missing there.
 - Saved projects are **format 40** (older notes below that say 39 are out of date).
-- Sizes on 0.19: image 582,324 of 597,948 B (15,624 B free); RAM free 1,720 B of which 1,656 must stay. Tests: all passed, 3 skipped lines (no node / emcc).
+- Sizes on 0.22: image 564,692 of 597,948 B (**33,256 B free**); RAM free 2,696 B of which 1,656 must stay (1,040 B spare). Resource region 81,860 B. (0.21: image 588,856 B, RAM free 1,728 B.)
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
+- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them (it happened once, 2026-12-09; harmless that time).
+
+## The cleanup (the user, 2026-12-09; version 0.22, branch `play-start`)
+
+The user wanted resources freed before new features. Their decisions and what was done:
+- **Toast:** no icon, no white row, no 19 px faces. A dark grey row (RGB 40,40,46), the text always in capitals, 15 px: the first part bold white (`LFONT_B`), the second `LFONT_S` light grey (then 12 px, then cut), and a 3 px line under it in the context colour (info blue, done green, undo / redo blue, question amber, error red). `toast_row` / `toast_caps` in `app/pages.c`; the H19 / R19 faces are gone from `tools/gen_font.py`. Mock-ups were in `app/build/mock_toast2/`.
+- **Screen reader removed** from the app: `speak`, the `sp_*` functions, the hint generators (`page_footer`, `enc_line`, `slot_hint`, `ctl_len`; their text is in `docs/HINTS-REMOVED.md`), the `ann_*` calls. fm1-base's own `ann_*` stays (base/ is untouchable). Host only: a small `sp_msg` in `ui.c` keeps the tests' `said` working for toasts; tests that depended on page / knob speech were converted or dropped.
+- **Face L (31 px) gone**, and with it the resource region's LFL1 section and the scaled-face drawing: the splash "LOOM-8" and the MOD / FX page titles use M (23 px, capitals only: titles are upcased). Large type stays compiled out (`LOOM_LARGE_TYPE 0`, `lt_on` is a constant 0; its many `LARGE` branches in `pages.c` are dead and could be deleted).
+- **Throws stripped** (the live-play effects: mute, stutter, repeat, echo, build, floor, jumble, warble, pan, octave, chop, ring; the Throws page, HOME + key, the THROW track's steps, LOOP THROWS, fills, echo, the ghost notes of a muted track, the engine's warble / pan LFO / ring). The **AUX_PUNCH slot stays as an unused placeholder track** (NSEQT 10, `proj.trk[AUX_PUNCH]`, its patterns, WEAVE's bit for it): taking it out needs a format bump and a migration; the UI never shows it (SELECT skips it). MIDI tracks: the FX button toasts "NO FX" and stays on Engine. `proj.rsv[2]` bit 8 (LOOP_FREE) is unused. `drum()` still has its short_gate / long_tail parameters (always 0) and `perf_t` its hp / long_tail fields. Old projects with throw steps load fine; the steps never fire.
+- Tests: `tests/host/seq_test.c` lost its throw tests (punch keys, duck, loops, echo, fills, ghost ...); scenario `punch.xy` deleted; `pages`, `algo`, `midiengine`, `demo_cmds`, `res` converted; `tools/demos/*.xy` lost their `throw` lines; `tools/size_fns.py` lost the removed functions' names (it fails on a name that does not exist).
+- Other live features measured, not removed: WEAVE 1.6 KB, the arp 1.4 KB, players (strum / maestro / hold) 0.8 KB, live recording 2.2 KB, MIDI CC 0.4 KB. Not live but big: the conductor 9.7 KB, MOD lanes 6.6 KB, parameter locks 3.8 KB, chord mode 1.6 KB.
 
 ## Loop as a START option (the user, 2026-12-09; version 0.21, branch `play-start`)
 
@@ -21,6 +32,8 @@ Notes for Claude about this project and its owner. Read this first in every sess
 - Loop edits are undoable (`undo_arr`, runs of 1 s). The host has `expect loopfrom / loopto / sloopfrom / sloopto` (1-based).
 
 ## START per page and the white message row (the user, 2026-12-09; version 0.20, branch `play-start` off `rec-switch`)
+
+- **Superseded in 0.22 (the cleanup, above): the message row is no longer white with a disc and 19 px faces; it is a dark grey row with capitals and a coloured line. The START part below still stands.**
 
 - **The user's spec:** START leaves the REC knobs and goes to **SEQ-held KNOB 1** on the song and on the piano roll (T1-T8), so it rules plain PLAY as well as REC. The two pages' settings are **apart**: song = song / pattern / bar (default bar); Steps = pattern / bar / **step** (default bar). Aux tracks' step pages have none (SEQ + PLAY from the bar on screen stays). +STEP moved to REC-held KNOB 1 (the song's REC-held knobs are empty).
 - **Built and packaged as 0.20; not yet flashed.** Identity FM-1_10002000; installer `app/build/site`, way back `app/build/site-0.19`; all tests pass (new `playstart.xy`; `recstart`, `recswitch`, `pianoroll`, `midisteprec`, `reader` converted), update-path tests also run on the package; image 588,168 of 597,948 B (9,780 B free: the two 19 px faces cost about 5.8 KB), RAM free 1,720 B. Storage: `proj.rsv[RSV_REC]` bits: song `REC_TOP` / `REC_PAT` (neither = bar), Steps `REC_SP_PAT` / `REC_SP_STEP` (neither = bar); no format bump (a 0.19 project keeps the song's value; Steps starts at bar). `start_song`, `start_steps`, `start_turn` in `app/pages.c`; `song_family`, `song_from`, `step_from`, `play_here` in `app/ui.c`; the host's `expect startsong / startsteps`.
