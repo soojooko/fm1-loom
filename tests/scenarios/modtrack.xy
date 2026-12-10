@@ -15,9 +15,9 @@ pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
 listen
-spin SELECT 10
+spin SELECT 8
 wait 600
-expect trk 14
+expect trk 12
 expect page Lanes
 # a new project plays no MOD pattern ("-"): the page says so (not another pattern's lanes), KNOB 1 picks one
 expect modchosen 0
@@ -216,14 +216,14 @@ turn PRESET 1
 expect modshape 1 2 0
 expect modglide 1 2 0
 wait 100
-# ALGORITHM: lane 1 back, then past it to WEAVE (the tracks), and back to the MOD track
+# ALGORITHM: lane 1 back, then past it to T8 (the tracks), and back to the MOD track
 spin SELECT -1
-expect trk 14
+expect trk 12
 expect page Lanes
 spin SELECT -1
-expect trk 13
+expect trk 8
 spin SELECT 1
-expect trk 14
+expect trk 12
 expect page Lanes
 # REC held while playing: KNOB 4 (lane 1: cutoff) written on the steps as they play (three values before: 1, 5, 9; a
 # step is a beat, half a second: the knob turned for two seconds writes four or five)

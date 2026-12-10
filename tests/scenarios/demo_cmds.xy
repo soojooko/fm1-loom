@@ -12,8 +12,6 @@ knob 1 d3.model shaker
 expect par1.d3.model 4
 knob 1 d3.mode choke_2
 expect par1.d3.mode 4
-knob 3 brain no
-expect par3.brain 0
 # preset by name (spaces as _), the engine's first as a fallback with ENGINE
 preset 2 round_sub knit
 expect par2.0 0
@@ -22,9 +20,9 @@ expect par2.oct 0
 preset 4 no_such_preset rayon
 expect par4.0 1
 # the FX tracks by their effect's name, as scripts set them before format 29 (the pick: their slot's effect and mode)
-knob 12 engine hall
-expect par12.ctype 18
-expect par12.s1x1 5
+knob 11 engine hall
+expect par11.ctype 18
+expect par11.s1x1 5
 # patterns: length, scale, note length, groove
 pat 1 1 16 1 50 40
 pat 2 1 32 2
@@ -38,8 +36,6 @@ notes 2 1 1 2 110 A1
 notes 2 1 5 0.5 90 C2 E2
 expect note 2 1 1 33
 expect note 2 1 5 36
-trick 2 1 5 multiply 3
-trick 2 1 5 porta 4
 chance 2 1 5 1:2
 nudge 2 1 5 -3
 lock 2 1 1 cut 40

@@ -25,18 +25,15 @@ knob 1 ctype crush
 knob 1 camt 34
 knob 1 ctone 110
 knob 1 cmix 100
-knob 1 brain no
 knob 1 level 107
 knob 1 send2 10
 # T2 stack "rope sub": the sub, alone below 100 Hz
 preset 2 round_sub knit
 # (the song was written before a bass preset sat an octave down)
 param 2 oct 2
-knob 2 brain no
 knob 2 level 94
 # T3 brocade "chenille" as the reese: seven saws, legato, the low-pass at 1 kHz moved by a slow LFO, resonant
 preset 3 soft_lead knit
-knob 3 brain no
 knob 3 e2 40
 knob 3 e4 84
 knob 3 vmode legato
@@ -53,12 +50,10 @@ knob 3 lx2 sine
 knob 3 level 85
 # T4 voile "voile choir": the pad, washed in the hall
 preset 4 ooh_choir voile
-knob 4 brain no
 knob 4 level 80
 knob 4 send2 56
 # T5 stack "braid stab": dub stabs into the echo
 preset 5 dark_hit sample
-knob 5 brain no
 knob 5 level 87
 knob 5 send1 64
 knob 5 send2 22
@@ -68,11 +63,9 @@ preset 6 jungle slice
 knob 6 e1 u2
 knob 6 e4 127
 knob 6 ctone 127
-knob 6 brain no
 knob 6 level 103
 # T7 weft "thread lead" as a dub siren into the echo
 preset 7 nasal_lead jacquard
-knob 7 brain no
 knob 7 ltype wave
 knob 7 lspeed 4
 knob 7 lamt 84
@@ -132,9 +125,7 @@ notes 1 2 13 0 127 65
 notes 1 2 14 0 104 66
 notes 1 2 15 0 116 57
 notes 1 2 16 0 112 60
-trick 1 2 16 multiply 2
 notes 1 2 9 0 120 53
-trick 1 2 9 skip 2
 # P3 drop B: chopped harder, double kicks, snare rolls, a jump past step 9 every other bar
 pat 1 3 16 1 100
 notes 1 3 1 0 127 53
@@ -153,11 +144,7 @@ notes 1 3 13 0 108 61
 notes 1 3 14 0 127 65
 notes 1 3 15 0 120 57
 notes 1 3 16 0 124 57
-trick 1 3 16 multiply 3
-trick 1 3 12 multiply 2
 chance 1 3 12 60
-trick 1 3 8 jump 5
-trick 1 3 8 skiptrick 2
 # P4 the build: 4 bars of snare, quarters, eighths, sixteenths, rolls (the pitch knob turned up through the last
 # two bars, live)
 pat 1 4 64 1 100
@@ -190,29 +177,17 @@ notes 1 4 46 0 116 57
 notes 1 4 47 0 122 57
 notes 1 4 48 0 118 57
 notes 1 4 49 0 120 57
-trick 1 4 49 multiply 2
 notes 1 4 50 0 120 57
-trick 1 4 50 multiply 2
 notes 1 4 51 0 122 57
-trick 1 4 51 multiply 2
 notes 1 4 52 0 122 57
-trick 1 4 52 multiply 2
 notes 1 4 53 0 124 57
-trick 1 4 53 multiply 3
 notes 1 4 54 0 124 57
-trick 1 4 54 multiply 3
 notes 1 4 55 0 124 57
-trick 1 4 55 multiply 3
 notes 1 4 56 0 124 57
-trick 1 4 56 multiply 3
 notes 1 4 57 0 127 57
-trick 1 4 57 multiply 4
 notes 1 4 58 0 127 57
-trick 1 4 58 multiply 4
 notes 1 4 59 0 127 57
-trick 1 4 59 multiply 4
 notes 1 4 60 0 127 57
-trick 1 4 60 multiply 4
 
 # ---- T2 the sub, 4 bars: Am | F | Dm | Em
 pat 2 1 64
@@ -248,9 +223,6 @@ notes 3 1 29 4 100 E2
 notes 3 1 33 12 100 D2
 notes 3 1 45 4 100 F2
 notes 3 1 49 14 100 E2
-trick 3 1 13 porta 5
-trick 3 1 29 porta 5
-trick 3 1 49 bend 8
 # P2 drop B: busier, an octave jump
 pat 3 2 64
 notes 3 2 1 6 100 A2
@@ -266,10 +238,6 @@ notes 3 2 41 8 100 F2
 notes 3 2 49 6 100 E2
 notes 3 2 55 2 100 E3
 notes 3 2 57 8 100 G2
-trick 3 2 7 porta 3
-trick 3 2 23 porta 3
-trick 3 2 39 porta 3
-trick 3 2 55 porta 3
 
 # ---- T4 the pad: Am(add9) | Fmaj7 | Dm9 | Em7
 pat 4 1 64
@@ -324,7 +292,6 @@ notes 6 2 12 0 104 64
 notes 6 2 13 0 127 65
 notes 6 2 15 0 116 57
 notes 6 2 16 0 112 68
-trick 6 2 16 multiply 2
 pat 6 3 16 1 100
 notes 6 3 2 0 104 54
 notes 6 3 4 0 100 56

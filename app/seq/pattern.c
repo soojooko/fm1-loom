@@ -2,10 +2,6 @@
 /* LOOM-8 pattern store: the plain-data helpers of pattern.h (main loop side; the sequencer only reads). */
 #include "pattern.h"
 
-/* the value a component starts with (the notebook p. 139, 0-based): pulse 4, hold 4, multiply 2, velocity 64,
- * ramps 4 iterations, random 4, portamento 40 %, bend down-up, tonality 4 (fifth up), jump to 13, skips: a
- * cycle of 2 (mode 0: the step plays on the cycle's last pass) */
-const uint8_t SC_DEFAULT[NSC] = {0, 3, 3, 1, 4, 3, 3, 3, 3, 0, 3, 3, SK_VAL(1, 0), SK_VAL(1, 0), SK_VAL(1, 0), 3};
 const char *const GR_NAME[NGROOVE] = {"swing", "lilt", "weave", "stretch", "drunk", "jitter", "accent", "lazy",
                                       "push pull", "sway", "swell"};
 
@@ -150,11 +146,7 @@ void patterns_init(patterns_t *P)
     for (t = 0; t < NSEQT; t++)
         for (k = 0; k < NPATT; k++) {
             pattern_init(&P->pat[t][k]);
-            if (t == AUX_BRAIN)       /* a brain step is a beat: a chord progression at four to the bar */
-                P->pat[t][k].scale = TS_4;
         }
-    for (k = 0; k < NPATT; k++)
-        P->weave[k].len = 16;
     for (k = 0; k < NLANE; k++)
         P->lane[k].used = 0;
     modpats_init(P);                  /* (the song empty, going round; pattern 1 chosen everywhere: zeroed) */
@@ -267,7 +259,6 @@ void modpats_init(patterns_t *P)
         md_len_set(&P->mod[k], 16);
         P->mod[k].scale = TS_1;
     }
-    zero(P->spare, sizeof P->spare);
 }
 int mod_lanes(const lane_t *L, int pat, uint8_t *out)
 {
@@ -596,100 +587,3 @@ int kit_first(const step_t *st)
     return m ? __builtin_ctz(m) + 1 : 0;
 }
 
-/* ----------------------------------------------------------------- weave --- */
-static int pat_n(const tpat_t *p) { return tp_len(p) < 1 ? 1 : tp_len(p) > NSTEP ? NSTEP : tp_len(p); }
-static int onsets(const patterns_t *P, const tpat_t *p, int upto)     /* the steps with notes before step upto */
-{
-    int n = 0;
-    for (int i = 0; i < upto && i < NSTEP; i++)
-        n += !step_empty(pat_st(P, p, i));
-    return n;
-}
-static const step_t *onset_at(const patterns_t *P, const tpat_t *p, int k)   /* the k-th step with notes, cycled (0: none) */
-{
-    int len = pat_n(p), n = onsets(P, p, len);
-    if (!n)
-        return 0;
-    k %= n;
-    for (int i = 0; i < len; i++)
-        if (!step_empty(pat_st(P, p, i)) && k-- == 0)
-            return pat_st(P, p, i);
-    return 0;
-}
-/* notes from a step of kind fk onto a step of kind tk (WK_*): a kit's sounds as notes on a pentatonic ladder from C3
- * (sound 1 C3, 2 Eb3, 3 F3 ...), notes as a kit's sounds (note mod 11); a throw's effects only onto a throw's step.
- * 0: nothing to take (the step keeps its own) */
-static int notes_cross(const step_t *from, int fk, int tk, step_t *out)
-{
-    static const uint8_t LADDER[NDRUM] = {0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24};
-    if (fk == tk) {
-        for (int j = 0; j < SN; j++)
-            out->note[j] = from->note[j];
-        return 1;
-    }
-    if (fk == WK_FX || tk == WK_FX)
-        return 0;
-    if (fk == WK_KIT) {                          /* sounds to notes: the first four */
-        int n = 0;
-        for (int j = 0; j < SN; j++)
-            out->note[j] = 0;
-        for (int k = 1; k <= NDRUM && n < SN; k++)
-            if (kit_has(from, k))
-                out->note[n++] = (uint8_t)(48 + LADDER[k - 1]);
-        return n > 0;
-    }
-    {                                            /* notes to sounds */
-        uint32_t m = 0;
-        for (int j = 0; j < SN; j++)
-            if (from->note[j])
-                m |= 1u << (from->note[j] % NDRUM);
-        kit_set(out, m);
-        return m != 0;
-    }
-}
-void weave_step(const patterns_t *P, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out)
-{
-    int la = pat_n(a), lb = pat_n(b), ia = (int)(pos % (uint32_t)la), ib = (int)(pos % (uint32_t)lb);
-    const step_t *n;
-    switch (rule) {
-    case WV_BARS:                     /* the bars in turn, counted from the start: A's, B's, A's ... */
-    case WV_STEPS:                    /* the steps in turn */
-        *out = *pat_st(P, a, ia);
-        if (rule == WV_BARS ? (pos / 16u) & 1u : pos & 1u) {
-            step_t keep = *out;
-            *out = *pat_st(P, b, ib);         /* B's step, its notes as A's kind (none to take: A's step stays) */
-            if (!step_empty(pat_st(P, b, ib)) && !notes_cross(pat_st(P, b, ib), bk, ak, out))
-                *out = keep;
-        }
-        break;
-    case WV_RHYTHM:                   /* A's step (its rhythm, velocity, tricks) with B's next notes */
-        *out = *pat_st(P, a, ia);
-        if (!step_empty(out) && (n = onset_at(P, b, (int)(pos / (uint32_t)la) * onsets(P, a, la) + onsets(P, a, ia))))
-            notes_cross(n, bk, ak, out);
-        break;
-    default:                          /* WV_NOTES: B's step (its rhythm) with A's next notes */
-        *out = *pat_st(P, b, ib);
-        if (step_empty(out))
-            break;
-        if (!(n = onset_at(P, a, (int)(pos / (uint32_t)lb) * onsets(P, b, lb) + onsets(P, b, ib))) || !notes_cross(n, ak, ak, out))
-            if (!notes_cross(pat_st(P, b, ib), bk, ak, out))
-                *out = *pat_st(P, a, ia);     /* (nothing either way: A's step) */
-        break;
-    }
-}
-
-void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule)
-{
-    int la = pat_n(a), lb = pat_n(b), len = la > lb ? la : lb;
-    if (rule == WV_BARS && len < 32)             /* (the bars in turn need two of them) */
-        len = len * 2 > NSTEP ? NSTEP : len * 2;
-    for (unsigned k = 0; k < TPAT_SET; k++)      /* a's settings (out keeps its own pages) */
-        ((uint8_t *)out)[k] = ((const uint8_t *)a)[k];
-    tp_len_set(out, len);
-    for (int i = 0; i < NSTEP; i++) {
-        if (i < len)
-            weave_step(P, a, ak, b, bk, rule, (uint32_t)i, pat_stw(P, out, i));
-        else if (pat_has(out, i))
-            zero(pat_stw(P, out, i), sizeof(step_t));
-    }
-}

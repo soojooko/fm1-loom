@@ -11,7 +11,6 @@
  *   step T PAT S NOTE VEL        write one note on step S (NOTE 0 clears the step)
  *   chord T PAT S LEN N1 N2 [N3 [N4]]  notes together on step S, LEN quarter steps long
  *   scene N                      switch to scene N now
- *   brainkey N on|off            a key on the BRAIN track (MIDI note N)
  *   bpm N                        the project's tempo (a decimal allowed: 0.1 BPM steps)
  *   projnew                      a new project (Setup's NEW PROJECT)
  *   projsave SLOT [NAME]         the project saved into slot SLOT (1..3), named NAME ('_' for a space) if given
@@ -31,7 +30,7 @@
  *                                pump's duck now, tenths of a dB), modview (MOD VIEW shows), modcut / envdot (the
  *                                Filter curve's cutoff and the Envelope dot as last drawn: x, -1 none), modticks (the
  *                                knobs with MOD VIEW's tick, a bit each), roomT.Q / fxroomK / mstroom (track T's slot Q,
- *                                FX K, Master FX has its memory in the effects' pool); and with more words: step T VALUE, page NAME, comp T S VALUE (prints
+ *                                FX K, Master FX has its memory in the effects' pool); and with more words: step T VALUE, page NAME, slen T S VALUE (prints
  *                                both components; checks the first), note T PAT S VALUE
  *   cuts T add K, cuts T remove K, cuts T move K D, cuts T even N, cuts T clear   track T's own slice points edited, as
  *                                its page does (ui.c cuts_change): slice K (from 1) split, joined to the one before, its
@@ -419,7 +418,7 @@ static void steps_print(int t, int p)
     printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp_len(tp), tp->scale, tp->nlen);
     for (s = 0; s < tp_len(tp); s++) {
         const step_t *st = pat_st(&pats, tp, s);
-        if (step_empty(st) && !st->comp && !st->comp2 && !st->cond)
+        if (step_empty(st) && !st->cond)
             continue;
         printf("    %2d:", s + 1);
         for (k = 0; k < SN && !host_kit(t - 1); k++)
@@ -428,8 +427,7 @@ static void steps_print(int t, int p)
         for (k = 1; k <= NDRUM && host_kit(t - 1); k++)   /* a kit's step: its sounds */
             if (kit_has(st, k))
                 printf(" %d", k);
-        printf("  vel %d len %d nudge %d comp %d/%d comp2 %d/%d cond %d\n", st->vel, st->len, st->nudge, st->comp,
-               st->cval, st->comp2, st->cval2, st->cond);
+        printf("  vel %d len %d nudge %d cond %d\n", st->vel, st->len, st->nudge, st->cond);
     }
     for (k = 0; k < NLANE; k++) {                   /* the pattern's lock lanes: each locked step and its value */
         const lane_t *l = &pats.lane[k];
@@ -655,15 +653,14 @@ int app_expect(const char *what, int *got)
             return 0;
         own = step_tune_own(pats.lane, t - 1, pt - 1, st - 1, k - 1);
         *got = own != LOCK_NONE ? own - TUNE_0 : step_tune(pats.lane, t - 1, pt - 1, st - 1);
-    } else if (!strncmp(what, "kcond", 5) || !strncmp(what, "ktrick", 6)) {   /* kcondT.PAT.S.K / ktrickT.PAT.S.K: kit
-                                                     * sound K's condition / first trick (its own, or the step's) */
-        int t, pt, st, k, tr = what[1] == 't';
+    } else if (!strncmp(what, "kcond", 5)) {   /* kcondT.PAT.S.K: kit sound K's condition (its own, or the step's) */
+        int t, pt, st, k;
         hit_t h;
-        if (sscanf(what + (tr ? 6 : 5), "%d.%d.%d.%d", &t, &pt, &st, &k) != 4 || t < 1 || t > NTRK || pt < 1 ||
+        if (sscanf(what + 5, "%d.%d.%d.%d", &t, &pt, &st, &k) != 4 || t < 1 || t > NTRK || pt < 1 ||
             pt > NPATT || st < 1 || st > NSTEP || k < 1 || k > NDRUM)
             return 0;
         hit_get(t - 1, pt - 1, st - 1, k - 1, &h);
-        *got = tr ? h.comp : h.cond;
+        *got = h.cond;
     } else if (!strcmp(what, "lanes"))              /* the lanes in use */
         *got = lane_count(pats.lane);
     else if (!strcmp(what, "voices"))
@@ -894,17 +891,6 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             bad = p[i] != (a[i] == '_' ? ' ' : a[i]);
         printf("%s page \"%s\"%s%s\n", bad ? "FAIL" : "  ok", p, bad ? ", expected " : "", bad ? a : "");
         host_fails += bad;
-    } else if (!strcmp(what, "comp")) {             /* expect comp T S VALUE: step S's component on the playing pattern */
-        tpat_t *tp = pat_of(atoi(a), 0);
-        int s = atoi(b) - 1;
-        if (!tp || s < 0 || s >= NSTEP) {
-            printf("FAIL expect comp: no track %s step %s\n", a, b);
-            host_fails++;
-            return 1;
-        }
-        printf("  comp %s step %s: %d/%d and %d/%d\n", a, b, pat_st(&pats, tp, s)->comp, pat_st(&pats, tp, s)->cval, pat_st(&pats, tp, s)->comp2,
-               pat_st(&pats, tp, s)->cval2);
-        host_fails += expect_val(what, pat_st(&pats, tp, s)->comp, c);
     } else if (!strcmp(what, "slen")) {             /* expect slen T S VALUE: step S's length code on the playing pattern (0 = the pattern's) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int s = atoi(b) - 1;
@@ -926,15 +912,6 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         printf("  loop %s: steps %d to %d\n", a, f + 1, e);
         host_fails += expect_val("loop from", f + 1, b);
         host_fails += expect_val("loop to", e, c);
-    } else if (!strcmp(what, "cval")) {             /* expect cval T S VALUE: step S's first component's value */
-        tpat_t *tp = pat_of(atoi(a), 0);
-        int s = atoi(b) - 1;
-        if (!tp || s < 0 || s >= NSTEP) {
-            printf("FAIL expect cval: no track %s step %s\n", a, b);
-            host_fails++;
-            return 1;
-        }
-        host_fails += expect_val(what, pat_st(&pats, tp, s)->cval, c);
     } else if (!strcmp(what, "note")) {             /* expect note T PAT S VALUE: five words */
         char t[16], pt[16], st[16], v[16];
         tpat_t *tp;
@@ -1068,16 +1045,6 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         uint8_t ix[NMODL];
         int nl = mod_lanes(pats.lane, (atoi(a) - 1) & (NPATT - 1), ix), i = atoi(b) - 1;
         host_fails += expect_val(what, i >= 0 && i < nl ? lane_glide(&pats.lane[ix[i]]) : -1, c);
-    } else if (!strcmp(what, "weave")) {           /* expect weave PAT S MASK LEN: the WEAVE track's step */
-        char pt[16] = {0}, st[16] = {0}, m[16] = {0}, l[16] = {0};
-        const wv_step_t *w;
-        sscanf(plat_host_line, "%*s %*s %15s %15s %15s %15s", pt, st, m, l);
-        w = &pats.weave[(atoi(pt) - 1) & (NPATT - 1)].st[(atoi(st) - 1) & (WV_NSTEP - 1)];
-        if (wv_mask(w) != (uint32_t)strtol(m, 0, 0) || w->len != atoi(l)) {
-            printf("FAIL expect weave %s %s == %s %s, got 0x%03x %d\n", pt, st, m, l, (unsigned)wv_mask(w), w->len);
-            host_fails++;
-        } else
-            printf("  ok weave %s %s == %s %s\n", pt, st, m, l);
     } else if (!strcmp(what, "knobs")) {           /* expect knobs P1 P2 P3 P4: the parameter each knob of the page
                                                      * turns (TP_* names as knob's, "-" none), and the names shown */
         char pn[4][24] = {{0}};
@@ -1118,13 +1085,6 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *                                (a drum step has one velocity: the loudest written)
  *   notes T PAT S LEN VEL N1 [N2 [N3 [N4]]]   notes on step S, LEN steps long (decimals: 0.25 steps; 0 = the
  *                                pattern's note length); N a number or a name (C4 = 60, F#3, Bb2)
- *   trick T PAT S NAME VAL[:MODE] [SOUND]  a trick (pulse hold multiply velocity rampup rampdown random porta bend
- *                                tonality jump skiplock skiptrick skip flam) at its value 1..9 (10 random), the black
- *                                keys'; skips' MODE 0 last pass, 1 not the last, 2 only the first. A third replaces the
- *                                second. SOUND (a kit, 1..11): that sound's own, on the step (as a held step's ARP)
- *   weaveset T FROM PAT RULE     track T's weave (ARP's Weave page): with track FROM's pattern PAT by RULE
- *   weave T DST A B RULE         pattern DST of track T = A woven with B (bars steps rhythm pitch: SEL's WEAVE WITH
- *                                COPIED, A the pattern, B the copy)
  *   chance T PAT S PCT|A:B [SOUND]   the step's condition; SOUND (a kit, 1..11): that sound's own
  *   nudge T PAT S TICKS          -12..12 (24 a step)
  *   lock T PAT S PARAM VALUE     a parameter lock on the step (PARAM / VALUE as knob)
@@ -1155,7 +1115,7 @@ static const char *const TPN[TP_DRUM0] = {
     "engine", "e1", "e2", "e3", "e4", "vmode", "porta", "bend", "volume", "a", "d", "s", "r", "fa", "fd", "fs", "fr",
     "cut", "res", "fenv", "ktrk", "ftype", "send1", "send2", "ltype", "lspeed", "lamt", "ldest", "lx", "lx2",
     "ctype", "camt", "ctone", "cmix", "x1", "x2", "x3", "x4", "oct", "player", "p1", "p2", "p3", "p4", "ap1", "ap2",
-    "ap3", "ap4", "level", "pan", "brain", "chan"};
+    "ap3", "ap4", "level", "pan", "spare", "chan"};
 _Static_assert(TP_X1 == 34 && TP_OCT == 38 && TP_PLAYER == 39 && TP_CHAN == TP_DRUM0 - 1,
                "TPN: a name for every TP_* in its place");
 static const char *const DPN[DP_N] = {"model", "k1", "k2", "k3", "k4", "random", "pan", "volume", "mode", "attack",
@@ -1808,90 +1768,6 @@ static int song_cmd(const char *cmd)
         step_set_notes(st, nn, m, atoi(w[5]));
         k = (int)(atof(w[4]) * 4.0 + 0.5);
         st->len = (uint8_t)(k > 0 ? step_len_code(k) : 0);
-    } else if (!strcmp(cmd, "trick")) {             /* trick T PAT S NAME VAL[:MODE] */
-        static const char *const TN[NSC] = {"none", "pulse", "hold", "multiply", "velocity", "rampup", "rampdown",
-                                            "random", "porta", "bend", "tonality", "jump", "skiplock", "skiptrick",
-                                            "skip", "flam"};
-        step_t *st = step_or_die(pat_or_die(w[1], w[2]), w[3]);
-        int v;
-        if (n < 6)
-            host_die("trick T PAT S NAME VAL", "");
-        for (k = 1; k < NSC && !ieq(w[4], TN[k]); k++)
-            ;
-        if (k == NSC)
-            host_die("no trick", w[4]);
-        v = atoi(w[5]) - 1;
-        if (v < 0 || v > (k == SC_JUMP ? JUMP_LAST : SC_RANDOM_VAL))
-            host_die("a trick's value is 1..10 (a jump's 1..22)", w[5]);
-        if (sc_is_skip(k))
-            v = SK_VAL(v, strchr(w[5], ':') ? atoi(strchr(w[5], ':') + 1) : 0);
-        if (n > 6) {                                /* a kit sound's own */
-            int t = atoi(w[1]) - 1, pt = atoi(w[2]) - 1, sn = atoi(w[3]) - 1, snd = atoi(w[6]) - 1;
-            hit_t h;
-            if (!host_kit(t) || snd < 0 || snd >= NDRUM || !kit_has(st, snd + 1))
-                host_die("trick .. SOUND: a sound on a kit's step", w[6]);
-            hit_get(t, pt, sn, snd, &h);
-            if (!h.comp || h.comp == k)
-                h.comp = (uint8_t)k, h.cval = (uint8_t)v;
-            else
-                h.comp2 = (uint8_t)k, h.cval2 = (uint8_t)v;
-            if (hit_put(t, pt, sn, snd, &h) != HIT_OK)
-                host_die("trick: no lane or room", w[6]);
-        } else if (!st->comp || st->comp == k) {
-            st->comp = (uint8_t)k;
-            st->cval = (uint8_t)v;
-        } else {
-            st->comp2 = (uint8_t)k;
-            st->cval2 = (uint8_t)v;
-        }
-    } else if (!strcmp(cmd, "weaveset")) {          /* weaveset T FROM PAT RULE: track T weaves with track FROM's PAT */
-        static const char *const RN2[NWV] = {"bars", "steps", "rhythm", "pitch"};
-        int t = atoi(w[1]) - 1, r = -1;
-        for (k = 0; k < NWV; k++)
-            if (n > 4 && ieq(w[4], RN2[k]))
-                r = k;
-        if (n < 5 || t < 0 || t >= NSEQT || r < 0)
-            host_die("weaveset T FROM PAT bars|steps|rhythm|pitch", "");
-        weave_set(t, atoi(w[2]), atoi(w[3]) - 1, r);
-    } else if (!strcmp(cmd, "wvpat")) {             /* wvpat PAT LEN: the WEAVE track's pattern, emptied, LEN sixteenths */
-        int p = atoi(w[1]) - 1, l = n > 2 ? atoi(w[2]) : 16;
-        if (p < 0 || p >= NPATT || (l != 16 && l != 32 && l != 48 && l != 64))
-            host_die("wvpat PAT 16|32|48|64", "");
-        memset(&pats.weave[p], 0, sizeof pats.weave[p]);
-        pats.weave[p].len = (uint8_t)l;
-    } else if (!strcmp(cmd, "wvstep")) {            /* wvstep PAT S TRACKS LEN: a WEAVE step, as REC writes it (TRACKS
-                                                     * 1-8, c = COND, t = THROW, by commas; LEN sixteenths) */
-        int p = atoi(w[1]) - 1, s = atoi(w[2]) - 1;
-        uint32_t m = 0;
-        char b[32], *q;
-        if (n < 5 || p < 0 || p >= NPATT || s < 0 || s >= WV_NSTEP || atoi(w[4]) < 1 || atoi(w[4]) > WV_NSTEP)
-            host_die("wvstep PAT S TRACKS LEN", "");
-        snprintf(b, sizeof b, "%s", w[3]);
-        for (q = strtok(b, ","); q; q = strtok(0, ","))
-            m |= *q == 'c' ? 1u << AUX_BRAIN : *q == 't' ? 1u << AUX_PUNCH
-                 : atoi(q) >= 1 && atoi(q) <= NTRK ? 1u << (atoi(q) - 1) : 0u;
-        if (!m)
-            host_die("no track to weave", w[3]);
-        pats.weave[p].st[s].m0 = (uint8_t)m;
-        pats.weave[p].st[s].m1 = (uint8_t)(m >> 8);
-        pats.weave[p].st[s].len = (uint8_t)atoi(w[4]);
-    } else if (!strcmp(cmd, "weavesel")) {          /* weavesel PAT: the WEAVE track plays PAT */
-        if (n < 2 || atoi(w[1]) < 1 || atoi(w[1]) > NPATT)
-            host_die("weavesel PAT", "");
-        pats.song.weave = (uint8_t)(atoi(w[1]) - 1);
-    } else if (!strcmp(cmd, "weave")) {             /* weave T DST A B RULE: pattern DST = A woven with B */
-        static const char *const RN[NWV] = {"bars", "steps", "rhythm", "pitch"};
-        tpat_t *d = pat_or_die(w[1], w[2]), *a = pat_or_die(w[1], w[3]), *b = pat_or_die(w[1], w[4]);
-        int r = -1;
-        for (k = 0; k < NWV; k++)
-            if (n > 5 && ieq(w[5], RN[k]))
-                r = k;
-        if (r < 0 || d == a || d == b)
-            host_die("weave T DST A B bars|steps|rhythm|pitch (DST another pattern)", "");
-        {
-            int tk = atoi(w[1]) - 1, kd = tk == AUX_PUNCH ? WK_FX : host_kit(tk) ? WK_KIT : WK_MEL;
-            pattern_woven(&pats, d, a, kd, b, kd, r);
-        }
     } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL */
         step_t *st = step_or_die(pat_or_die(w[1], w[2]), w[3]);
         if (n < 5)
@@ -2308,13 +2184,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         load_force = atoi(a);
     else if (!strcmp(cmd, "steps"))
         steps_print(atoi(a), atoi(b));
-    else if (!strcmp(cmd, "weavesteps")) {          /* weavesteps PAT: the WEAVE track's pattern: each step's tracks, length */
-        const wvpat_t *wp = &pats.weave[(atoi(a) - 1) & (NPATT - 1)];
-        printf("  weave pattern %d: %d sixteenths\n", atoi(a), wp->len);
-        for (int s2 = 0; s2 < WV_NSTEP; s2++)
-            if (wv_mask(&wp->st[s2]))
-                printf("    %2d: tracks 0x%03x len %d\n", s2 + 1, (unsigned)wv_mask(&wp->st[s2]), wp->st[s2].len);
-    }
     else if (!strcmp(cmd, "step")) {                /* step T PAT S NOTE [VEL] */
         char e[16] = {0};
         tpat_t *tp = pat_of(atoi(a), atoi(b));
@@ -2351,9 +2220,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         step_set_notes(pat_stw(&pats, tp, s), notes, n, 90);
         pat_stw(&pats, tp, s)->len = (uint8_t)atoi(d);
-    } else if (!strcmp(cmd, "brainkey")) {          /* brainkey NOTE on|off */
-        engine_brain_key(atoi(a), !strcmp(b, "on"));
-        run_ms(1);
     } else if (!strcmp(cmd, "bpm"))
         set_tempo_x10((int)(atof(a) * 10.0 + 0.5));     /* the project's tempo (saved with it), as SELECT turns it */
     else if (!strcmp(cmd, "projnew"))              /* as Setup's NEW PROJECT */

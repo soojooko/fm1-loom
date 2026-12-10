@@ -160,23 +160,9 @@ static int key_sound(int k)
 }
 
 /* ---------------------------------------------------- the engine glue --- */
-static void apply_brain(void)
-{
-    const uint8_t *p = proj.trk[AUX_BRAIN].par;
-    uint16_t route = 0;
-    seq.brain_src = p[TP_E1] % 9u;
-    seq.brain_key = p[TP_E2] % 12u;
-    seq.brain_scale = p[TP_E3] % NBS;
-    seq.brain_link = p[TP_E4] % 9u;
-    for (int t = 0; t < NTRK; t++)
-        if (proj.trk[t].par[TP_BRAIN] % NBM && t + 1 != seq.brain_src)
-            route |= (uint16_t)(1u << t);
-    seq.brain_route = route;
-}
 static void apply_aux(int trk)                   /* (an FX track's values reach its send by engine_set) */
 {
-    if (trk == AUX_BRAIN)
-        apply_brain();
+    (void)trk;
 }
 static void undo_keep(void);
 static void undo_sound(int trk);
@@ -311,8 +297,6 @@ static void set_tp(int trk, int p, int v)
         lane_pool_free(pats.lane, trk);              /* (another player, or an engine without one) */
     if (is_aux(trk))
         apply_aux(trk);
-    if (p == TP_BRAIN)
-        apply_brain();
     cc_out_param(trk, p);
     mark_dirty();
 }
@@ -654,12 +638,11 @@ static void undo_master(void)
         return;
     memcpy(undo.u.master, proj.master, NMS);
 }
-static void undo_arr(void)                        /* before a change to the song or the weave */
+static void undo_arr(void)                        /* before a change to the song */
 {
     if (undo_run(U_ARR, 0, 0, 0, UNDO_RUN_MS))
         return;
     undo.u.a.song = pats.song;
-    memcpy(undo.u.a.weave, pats.weave, sizeof pats.weave);
 }
 /* ---- the Slices page (pages.c slices_on) */
 static void sl_select(int k)                      /* the slice selected (a key's: ui.sl_last after it) */
@@ -796,7 +779,6 @@ static int sl_reset(int k)                        /* HOME + a knob: 0 (why is sa
         return sl_edit(CE_RESET, 0);
     return 1;
 }
-static void weave_apply(int t);
 static void do_undo(int redo)
 {
     char t[24];
@@ -852,7 +834,6 @@ static void do_undo(int redo)
             if (is_aux(tr))
                 apply_aux(tr);
         }
-        apply_brain();
         if (grp_index(ui.page) < 0)              /* (a kit has a page more under ENV: off it, back to the first) */
             ui.page = (uint8_t)grp_page(page_group(ui.page), 0);
         if (undo.n > 1)
@@ -870,10 +851,7 @@ static void do_undo(int redo)
         uint8_t cur[NSEQT];                      /* (each track's chosen pattern is live: it stays) */
         memcpy(cur, pats.song.cur, sizeof cur);
         swap_bytes(&pats.song, &undo.u.a.song, sizeof pats.song);
-        swap_bytes(pats.weave, undo.u.a.weave, sizeof pats.weave);
         memcpy(pats.song.cur, cur, sizeof cur);
-        for (int tr = 0; tr < NSEQT; tr++)
-            weave_apply(tr);
         s_cat(t, "song");
         break;
     }
@@ -1229,81 +1207,12 @@ static void step_length_to(int j)
     say("LENGTH", t + 3);
     mark_dirty();
 }
-/* a jump's value turned: in the order to 1, 5 .. 61 (values 0..3, 10..21; only the beats the pattern has), then
- * forward, back, fwd/back, stay, align, random (4..9) */
-static int jump_turn(int v, int d, int len)
-{
-    enum { NB = NSTEP / 4 };                     /* the knob: the beats 1..64 (those the pattern has), then the moves */
-    int beats = (len + 3) / 4, pos = v < 4 ? v : v >= 10 ? v - 6 : NB + v - 4, n = pos;
-    do
-        n += d;
-    while (n >= beats && n < NB && n >= 0 && n <= NB + 5);
-    if (n < 0 || n > NB + 5)
-        return v;
-    return n < 4 ? n : n < NB ? n + 6 : n - NB + 4;
-}
-/* a step held + ARP: its tricks on the knobs, on every step held: KNOB 1 / 3 the first / second trick (none, then
- * SC_*), KNOB 2 / 4 its value (0..8 = 1..9, 9 = random; the skips: their cycle 1..9 or random, in each of their
- * three modes). The interrupt reads comp then cval as two bytes: the kind goes off before its value changes and on
- * after, so it never pairs a kind with another's value */
 static void hit_said(int r)                      /* hit_put's refusal, said */
 {
     if (r == HIT_NO_LANE)
         say_no("NO LANE LEFT", "clear locks first");
     else if (r == HIT_NO_ROOM)
         say_no("NO ROOM", "too many different hits");
-}
-/* (on a kit step with the sound shown: that sound's tricks, its own; a step without it keeps its own) */
-static void trick_knob(int k, int32_t e)
-{
-    int trk = sel_trk(), d = e > 0 ? 1 : -1, r = HIT_OK;
-    undo_keep();
-    for (int i = 0; i < 16; i++)
-        if (ui.held >> i & 1u) {
-            int sh = step_shown(i), mine = hit_edits(trk, sh);
-            step_t *st = pat_stw(&pats, tpat(trk), sh);
-            hit_t h;
-            uint8_t *kind, *val;
-            int c;
-            if (is_drum(trk) && !mine && !step_empty(st))
-                continue;
-            if (mine)
-                hit_get(trk, cur_pat(trk), sh, ui.dsound % NDRUM, &h);
-            kind = mine ? (k < 2 ? &h.comp : &h.comp2) : k < 2 ? &st->comp : &st->comp2;
-            val = mine ? (k < 2 ? &h.cval : &h.cval2) : k < 2 ? &st->cval : &st->cval2;
-            c = *kind;
-            if (!(k & 1)) {
-                int n = clampi(c + d, SC_NONE, NSC - 1);
-                if (n == c)
-                    continue;
-                *kind = SC_NONE;
-                *val = n ? SC_DEFAULT[n] : 0;
-                *kind = (uint8_t)n;
-            } else if (sc_is_skip(c)) {         /* the cycle and its mode as one turn: 1..9, random, in each mode */
-                int pos = clampi((int)SK_MODE(*val) * 10 + (int)SK_N(*val) + d, 0, 29);
-                uint8_t v = SK_VAL((uint32_t)(pos % 10), (uint32_t)(pos / 10));
-                *kind = SC_NONE;
-                *val = v;
-                *kind = (uint8_t)c;
-            } else if (c == SC_JUMP) {           /* the beats the pattern has (to 1, 5 ..), then the moves */
-                int v = jump_turn(*val, d, tp_len(tpat(trk)));
-                *kind = SC_NONE;
-                *val = (uint8_t)v;
-                *kind = (uint8_t)c;
-            } else if (c) {
-                uint8_t v = (uint8_t)clampi(*val + d, 0, 9);
-                *kind = SC_NONE;
-                *val = v;
-                *kind = (uint8_t)c;
-            } else
-                continue;
-            if (mine && r == HIT_OK)
-                r = hit_put(trk, cur_pat(trk), sh, ui.dsound % NDRUM, &h);
-        }
-    ui.held_used = 1;
-    touch(k);
-    hit_said(r);
-    mark_dirty();
 }
 /* KNOB 4 on a held kit step: the pitch of the sound shown (ui.dsound), semitones from its key's pitch (apart from the
  * key's own pitch and its locks). With other sounds on the step its own (a LANE_TUNE0 lane, only while it differs
@@ -1789,7 +1698,6 @@ static void track_select(int t)
     ui.roll_added = 0;
     ui.nchord = 0;
     ui.held = 0;
-    ui.trickpg = 0;
     ui.lockpg = 0;
     ui.chordmode = 0;
     proj.trk_sel = (uint8_t)t;
@@ -1824,13 +1732,13 @@ static void track_select(int t)
         ui.dsound = 0;
 }
 /* SELECT (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), every other
- * page the tracks that play (T1-T8, the conductor, the weave) */
+ * page the tracks that play (T1-T8) */
 static void track_step(int e)
 {
     static const uint8_t MIXT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
-    static const uint8_t SEQT[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_BRAIN, AUX_WEAVE, AUX_MOD};
+    static const uint8_t SEQT[9] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_MOD};
     const uint8_t *L = ui.page == P_MIX ? MIXT : SEQT;
-    int N = ui.page == P_MIX ? 10 : 11, cur = mod_sel() && ui.page != P_MIX ? AUX_MOD : sel_trk(), i, d = e > 0 ? 1 : -1,
+    int N = ui.page == P_MIX ? 10 : 9, cur = mod_sel() && ui.page != P_MIX ? AUX_MOD : sel_trk(), i, d = e > 0 ? 1 : -1,
         n = e > 0 ? e : -e;
     if (ui.page == P_MOD && mod_sel()) {         /* the MOD page: SELECT through its lanes, then on to the tracks */
         uint8_t ix[NMODL];
@@ -1867,7 +1775,6 @@ static void solo_end(void)
 #define SOLO_TWICE_MS 350u                       /* Mix: a track's key pressed again this soon after a tap: a double tap */
 /* the keys as a keyboard for the selected track (the play pages; Steps with SEQ held or while recording): they
  * play it and set what a step press writes; step record writes the cursor step */
-static void weave_key(int k, int on);           /* (below: the weave) */
 /* a sound page's own button held on its pages (EDIT on Engine...): the keys play (a kit's, not writing steps) */
 static int page_btn_held(int b)
 {
@@ -1877,20 +1784,6 @@ static int tk_take(int k, int trk, int note);   /* (below: the keys on time) */
 static void keyboard_down(int k)
 {
     int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = srec_on();
-    if (trk == AUX_BRAIN) {
-        ui.kmode[k] = KM_BRAIN;
-        ui.knote[k] = (uint8_t)key_note(k);
-        engine_brain_key(key_note(k), 1);
-        chord_remember(key_note(k));
-        if (srec)
-            step_rec_key(key_note(k));
-        return;
-    }
-    if (trk == AUX_WEAVE) {                      /* the WEAVE track: white keys 1-10 weave T1-T8, COND */
-        ui.kmode[k] = KM_WEAVE;
-        weave_key(k, 1);
-        return;
-    }
     if (is_aux(trk))
         trk = inst_trk();                        /* FX tracks: the keys audition the instrument selected last */
     if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !srec && !seq.rec && !seq.rec_wait && !steps_page(ui.page)) {
@@ -1946,7 +1839,6 @@ static int bar_last(void)
 }
 static void ask_end(int yes);
 static void act_save_slot(int slot);
-static void weave_set(int t, int from, int pat, int rule);   /* (below: the weave) */
 static void pattern_octave(int t, int d);          /* (below) */
 /* ---- the keys on time: the 1 kHz tick (app_tick, the timer interrupt, nested in the render) reads them and plays a
  * key's note the moment it goes down, so a late render (the main loop waiting for it: a busy scene) never delays the
@@ -2043,15 +1935,15 @@ static void key_down(int k)
     if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
         return;
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
-        set_tp(AUX_BRAIN, TP_P1, w == NDRUM ? 0 : w + 1);
+        set_tp(AUX_GLFO, TP_P1, w == NDRUM ? 0 : w + 1);
         say("KIT SOUND", w == NDRUM ? "all" : DL_SOUND_NAME[w]);
         return;
     }
     if (p == P_GLFO && b >= 0 && b < NTRK) {     /* the shared LFO: black keys 1-8 the tracks it moves */
         int q = b < 4 ? TP_LX : TP_LX2, bit = 1 << (b & 3);
-        uint8_t v = proj.trk[AUX_BRAIN].par[q];
-        set_tp(AUX_BRAIN, q, (v & 15) ^ bit);
-        say(proj.trk[AUX_BRAIN].par[q] & bit ? "LFO ON" : "LFO OFF", TRACK_NAME[b]);
+        uint8_t v = proj.trk[AUX_GLFO].par[q];
+        set_tp(AUX_GLFO, q, (v & 15) ^ bit);
+        say(proj.trk[AUX_GLFO].par[q] & bit ? "LFO ON" : "LFO OFF", TRACK_NAME[b]);
         return;
     }
     if (p == P_MOD) {                            /* the MOD page: white keys its steps (held: KNOB 4 their value) */
@@ -2070,37 +1962,6 @@ static void key_down(int k)
     }
     if (roll_page()) {                           /* the piano roll (T1-T8): the keys play and write notes */
         roll_key(k);
-        return;
-    }
-    if (steps_page(p) && trk == AUX_WEAVE) {      /* WEAVE's steps: a tap adds the tracks last woven, again clears;
-                                                  * held: black keys 1-10 its tracks, a later white key its end */
-        wvpat_t *wp = &pats.weave[pats.song.weave % NPATT];
-        if (w >= 0 && ui.wv_step >= WV_NSTEP) {
-            ui.kmode[k] = KM_STEP;
-            ui.wv_step = (uint8_t)(ui.bar % NBAR * 16 + w);
-            ui.held_used = 0;
-        } else if (w >= 0) {
-            int s = ui.bar % NBAR * 16 + w, l = s - ui.wv_step + 1;
-            ui.kmode[k] = KM_IDLE;
-            if (l > 0) {
-                undo_arr();
-                wp->st[ui.wv_step].len = (uint8_t)(l > WV_NSTEP ? WV_NSTEP : l);
-                ui.held_used = 1;
-                mark_dirty();
-            }
-        } else if (b >= 0 && b < NSEQT && ui.wv_step < WV_NSTEP) {
-            wv_step_t *st = &wp->st[ui.wv_step];
-            uint32_t m = wv_mask(st) ^ 1u << b;
-            undo_arr();
-            ui.kmode[k] = KM_IDLE;
-            st->m1 = (uint8_t)(m >> 8);
-            st->m0 = (uint8_t)m;
-            if (!st->len)
-                st->len = 4;
-            ui.held_used = 1;
-            say(TRACK_NAME[b], m >> b & 1u ? "added to step" : "removed from step");
-            mark_dirty();
-        }
         return;
     }
     if (steps_page(p)) {                         /* Steps and Bar */
@@ -2211,41 +2072,8 @@ static void key_down(int k)
                                                   * job of their own) */
         return;
     }
-    if (p == P_WEAVE) {                          /* ARP's Weave: black keys the track woven in (again: none), white its pattern */
-        ui.kmode[k] = KM_IDLE;
-        if (b >= 0 && b < NSEQT)
-            weave_set(trk, wv_from(trk) == b + 1 ? 0 : b + 1, -1, -1);
-        else if (w >= 0 && w < NPATT)
-            weave_set(trk, wv_from(trk) ? -1 : trk + 1, w, -1);
-        else
-            return;
-        if (wv_from(trk)) {
-            char t[24];
-            trk_pat(t, wv_from(trk) - 1, wv_pat(trk));
-            say("WOVEN IN", t);
-        } else
-            say("WEAVE OFF", TRACK_NAME[trk]);
-        return;
-    }
     if (p >= P_MASTER) {                         /* (the master pages, Setup: the keys play) */
         keyboard_down(k);
-        return;
-    }
-    if (trk == AUX_BRAIN && p == P_PLAY) {       /* the brain's routing page: black keys toggle the followers */
-        if (b >= 0 && b < NTRK) {
-            ui.kmode[k] = KM_ROUTE;
-            set_tp(b, TP_BRAIN, proj.trk[b].par[TP_BRAIN] ? 0 : 1);
-            say(TRACK_NAME[b], proj.trk[b].par[TP_BRAIN] ? "follows conductor" : "not following");
-        }
-        return;
-    }
-    if (trk == AUX_BRAIN && p == P_SUB) {        /* the Follow page: a black key picks the chords' track (again: off) */
-        if (b >= 0 && b < NTRK) {
-            int src = proj.trk[AUX_BRAIN].par[TP_E1] % 9u == (unsigned)b + 1u ? 0 : b + 1;
-            ui.kmode[k] = KM_ROUTE;
-            set_tp(AUX_BRAIN, TP_E1, src);
-            say("FOLLOW", src ? TRACK_NAME[b] : "off");
-        }
         return;
     }
     if (w >= 0 && kit_edit_steps()) {             /* a kit's EDIT pages: the key shown on the bar's steps. A tap toggles
@@ -2262,7 +2090,6 @@ static void key_down(int k)
         ui.len_key = 0;
         ui.held |= (uint16_t)(1u << w);
         ui.lockpg = (uint8_t)(ui.page + 1);
-        ui.trickpg = 0;
         return;
     }
     keyboard_down(k);
@@ -2281,9 +2108,7 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
-        if (p == P_MOD || p == P_WEAVE)
-            return 0;
-        if (steps_page(p) && trk == AUX_WEAVE)
+        if (p == P_MOD)
             return 0;
         if (steps_page(p) && !roll_page()) {
             if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
@@ -2295,15 +2120,11 @@ static int key_plays(int k, int *tr, int *nt)
             if (b >= 0 || (w >= 0 && mix_kit_hold() >= 0))
                 return 0;
         } else if (p < P_MASTER) {
-            if (trk == AUX_BRAIN && (p == P_PLAY || p == P_SUB))
-                return 0;
             if (w >= 0 && kit_edit_steps())
                 return 0;
         }
     }
     /* keyboard_down */
-    if (trk == AUX_BRAIN || trk == AUX_WEAVE)
-        return 0;
     if (ui.rec_armed && !playing())             /* (step record: the main loop's) */
         return 0;
     if (is_aux(trk))
@@ -2352,23 +2173,6 @@ static void key_up(int k)
             ui.touched = -1;
             break;
         }
-        if (sel_trk() == AUX_WEAVE) {            /* WEAVE's step let go: a tap adds or clears */
-            wvpat_t *wp = &pats.weave[pats.song.weave % NPATT];
-            int s = ui.bar % NBAR * 16 + w;
-            if (s == ui.wv_step && !ui.held_used && plat_ms() - ui.key_t[k] < STEP_TAP_MS) {
-                wv_step_t *st = &wp->st[s];
-                uint32_t m;
-                undo_arr();
-                m = wv_mask(st) ? 0u : (ui.wv_last ? ui.wv_last : 1u);
-                st->m1 = (uint8_t)(m >> 8);
-                st->m0 = (uint8_t)m;
-                st->len = m ? 4 : 0;
-                mark_dirty();
-            }
-            if (s == ui.wv_step)
-                ui.wv_step = 0xFF;
-            break;
-        }
         if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u) && (w == ui.len_key - 1 || w == ui.held_first)) {
             if (!ui.held_used)                   /* a later step let go (or the first) with nothing edited: the
                                                   * first's length to it; else both were edited, as a pair */
@@ -2380,7 +2184,7 @@ static void key_up(int k)
             step_toggle(w);                      /* a tap; a longer hold only looked at the step */
         ui.held &= (uint16_t)~(1u << w);
         if (!ui.held) {                          /* (chord mode stays on past the step's own release) */
-            ui.lockpg = ui.trickpg = 0;
+            ui.lockpg = 0;
             lst.open = 0;                        /* its SEL list is the held step's: let go, and it goes */
         } else
             for (int i = 0; i < 16; i++)
@@ -2391,15 +2195,6 @@ static void key_up(int k)
         ui.touched = -1;
         break;
     }
-    case KM_WEAVE:
-        weave_key(k, 0);
-        break;
-    case KM_BRAIN:
-        engine_brain_key(ui.knote[k], 0);
-        chord_del(ui.knote[k]);
-        if (srec_on())
-            step_rec_key_up();
-        break;
     case KM_SOUND:
         engine_key(trk, ui.knote[k], 0, 0);
         break;
@@ -2461,7 +2256,6 @@ static void page_button(int b)
             if (page_group(ui.page) == (int)i && group_n((int)i) > 1) {
                 page_turn(1);
                 ui.held = 0;
-                ui.trickpg = 0;
                 ui.lockpg = 0;
                 ui.chordmode = 0;
                 return;
@@ -2469,13 +2263,13 @@ static void page_button(int b)
             break;
         }
     if (mod_sel() && (b == B_ENV || b == B_FX || b == B_LFO || b == B_ARP))
-        track_select(ui.last_inst);              /* (as the conductor's: the track played last) */
+        track_select(ui.last_inst);              /* (the track played last) */
     if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX I and FX II are Mix's strips: elsewhere the instrument
                                                        * again) */
         track_select(ui.last_inst);
-    if (is_aux(sel_trk()) && (b == B_ENV || b == B_LFO || (b == B_ARP && sel_trk() == AUX_WEAVE)))
-        track_select(ui.last_inst);              /* (the conductor, WEAVE have no such page: the track
-                                                  * played last, as Mix's FX strips do; each track's weave is its ARP's) */
+    if (is_aux(sel_trk()) && (b == B_ENV || b == B_LFO || b == B_ARP))
+        track_select(ui.last_inst);              /* (the shared LFO's slot has no such page: the track
+                                                  * played last, as Mix's FX strips do) */
     if ((b == B_ENV || b == B_LFO || b == B_FX) && is_midi(sel_trk()))
         say_no(b == B_ENV ? "NO ENVELOPE" : b == B_LFO ? "NO LFO" : "NO FX", "on a MIDI track");
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
@@ -2488,7 +2282,6 @@ static void page_button(int b)
                 ui.glo_pg = ui.page;
             ui.touched = -1;
             ui.held = 0;
-            ui.trickpg = 0;
             ui.lockpg = 0;
             ui.chordmode = 0;
             return;
@@ -2610,12 +2403,11 @@ static void button_up(int b)
             pattern_octave(sel_trk(), d);           /* SEQ held: the pattern's notes an octave down or up */
             break;
         }
-        if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
+        if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) ||
             ui.page == P_MOD) {
             ui.bar_cut = 0xFF;                   /* (a bar pressed for is the one chosen: track_select) */
             ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(&pats.mod[mod_pat_now()]) - 1) / 16 :
-                                   ui.page == P_WEAVE ? NBAR - 1 : bar_last());   /* (SEQ held: the keyboard's octave, below; Weave:
-                                                                  * the bar its rows show) */
+                                   bar_last());   /* (SEQ held: the keyboard's octave, below) */
             num_s((uint32_t)ui.bar + 1u, t);
             say("BAR", t);
             break;
@@ -2898,21 +2690,6 @@ static void steps_knob(int k, int32_t e)
 {
     int trk = sel_trk();
     tpat_t *tp = tpat(trk);
-    if (trk == AUX_WEAVE) {                      /* WEAVE: KNOB 1 the scene's pattern, KNOB 2 its length (held: the step's) */
-        song_t *sc = &pats.song;
-        wvpat_t *wp = &pats.weave[sc->weave % NPATT];
-        int d = e > 0 ? 1 : -1;
-        undo_arr();
-        if (k == 0) {
-            sc->weave = (uint8_t)clampi(sc->weave % NPATT + d, 0, NPATT - 1);
-        } else if (k == 1 && ui.wv_step < WV_NSTEP && wv_mask(&wp->st[ui.wv_step])) {
-            wp->st[ui.wv_step].len = (uint8_t)clampi(wp->st[ui.wv_step].len + d, 1, wp->len);
-            ui.held_used = 1;
-        } else if (k == 1)
-            wp->len = (uint8_t)clampi(wp->len + d * 16, 16, WV_NSTEP);
-        mark_dirty();
-        return;
-    }
     if (!is_seqt(trk))
         return;
     if (k == 0) {
@@ -2947,15 +2724,15 @@ static void bar_knob(int k, int32_t e)
         tp->shape = (uint8_t)clampi(tp->shape + e, 0, 100);
     mark_dirty();
 }
-static void glfo_knob(int k, int32_t e)          /* the shared LFO's knobs (synth.h: the conductor's LFO slots) */
+static void glfo_knob(int k, int32_t e)          /* the shared LFO's knobs (synth.h: AUX_GLFO's LFO slots) */
 {
     static const uint8_t P[4] = {TP_LTYPE, TP_LSPEED, TP_LAMT, TP_LDEST};
     static const uint8_t HI[4] = {NGS, 127, 127, NGD - 1};
-    const uint8_t *g = proj.trk[AUX_BRAIN].par;
+    const uint8_t *g = proj.trk[AUX_GLFO].par;
     int d = k == 1 || k == 2 ? (int)e : (e > 0 ? 1 : -1);   /* (e: knob() accelerated it) */
     if (k < 0 || k > 3)
         return;
-    set_tp(AUX_BRAIN, P[k], clampi(g[P[k]] + d, 0, HI[k]));
+    set_tp(AUX_GLFO, P[k], clampi(g[P[k]] + d, 0, HI[k]));
 }
 /* a master value set by hand: its undo step, the engine, its CC (fx.h MS_*) */
 static void master_to(int m, int v)
@@ -3154,10 +2931,6 @@ static void aux_knob(int trk, int k, int32_t e)
     int p = tp_page_param(ui.page, k, trk), hi = 127;
     if (p < 0)
         return;
-    if (trk == AUX_BRAIN)
-        hi = p == TP_E2 ? 11 : p == TP_E3 ? NBS - 1 : p == TP_BSNAP ? 1 : 8;   /* key, scale, snap; link and FOLLOW: off, T1-T8 */
-    else if (trk == AUX_WEAVE)
-        hi = 1;
     set_tp(trk, p, clampi(par[p] + e, 0, hi));
 }
 /* ---------------------------------------------------------- the MOD track --- */
@@ -3498,7 +3271,7 @@ static int knob_reset(int k)
     } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3) {
         const int m = mst_m(pg, k);
         master_to(m, project_master_def(m));
-    } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX && pg != P_WEAVE &&
+    } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX &&
                                  (!is_aux(trk) || pg == P_MIX))) {   /* a track's parameter (as knob_do finds it) */
         if (pg == P_SENDS)
             trk = inst_trk();
@@ -3525,7 +3298,7 @@ static void knob_do(int k, int32_t e)
         knob_clear(k);
         return;
     }
-    if (home_held() && !lst.open && !ui.ask && !ui.lockpg && !ui.trickpg && !(steps_page(ui.page) && ui.held) &&
+    if (home_held() && !lst.open && !ui.ask && !ui.lockpg && !(steps_page(ui.page) && ui.held) &&
         knob_reset(k))                           /* HOME held: the knob's default (not a held step's: SEL clears) */
         return;
     if (rec_settings()) {
@@ -3534,10 +3307,6 @@ static void knob_do(int k, int32_t e)
     }
     if (ui.lockpg) {
         lock_knob(k, e);
-        return;
-    }
-    if (ui.trickpg) {
-        trick_knob(k, e);
         return;
     }
     if (steps_page(ui.page) && ui.held) {
@@ -3568,15 +3337,6 @@ static void knob_do(int k, int32_t e)
         return;
     }
     switch (ui.page) {
-    case P_WEAVE:
-        weave_set(trk, k == 0 ? clampi(wv_from(trk) + (e > 0 ? 1 : -1), 0, NSEQT) : -1,
-                  k == 1 ? clampi(wv_pat(trk) + (e > 0 ? 1 : -1), 0, NPATT - 1) : -1,
-                  k == 2 ? clampi(wv_rule(trk) + (e > 0 ? 1 : -1), 0, NWV - 1) : -1);
-        if (k == 3 && wv_from(trk)) {            /* PLAYS: always, or only on the WEAVE track */
-            proj.trk[trk].rsv[3] = (uint8_t)((proj.trk[trk].rsv[3] & ~1u) | (e > 0));
-            weave_set(trk, -1, -1, -1);          /* (applied, marked unsaved) */
-        }
-        return;
     case P_ARRANGE:                              /* HOME: nothing yet, but held + KNOB 1 the tempo's tenths */
         if (k == 0 && home_held())
             set_tempo_x10((int)proj.tempo_x10 + (int)e);
@@ -3701,8 +3461,6 @@ static void presets(int32_t e)
             set_tp(trk, q, (par[q] + d + n) % n);
             say("FILTER", tp_info_par(q, par)->names[par[q] % n]);
         }
-        break;
-    case P_WEAVE:
         break;
     case P_MOD: {                                /* the lane picked: its next shape (round: step, linear, ease in,
                                                   * ease out, smooth) */
@@ -3835,13 +3593,6 @@ static void list_move(int d)
     lst.sel = (uint8_t)t;
     list_scroll(0);
     list_mark();
-}
-static int list_follow_trk(void)
-{
-    const char *nm = lst.row[lst.sel].name;
-    if (nm[0] == 'T' && nm[1] >= '1' && nm[1] <= '8' && nm[2] == ' ')
-        return nm[1] - '1';
-    return sel_trk();
 }
 static void list_change_do(int32_t e)
 {
@@ -4039,11 +3790,6 @@ static void list_change_do(int32_t e)
         case A_MIDI_CC: {                        /* a MIDI track's knob's CC, 0..119 ("KNOB 3 CC") */
             int k = lst.row[lst.sel].name[5] - '1', p = midi_cc_par(k & 7);
             set_tp(sel_trk(), p, clampi(proj.trk[sel_trk()].par[p] + (int)accel(EN_ALGO, e), 0, NMIDI_CC - 1));
-            break;
-        }
-        case A_FOLLOW: {
-            int t = list_follow_trk();
-            set_tp(t, TP_BRAIN, (proj.trk[t].par[TP_BRAIN] % NBM + d + NBM) % NBM);
             break;
         }
         case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: {   /* the master out page's list */
@@ -4249,71 +3995,6 @@ static void act_rotate(int d)
             }
         }
     mark_dirty();
-}
-/* a track's weave into the sequencer (pages.c wv_*), and a change to it: -1 leaves a value as it is */
-static void weave_apply(int t)
-{
-    if (t < 0 || t >= NSEQT)
-        return;
-    seq.wv_pat[t] = (uint8_t)wv_pat(t);
-    seq.wv_rule[t] = (uint8_t)wv_rule(t);
-    seq.wv_from[t] = (uint8_t)wv_from(t);
-    if (wv_from(t) && !wv_cued(t))               /* PLAYS always: it weaves once set up */
-        seq.wv_always |= (uint16_t)(1u << t);
-    else
-        seq.wv_always &= (uint16_t)~(1u << t);
-}
-/* the WEAVE track's keys: a white key 1-10 weaves its track while held, or (latch) on with a tap, off with the next */
-static void weave_key(int k, int on)
-{
-    int w = ordinal(WHITE_K, 16, k);
-    uint16_t m;
-    if (w < 0 || w >= NSEQT)
-        return;
-    m = (uint16_t)(1u << w);
-    if (on)
-        ui.wv_last = m;                          /* (what a tapped WEAVE step takes) */
-    if (proj.trk[AUX_WEAVE].par[TP_E1]) {
-        if (on)
-            ui.wv_latched ^= m;
-    } else if (on)
-        ui.wv_held |= m;
-    else
-        ui.wv_held &= (uint16_t)~m;
-    seq.wv_live = (uint16_t)(ui.wv_held | ui.wv_latched);
-    if (on && !wv_from(w))
-        say_no(TRACK_NAME[w], "set Weave on the ARP page");
-}
-static void weave_set(int t, int from, int pat, int rule)
-{
-    if (t < 0 || t >= NSEQT)
-        return;
-    if (from >= 0)
-        proj.trk[t].rsv[0] = (uint8_t)from;
-    if (pat >= 0)
-        proj.trk[t].rsv[1] = (uint8_t)pat;
-    if (rule >= 0)
-        proj.trk[t].rsv[2] = (uint8_t)rule;
-    weave_apply(t);
-    mark_dirty();
-}
-/* SEL on Weave: KEEP AS PATTERN, the weave written whole into the track's first empty pattern */
-static void act_keep_weave(void)
-{
-    int trk = sel_trk(), f = wv_from(trk), to = pat_first_empty(trk);
-    char t[8];
-    if (!f)
-        return;
-    if (to < 0) {
-        say_no("NO EMPTY PATTERN", "clear one first");
-        return;
-    }
-    undo_pat(trk, to, UNDO_RUN_MS);
-    pattern_woven(&pats, &pats.pat[trk][to], tpat(trk), wv_kind(trk), &pats.pat[f - 1][wv_pat(trk)], wv_kind(f - 1),
-                  wv_rule(trk));   /* (straight into the empty pattern: neither of the two it weaves) */
-    mark_dirty();
-    num_s((uint32_t)to + 1u, s_cat(t, "P"));
-    say("KEPT AS", t);
 }
 /* COPY TO EMPTY: the pattern shown, with its locks, motion and loop, into the track's first empty pattern, which the
  * scene then plays (at the next bar while playing, as KNOB 1's pick): a variation to edit, the original kept. The
@@ -4776,16 +4457,12 @@ static void after_load(void)
 {
     bt_keep(bt.want);                            /* (Bluetooth stays as it is, whichever project) */
     project_apply();
-    apply_brain();
-    for (int t = 0; t < NSEQT; t++)
-        weave_apply(t);
     engine_tempo(proj.tempo_x10);
     engine_groove();
     undo.valid = 0;
     for (int q = 0; q < NQUART; q++)
         pat_held[q] = 0;
     ui.held = 0;
-    ui.trickpg = 0;
     ui.lockpg = 0;
     ui.chordmode = 0;
     ui.bar = 0;
@@ -5079,14 +4756,6 @@ static void action_run(int a)
         say("LEARN", "turn a knob on any page");
         break;
     case A_CLEAR_NOTES:
-        if (sel_trk() == AUX_WEAVE) {            /* WEAVE: its pattern, empty */
-            wvpat_t *wp = &pats.weave[pats.song.weave % NPATT];
-            undo_arr();
-            memset(wp->st, 0, sizeof wp->st);
-            mark_dirty();
-            say("CLEARED", "weaves");
-            break;
-        }
         act_clear_notes();
         say("CLEARED", "notes");
         break;
@@ -5106,7 +4775,6 @@ static void action_run(int a)
     case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
     case A_PASTE_BAR: case A_PASTE_STEP: case A_PASTE_LOCKS: act_paste(a == A_PASTE_LOCKS); break;
-    case A_WEAVE: act_keep_weave(); break;
     case A_ROT_FWD: act_rotate(1); say("ROTATED", "forward"); break;
     case A_CLEAR:
         action_run(ui.pick_clear % 3u == 0 ? A_CLEAR_NOTES : ui.pick_clear % 3u == 1 ? A_CLEAR_LOCKS : A_CLEAR_BOTH);
@@ -5159,8 +4827,6 @@ static void action_run(int a)
             preset_apply(sel_trk(), f);
             ui.preset_i = (uint16_t)f;
         }
-        if (ui.pick_engine == EG_SLICE)          /* its notes pick slices: the conductor's chords would move them */
-            set_tp(sel_trk(), TP_BRAIN, 0);
         say("ENGINE", EG_NAME[ui.pick_engine % NENGINE]);
         break;
     }
@@ -5194,7 +4860,7 @@ static void action_run(int a)
         mark_dirty();
         say("RESET", EG_NAME[proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE]);
         break;
-    case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
+    case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
     case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_AT_END: case A_GROOVE_TYPE:
     case A_SCALE: case A_AUTOSAVE: case A_CLICK: case A_REC_MODE:
     case A_MIDI_OUT: case A_MIDI_CH: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
@@ -5338,7 +5004,6 @@ static void held_page_turn(int b, int d)
     if (group_n(page_group(ui.page)) > 1)
         page_turn(d);
     ui.held = 0;
-    ui.trickpg = 0;
     ui.lockpg = 0;
     ui.chordmode = 0;
 }
@@ -5369,17 +5034,8 @@ static void input(void)
                 continue;
             }
 
-            if (ui.held && steps_page(ui.page) && i == B_ARP && is_seqt(sel_trk())) {   /* the held steps' tricks */
-                ui.trickpg = 1;
-                ui.lockpg = 0;
-                ui.held_used = 1;
-                ui.touched = -1;
-                ui.btn_used |= m;
-                continue;
-            }
             if (ui.held && steps_page(ui.page) && (i == B_EDIT || i == B_ENV || i == B_FX || i == B_LFO) &&
                 !is_aux(sel_trk())) {
-                ui.trickpg = 0;
                 if (ui.lockpg && PAGE_BTN[page_group(ui.lockpg - 1)].btn == (int)i)
                     lock_pend = (uint8_t)(i + 1u);   /* (its module already open: its next page, on the release) */
                 else
@@ -5577,7 +5233,7 @@ static void leds(void)
             }
             k |= ui.keys;
         } else if (ui.page == P_GLFO) {          /* the shared LFO: the tracks it moves, the kit sound (12: all) */
-            int ks = proj.trk[AUX_BRAIN].par[TP_P1];
+            int ks = proj.trk[AUX_GLFO].par[TP_P1];
             for (i = 0; i < NTRK; i++)
                 if (glfo_route() >> i & 1u)
                     k |= 1u << BLACK_K[i];
@@ -5604,22 +5260,7 @@ static void leds(void)
             k |= ui.keys;                         /* (white keys: play, same as every other page) */
         } else {
             k |= ui.keys;
-            if (trk == AUX_BRAIN) {               /* the conductor: the key its degree stands for (pressing it sets
-                                                  * this degree), the same note in other octaves at the mid level */
-                int r = seq_brain_root(&seq);
-                for (i = 0; i < 27; i++) {
-                    int d = key_note((int)i) - r;
-                    if (!d)
-                        k |= 1u << i;
-                    else if (d % 12 == 0)
-                        mid |= 1u << i;
-                }
-            }
         }
-        if (sel_trk() == AUX_WEAVE && !steps_page(ui.page))   /* the tracks weaving: their keys */
-            for (i = 0; i < NSEQT; i++)
-                if ((seq.wv_live | seq.wv_rec) >> i & 1u)
-                    k |= 1u << WHITE_K[i];
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
     plat_lights_mid(0, mid & ~k);
@@ -5645,12 +5286,8 @@ void ui_init(void)
     ui.roll_note = 66;                           /* (F#4: the rows C4 to C5) */
     ui.rem[0] = 60;
     ui.nrem = 1;
-    ui.wv_step = 0xFF;
     ui.act_t = plat_ms();
-    for (int t = 0; t < NSEQT; t++)
-        weave_apply(t);
     ui.last_inst = (uint8_t)(is_aux(sel_trk()) ? 0 : sel_trk());
-    apply_brain();
     engine_tempo(proj.tempo_x10);
     engine_groove();
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
@@ -5732,7 +5369,7 @@ void ui_frame(void)
         seq.crop_dirty = 0;
         mark_dirty();
     }
-    seq.rec_target = (uint8_t)(sel_trk() == AUX_BRAIN ? AUX_BRAIN : inst_trk());   /* where live recording writes */
+    seq.rec_target = (uint8_t)inst_trk();   /* where live recording writes */
     seq.rec_auto = (uint8_t)(rec_mode() == 0);
     seq.rec_replace = (uint8_t)(rec_mode() == 2);
     seq.rec_extend = (uint8_t)(rec_mode() == 3);
@@ -5744,10 +5381,6 @@ void ui_frame(void)
     if (seq_alt())
         ui.btn_used |= 1u << B_SEQ;              /* (the other knobs seen: letting go turns no page) */
     ink_follow();
-    if (ui.wv_latched && !proj.trk[AUX_WEAVE].par[TP_E1]) {   /* latch off: the latched weaves end */
-        ui.wv_latched = 0;
-        seq.wv_live = ui.wv_held;
-    }
     autosave();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
     draw_header();

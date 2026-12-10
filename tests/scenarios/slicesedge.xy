@@ -14,7 +14,6 @@ param 3 1 17
 param 3 2 3
 param 3 3 64
 param 3 4 127
-param 3 brain 0
 tap EDIT
 # a lock of custom, and an LFO on everything the engine has: no page
 expect pages 3
@@ -118,7 +117,6 @@ expect page Sub
 param 3 0 7
 param 3 1 17
 param 3 2 4
-param 3 brain 0
 wait 20
 tap EDIT
 tap EDIT
@@ -140,10 +138,10 @@ turn SELECT 1
 expect trk 3
 tap EDIT
 expect page Slices
-turn SELECT 6
+turn SELECT 1
 wait 20
 expect page Engine
-turn SELECT -6
+turn SELECT -1
 expect trk 3
 tap EDIT
 expect page Slices
@@ -155,7 +153,6 @@ expect page Engine
 param 3 0 7
 param 3 1 17
 param 3 2 4
-param 3 brain 0
 # ---- zoom: one detent of START each time, of 16384 samples (1/128 of the picture): 128, 64, 32, 16, 8
 tap EDIT
 turn K1 2

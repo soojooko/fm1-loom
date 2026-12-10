@@ -49,12 +49,10 @@ knob 1 send2 12
 preset 2 round_sub knit
 # (the song was written before a bass preset sat an octave down)
 param 2 oct 2
-knob 2 brain no
 knob 2 porta 30
 knob 2 level 102
 # T3 organ "reed combo": the stabs, short
 preset 3 combo bellows
-knob 3 brain no
 knob 3 d 62
 knob 3 s 40
 knob 3 r 24
@@ -76,7 +74,6 @@ knob 4 ldest filter
 knob 4 ctype tilt
 knob 4 camt 70
 knob 4 ctone 100
-knob 4 brain no
 knob 4 level 101
 knob 4 send1 36
 knob 4 send2 30
@@ -87,16 +84,13 @@ knob 5 e1 u2
 knob 5 e4 127
 knob 5 ftype hp12
 knob 5 cut 84
-knob 5 brain no
 knob 5 level 101
 # T6 voile "voile choir": the pad, back
 preset 6 ooh_choir voile
-knob 6 brain no
 knob 6 level 89
 knob 6 send2 40
 # T7 voile "doo wop": the answer at each bar's end
 preset 7 vocal_chop voile
-knob 7 brain no
 knob 7 level 75
 knob 7 send1 40
 knob 7 send2 30
@@ -163,12 +157,6 @@ notes 2 1 55 1 100 G1
 notes 2 1 59 1 100 F1
 notes 2 1 60 1 105 G1
 notes 2 1 63 1 95 B1
-trick 2 1 12 porta 3
-trick 2 1 28 porta 3
-trick 2 1 44 porta 3
-trick 2 1 60 porta 3
-trick 2 1 4 porta 2
-trick 2 1 20 porta 2
 # P2 the breakdown: held roots
 pat 2 2 64 1 50 50
 notes 2 2 1 15 100 C2
@@ -225,7 +213,6 @@ notes 4 2 12 0 100 63
 notes 4 2 14 0 110 66
 notes 4 2 15 0 100 67
 notes 4 2 16 0 100 66
-trick 4 2 16 multiply 2
 notes 4 2 17 0 115 53
 notes 4 2 18 0 100 54
 notes 4 2 19 0 110 55
@@ -239,7 +226,6 @@ notes 4 2 28 0 100 66
 notes 4 2 30 0 110 67
 notes 4 2 31 0 100 68
 notes 4 2 32 0 100 68
-trick 4 2 32 multiply 3
 lock 4 2 6 e3 67
 lock 4 2 7 e3 67
 lock 4 2 11 e3 61

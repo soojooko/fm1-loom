@@ -2,16 +2,53 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-09; read this first, it overrides older notes below)
+## Where things stand (2026-12-10; read this first, it overrides older notes below)
 
-- **Latest version: 0.22, built and packaged (identity FM-1_10002200; installer `app/build/site`, way back `app/build/site-0.21`; all tests pass, 3 skipped lines: no node / emcc; update-path tests also run on the package), NOT yet flashed or committed** = 0.21 plus "the cleanup" (next section). 0.21 (START per page + the white toast, then loop as a START option) was flashed ("It works well") and committed on `play-start` as e3ae0f9, pushed to `origin`. 0.19 was flashed earlier. Branch **`play-start`** (off `rec-switch`; further pushes need the user's say-so). Nothing is merged into `main` (every feature branch since 0.3 builds on the one before).
-- **Next version: 0.23.** Installer `app/build/site` holds 0.22: copy it to `app/build/site-0.22` before packaging 0.23 (`site-0.21`, `site-0.20` and `site-0.19` are the way back; older ones: `site-0.5` .. `site-0.18`).
-- The accessibility pass is paused.
-- Work in this folder itself, not a git worktree: the build tools in `base/.toolchain/` are git-ignored and would be missing there.
-- Saved projects are **format 40** (older notes below that say 39 are out of date).
-- Sizes on 0.22: image 564,692 of 597,948 B (**33,256 B free**); RAM free 2,696 B of which 1,656 must stay (1,040 B spare). Resource region 81,860 B. (0.21: image 588,856 B, RAM free 1,728 B.)
-- To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected, the installer is complete).
-- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them (it happened once, 2026-12-09; harmless that time).
+- **Next task: MOD as a row on the song** (see the section right below this one).
+- **Latest version: 0.23, built and packaged (identity FM-1_10002300; installer `app/build/site`, way back `app/build/site-0.22`). The user flashed it (2026-12-10): "Everything else seems fine", a saved song persisted over a power cycle. Committed on `play-start` (2026-12-10), not pushed.** 0.22 (the first cleanup) is committed on `play-start` as b9394a6 (pushed? no: only e3ae0f9 and earlier were pushed; further pushes need the user's say-so). Branch **`play-start`** (off `rec-switch`). Nothing is merged into `main`.
+- **Next version: 0.24.** Copy `app/build/site` to `app/build/site-0.23` before packaging it (`site-0.22`, `site-0.21`, `site-0.20`, `site-0.19` are the way back; older: `site-0.5` .. `site-0.18`).
+- **Saved projects are now format 41; only format 41 loads** (an older project loads as defaults, the "OLD FORMAT" toast; the user agreed: nothing on the FM-1 needed to carry over). User sound presets and kits are unaffected (their layout kept: see TP_SPARE below).
+- Sizes on 0.23: image 540,112 of 597,948 B (**57,836 B free**); RAM free 38,544 B of which 1,656 must stay (**36,888 B spare**). Resource region 81,892 B. (0.22: image 564,692 B, RAM free 2,696 B.) Tests: all passed, 3 skipped lines (no node / emcc); update-path tests also run on the package.
+- The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
+- To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected).
+- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them.
+
+## NEXT: MOD as a row on the song (the user, 2026-12-10; mock-ups made, nothing built)
+
+**Why (the user):** keep patterns short (a 1-2 bar bassline repeating) and sweep a setting across all the repeats, plus sweeps in intros / outros. Today a single MOD pattern (`song.mod`, chosen with KNOB 1 on the Lanes page) loops under the whole song: "useless" to them. Make MOD a song track with blocks on the timeline, or scrap it; they chose the row. A second MOD row maybe later, once the first works.
+
+**The user's spec for the screen**
+- The MOD row is **sticky at the bottom, always visible**. Tracks scroll above it.
+- **Do not shrink the rows.** Fatter is welcome.
+- **The user picked layout B: T1-T6 + MOD, 18 px rows, 15 px block names** (`app/build/mock_modrow/modrow.png`, middle row; real simulator rendering. `patch.py` there patches a throwaway copy in `proj/` and is a starting point for `draw_song`; the MOD blocks and knob values in it are made up. `MOCK_VIS=6` is B.)
+- **The tracks and MOD are two separate areas** (so that, from MOD, the track you were lining up with stays on screen):
+  - Plain SELECT walks T1-T8 only and scrolls them (edge scrolling: only when the cursor would leave the rows). **It never goes on from T8 to MOD** (this replaces the first spec, where it did).
+  - **SEQ held + SELECT** switches the cursor between the tracks and MOD; it is the only way out of MOD. The tracks keep their scroll position, and the cursor its bar.
+  - The user wrote "SEQ" for going in and "SEL" for coming out: read as a typo, SEQ both ways. They were told this.
+  - Claude's suggestions, not yet confirmed: SEQ + turn right = to MOD, left = back (not a flip on every click); back goes to the track it came from; while on MOD, plain SELECT scrolls the tracks above without leaving MOD.
+  - Building it: SEQ + SELECT does nothing special on the song today (SEQ held: ALGO 4 bars, KNOB 1 START, KNOB 2 LOOP); releasing SEQ after the turn must not flip the page. A later second MOD row would be walked with plain SELECT while in the MOD area.
+
+**Claude's proposals, put to the user and not objected to, but not explicitly confirmed**
+- MOD blocks are placed like the others (PATTERN, BARS, MOVE); a block starts its pattern from its step 1; where there is no MOD block the settings sit at their knob values.
+- Recording: cursor on a MOD block + REC loops the block; go to any track's sound page and turn the real knob; it is written into that MOD pattern, the lane added by itself (no LEARN). While recording this way, knobs do not write locks into the track's own pattern. (Today: LEARN, then KNOB 4 on Lanes while REC is held: the user was not told this is wanted.)
+
+**Facts for building it**
+- A MOD pattern is up to 256 steps (`MOD_STEPS`, 16 bars); 8 patterns; lanes come from the shared pool (`NLANE` 96; one lane per 64 steps of one setting).
+- Only MOD can automate FX I / FX II and the master settings (they have no patterns). `mod_target_ok` in `app/pages.c`.
+- `song_t` (`app/seq/pattern.h`) has rows T1-T8 only (`grid[NROWS]`); `rsv[128]` is fully used by Steps' loops (`steps_loop_at`). A 9th row needs 64 B more, so **format 42**; the user has a saved test song on the FM-1: ask whether it must carry over.
+- Code: `draw_song` (`app/pages.c`), `song_row` / `track_select` (`app/ui.c`; SELECT on the song stops at T8 today), `mod_want` / `mod_tick` (`app/seq/seq.c`), `mod_knob` / `mod_learned` (`app/ui.c`), the header's "MD", `ink_follow` (MOD's own colour, `theme->aux`).
+- Open questions to settle with the user: does a MOD block past the last note block lengthen the song (`song_len` counts T1-T8)?; what plays while there are no MOD blocks (suggest: nothing, or the chosen pattern as tracks do on an empty song); what happens to the Lanes page's KNOB 1 PATTERN (suggest: it edits the pattern of the block at the cursor, as the roll does).
+
+## The second cleanup: tricks, COND, THROW, WEAVE gone (the user, 2026-12-09/10; version 0.23, branch `play-start`)
+
+The user's decisions: remove ALL step tricks, the conductor track (COND), the THROW slot and the WEAVE track (they never use them); keep MOD (automation lanes, LEARN, REC on Lanes) and the FX I / FX II tracks; "start fresh" for old projects (no migration).
+- **Data model (format 41):** `pattern.h`: `NTRK 8`, `enum { AUX_GLFO = NTRK, AUX_FX1, AUX_FX2, NALLTRK }` (**NALLTRK 11**; AUX_GLFO is no track: its parameter array holds the shared LFO's knobs, the conductor's old slot), `NSEQT = NTRK` (8), `AUX_MOD = NALLTRK`. `step_t` is **8 bytes** (note[4], vel, len, nudge, cond), `page_t` 512 B, `NPAGE = NSEQT * NPATT` = 64 pages (RAM saving about 28 KB), `hit_t` is just `cond`, `song_t` has no weave and 8 rows (`NROWS NTRK`) with `rsv[128]`, `patterns_t` has no weave / spare, `PAT_SAVE = sizeof(patterns_t)`. Track numbers in scripts (1-based): T1-T8 1-8, FX I 10, FX II 11, MOD 12 (9 is the LFO slot, never selected).
+- **Sequencer:** no step components (pulse, hold, ratchet, velocity, ramps, random, glide, bend, tonality, jump, skips, flam), no conductor (`brain_*`, FOLLOW, `TP_BRAIN`), no weave, no throws (0.22). The maestro's harmonic field is fixed C major (`MAJOR_MASK`). `step_note` is a clamp. Tartan lost its "in key" / "conductor" chords (`TT_NCHORD 16`). Pump sources: 0-7 tracks, 8 metronome (`DUCK_METRO`), 9 kicks (`DUCK_KICK`).
+- **`TP_SPARE`** (synth.h) is the old `TP_BRAIN` slot kept as an unused parameter, so the TP_ layout, user presets and kits stay compatible.
+- **UI:** SELECT walks T1-T8 then MOD (Mix: T1-T8, FX I, FX II); ARP's pages are Players, Players 2, Hold (arp / random only); the FX button on a MIDI track toasts "NO FX". `project.c` loads format 41 only (settings and patterns streams); the old migrations, scenes, `migrate_old`, `pages_from_old`, `song_from_scenes`, `groove_one` are gone (the old `fx_old` / `old_*` helpers stay: the preset and kit loaders use some).
+- **Not done (dead code that could go):** the step-grid UI (`steps_page` on non-roll tracks: `draw_steps`, held steps, the lock editor, chord mode, step record `srec`, `hit_*` editing, `host_grid`), reachable only through the simulator's `grid 1`; large type's `LARGE` branches; `drum()`'s short_gate / long_tail parameters; `perf_t`'s hp / long_tail. About 32 scenarios still use `grid 1`.
+- **Tests changed:** `seq_test.c` (conductor, weave, tricks tests gone), `synth_test.c` (tartan conductor chords, pump sources), `tests/slices_keys.py` / `slices_picture.py` (no conductor), `lane_loops_test.py`, scenarios deleted: brain, harmony, weavelabel, weavepage, weavetrack, migrate, migrate36, migrate37, migrate39, migrate40, liverec, jump, ticks, melcells, hits, migrate17, punch; many converted (track numbers, `brain` lines); the DSP fingerprint reference was refreshed (only tartan changed: the harness's out-of-range chord clamps to a different chord).
+- Method that worked: a Python edit script per file written to `app/build/clean1/` (write it with the Write tool, not a shell heredoc), the compiler / `tests/host/seq_test.sh` / `app/build/clean1/rerun.sh NAME..` (rebuilds the host and runs named scenarios).
 
 ## The cleanup (the user, 2026-12-09; version 0.22, branch `play-start`)
 

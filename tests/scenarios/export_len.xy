@@ -19,9 +19,6 @@ pat 2 3 48
 notes 2 3 40 4 100 C3
 hits 1 4 1 x...x...x...x...
 pat 1 4 16
-pat 9 4 16 4
-notes 9 4 1 4 100 C3
-notes 9 4 9 4 100 F3
 block 1 1 8 1
 block 6 1 8 1
 projsave 1

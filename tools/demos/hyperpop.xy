@@ -68,7 +68,6 @@ knob 2 ctype drive
 knob 2 camt 96
 knob 2 ctone 116
 knob 2 cmix 127
-knob 2 brain no
 knob 2 level 97
 # T3 brocade "sequin": seven saws spread wide, played high, through its own drive, pumped by the kick
 preset 3 knit_pluck knit
@@ -81,7 +80,6 @@ knob 3 res 20
 knob 3 ltype pump
 knob 3 lspeed track_1
 knob 3 lamt 100
-knob 3 brain no
 knob 3 level 82
 knob 3 send1 20
 knob 3 send2 22
@@ -96,13 +94,11 @@ knob 4 ctype crush
 knob 4 camt 46
 knob 4 ctone 96
 knob 4 cmix 80
-knob 4 brain no
 knob 4 level 95
 knob 4 send1 34
 knob 4 send2 22
 # T5 gingham "picnic", the circuit-bent toy, through the arp
 preset 5 chip_lead jacquard
-knob 5 brain no
 knob 5 player arp
 knob 5 p1 1/16
 knob 5 p2 up
@@ -114,13 +110,11 @@ knob 5 level 97
 knob 5 send1 40
 # T6 rayon "glass bell": sparkles
 preset 6 glass_bell rayon
-knob 6 brain no
 knob 6 level 84
 knob 6 send1 50
 knob 6 send2 40
 # T7 voile "sheer lead": the sung topline, bright
 preset 7 vocal_lead voile
-knob 7 brain no
 knob 7 e2 95
 knob 7 e3 115
 knob 7 cut 120
@@ -153,8 +147,6 @@ hits 1 1 2 ....x.......x...
 hits 1 1 3 x.x.x.x.x.x.xox.
 hits 1 1 4 ..............x.
 hits 1 1 11 ...x.......o..x.
-trick 1 1 12 multiply 3
-trick 1 1 15 multiply 4
 # P2 drop 2: busier, the rolls change every other bar
 pat 1 2 16 1 40
 hits 1 2 1 x.....x.x.x..x..
@@ -163,44 +155,16 @@ hits 1 2 2 ....x.......x..o
 hits 1 2 3 xxx.x.xxx.x.xox.
 hits 1 2 4 ......x.......x.
 hits 1 2 11 ...x..x....o.x.x
-trick 1 2 2 multiply 2
-trick 1 2 8 multiply 3
-trick 1 2 13 multiply 4
 chance 1 2 16 1:2
-trick 1 2 16 multiply 6
 # P3 the build, 4 bars: claps in quarters, eighths, sixteenths, rolls
 pat 1 3 64 1 40
 hits 1 3 5 x...x...x...x...|x.x.x.x.x.x.x.x.|xxxxxxxxxxxxxxxx|xxxxxxxxxxxxxxxx
 hits 1 3 2 ................|................|....o...o...o...|o.o.o.o.o.o.o.o.
 hits 1 3 1 x...............|x...............|x.......x.......|x...x...x...x...
-trick 1 3 49 multiply 2
-trick 1 3 50 multiply 2
-trick 1 3 51 multiply 2
-trick 1 3 52 multiply 2
-trick 1 3 53 multiply 3
-trick 1 3 54 multiply 3
-trick 1 3 55 multiply 3
-trick 1 3 56 multiply 3
-trick 1 3 57 multiply 4
-trick 1 3 58 multiply 4
-trick 1 3 59 multiply 4
-trick 1 3 60 multiply 4
-trick 1 3 61 multiply 6
-trick 1 3 62 multiply 6
-trick 1 3 63 multiply 8
-trick 1 3 64 multiply 8
 # P4 the second build, 2 bars
 pat 1 4 32 1 40
 hits 1 4 5 x.x.x.x.x.x.x.x.|xxxxxxxxxxxxxxxx
 hits 1 4 1 x.......x.......|x...x...x...x...
-trick 1 4 25 multiply 3
-trick 1 4 26 multiply 3
-trick 1 4 27 multiply 4
-trick 1 4 28 multiply 4
-trick 1 4 29 multiply 6
-trick 1 4 30 multiply 6
-trick 1 4 31 multiply 8
-trick 1 4 32 multiply 8
 # P5 the intro and the break: a hat ticking
 pat 1 5 16 1 40
 hits 1 5 3 ..x...x...x...xg
@@ -223,22 +187,12 @@ notes 2 1 49 3 120 E1
 notes 2 1 55 2 110 E1
 notes 2 1 59 2 115 E2
 notes 2 1 62 2 110 B1
-trick 2 1 11 porta 4
-trick 2 1 14 porta 4
-trick 2 1 27 porta 4
-trick 2 1 30 porta 4
-trick 2 1 43 porta 4
-trick 2 1 46 porta 4
-trick 2 1 59 porta 4
-trick 2 1 62 porta 4
 # P2 the break: long notes bending
 pat 2 2 32 1 100
 notes 2 2 1 6 120 A1
 notes 2 2 9 6 120 A2
 notes 2 2 17 6 120 E1
 notes 2 2 25 6 120 G1
-trick 2 2 9 porta 6
-trick 2 2 25 bend 5
 
 # ---- T3 the supersaws: 3 + 3 + 4 + 3 + 3 on every bar
 pat 3 1 64 1 90
@@ -303,9 +257,6 @@ notes 4 2 13 0 120 65
 notes 4 2 14 0 110 65
 notes 4 2 15 0 110 67
 notes 4 2 16 0 110 68
-trick 4 2 4 multiply 2
-trick 4 2 10 multiply 4
-trick 4 2 16 multiply 3
 notes 4 2 17 0 120 53
 notes 4 2 18 0 110 54
 notes 4 2 19 0 110 55
@@ -320,8 +271,6 @@ notes 4 2 29 0 120 57
 notes 4 2 30 0 110 58
 notes 4 2 31 0 110 53
 notes 4 2 32 0 110 53
-trick 4 2 28 multiply 3
-trick 4 2 32 multiply 6
 lock 4 2 3 e3 76
 lock 4 2 4 e3 76
 lock 4 2 7 e3 71

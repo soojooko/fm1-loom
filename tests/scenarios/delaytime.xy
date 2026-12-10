@@ -6,19 +6,19 @@ tap GLO
 tap GLO
 wait 40
 expect page FX_I
-expect par11.camt 83
+expect par10.camt 83
 turn K1 1
 wait 40
-expect par11.camt 97
+expect par10.camt 97
 turn K1 1
 turn K1 1
 turn K1 1
 wait 40
-expect par11.camt 124
+expect par10.camt 124
 turn K1 -1
 wait 40
-expect par11.camt 118
-expect epar11.camt 118
+expect par10.camt 118
+expect epar10.camt 118
 bpm 80
 wait 40
 shot delaytime_80bpm.png

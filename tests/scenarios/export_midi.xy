@@ -18,14 +18,10 @@ notes 2 1 2 1 90 D4
 notes 2 1 5 1 80 E4 G4
 chance 2 1 1 1
 chance 2 1 2 8:8
-trick 2 1 5 multiply 4
 param 2 player 1
-param 2 brain 1
 param 2 chan 0
 hits 1 1 1 X...............
 chance 1 1 1 1
-pat 9 1 4 4
-notes 9 1 1 4 100 F#3 A#3 C#4
 projsave 2
 # slot 1
 projnew
@@ -35,10 +31,6 @@ param 2 0 0
 param 3 0 0
 param 4 0 0
 param 5 0 0
-param 2 brain 0
-param 3 brain 0
-param 4 brain 0
-param 5 brain 0
 hits 1 1 1 X...x...X...x...
 hits 1 1 2 ....o.......o...
 hits 1 1 5 ..x...x...x...x.

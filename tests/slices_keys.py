@@ -22,7 +22,7 @@ START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "track 3", "e
          "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO"] + ["tap GLO"] * 8 + [
          "expect page Setup", "spin K3 1"]
 PAGE = ["tap SEQ", "tap EDIT", "tap EDIT", "expect page Slices"]   # (a button again: its next page)
-COND = ["brainkey 62 on", "wait 40", "brainkey 62 off", "wait 40"]
+COND = []                                  # (the conductor is gone)
 
 
 def run(name, lines):
@@ -39,7 +39,7 @@ def heard(job):
     name = "keys_m%d_p%d_f%d_n%d" % job
     root, n = (60, 11) if slices == 11 else (53, 5)
     L = START + (["samples build/gen/cuts_sizes.bin", "param 3 1 20"] if slices == 11 else [])
-    L += ["knob 3 vmode %d" % mode, "knob 3 player %d" % player, "knob 3 brain %d" % follow] + COND + PAGE + ["wait 30"]
+    L += ["knob 3 vmode %d" % mode, "knob 3 player %d" % player] + COND + PAGE + ["wait 30"]
     keys = []
     for octv in range(-4, 5):
         if octv == -4:
@@ -47,8 +47,6 @@ def heard(job):
         else:
             L += ["tap OCT+"]
         for k in (0, 1, 7, 13, 26):
-            if octv == 0 and k == 13:                # (another chord between two presses)
-                L += ["brainkey 65 on", "wait 40", "brainkey 65 off", "wait 40"]
             L += ["out", "key %d down" % k, "wait 40", "expect slicenow 3 99", "expect sel 99", "wait 300", "out",
                   "key %d up" % k, "wait 30"]
             keys.append((octv, k))
@@ -77,8 +75,7 @@ EV = {
     "OCT+ down at the release": ["press OCT+"], "ALGO": ["turn ALGO 1"], "EDIT": ["tap EDIT"], "SEQ": ["tap SEQ"],
     "HOME": ["press HOME", "release HOME"], "GLO": ["tap GLO"], "FX": ["tap FX"], "Mix key": ["tap GLO", "tapkey b4"],
     "track": ["turn SELECT 1"], "track and back": ["turn SELECT 1", "turn SELECT -1"], "kit track": ["turn SELECT -2"],
-    "conductor track": ["turn SELECT 6"], "THROW track": ["turn SELECT 7"], "WEAVE track": ["turn SELECT 8"],
-    "MOD track": ["turn SELECT 9"], "engine": ["param 3 0 2"], "engine, a kit": ["param 3 0 8"],
+    "MOD track": ["turn SELECT 6"], "engine": ["param 3 0 2"], "engine, a kit": ["param 3 0 8"],
     "engine, MIDI": ["param 3 0 9"], "engine, EDIT held": ["press EDIT", "turn ALGO 1", "release EDIT"],
     "sample": ["param 3 1 18"], "no sample": ["param 3 1 40"], "bank": ["samples build/gen/cuts_sizes.bin"],
     "SLICES": ["param 3 2 3"], "preset": ["tap EDIT", "turn PRESET 1"], "Program Change": ["midi C2 05 00"],
@@ -95,7 +92,7 @@ EV = {
     "MIDI start": ["midi FA 00 00", "clock 12", "expect playing 1"], "MIDI start and stop": ["midi FA 00 00", "clock 12", "expect playing 1", "midi FC 00 00"],
     "player arp": ["knob 3 player 1"], "player strum": ["knob 3 player 2"], "player hold": ["knob 3 player 3"],
     "player random": ["knob 3 player 4"], "player off": ["knob 3 player 0"], "mono": ["knob 3 vmode 1"],
-    "MIDI OUT off": ["knob 3 chan 0"], "conductor mode": ["knob 3 brain 1"], "chord": COND, "step record": ["tap REC"],
+    "MIDI OUT off": ["knob 3 chan 0"], "step record": ["tap REC"],
     "live record": ["tap PLAY", "press REC", "wait 60", "release REC"],
     "the same note over MIDI": ["midi 92 39 64", "midi 82 39 00"], "octave on Play": ["tap EDIT", "tap OCT+"],
     "octave and the keys 12 up": ["tap EDIT", "tap OCT+", "key w9 down", "wait 20", "key w9 up"],
@@ -109,7 +106,7 @@ def held(job):
     L = list(START)
     if ev in CLOCK:
         L += ["turn K2 -3", "turn K2 1"]             # (Setup's CLOCK: internal, then receive)
-    L += ["knob 3 player %d" % player, "knob 3 brain %d" % follow] + PAGE + ["wait 60"]
+    L += ["knob 3 player %d" % player] + PAGE + ["wait 60"]
     L += ["expect keysheld 0", "out"]
     if rec:
         L += ["tap REC"]
@@ -136,12 +133,12 @@ def held(job):
 
 def main():
     os.makedirs(DIR, exist_ok=True)
-    jobs = [] if ONLY else [(heard, (m, p, f, s)) for s in (5, 11) for m in range(4) for p in range(5) for f in range(5)
+    jobs = [] if ONLY else [(heard, (m, p, f, s)) for s in (5, 11) for m in range(4) for p in range(5) for f in (0,)
                             if not m or not (p or f)]
     n_heard = len(jobs)
     for ev in ONLY or EV:
         for order in (0, 1):
-            jobs += [(held, (ev, f, p, 0, order)) for f in (0, 3) for p in range(5)]
+            jobs += [(held, (ev, f, p, 0, order)) for f in (0,) for p in range(5)]
             jobs.append((held, (ev, 0, 0, 1, order)))
     with ThreadPoolExecutor(os.cpu_count()) as ex:
         res = list(ex.map(lambda j: j[0](j[1]), jobs))

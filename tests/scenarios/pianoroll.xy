@@ -278,21 +278,6 @@ wait 60
 expect rollpos 1
 expect page Steps
 turn ALGO 19
-# ---- the conductor's SEQ page is as before: SELECT the tracks, the white keys its steps
-tap HOME
-turn SELECT 8
-expect trk 9
-tap SEQ
-expect page Song
-tap SEQ
-expect page Steps
-tapkey w0
-expect note 9 1 1 71
-turn SELECT -1
-expect trk 8
-# on T8 SELECT is the rows again
-turn SELECT -1
-expect trk 8
 # ---- PRESETS: the track's sound; HOME + REC takes it back. A kit track: the next kit, round
 track 2
 wait 100

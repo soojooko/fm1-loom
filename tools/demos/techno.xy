@@ -70,20 +70,17 @@ param 1 i3 70
 # T2 acid "acid line": the 303, the filter closed to start, resonance up, soft drive; off the conductor
 preset 2 acid_line acid
 param 2 oct 2
-knob 2 brain no
 knob 2 cut 44
 knob 2 res 104
 knob 2 level 127
 knob 2 send1 14
 # T3 "dub chord": the stab, mostly echo
 preset 3 dub_chord knit
-knob 3 brain no
 knob 3 level 127
 knob 3 send1 72
 knob 3 send2 24
 # T4 "noise burst": the last beat of four bars, in the main part
 preset 4 noise_burst knit
-knob 4 brain no
 knob 4 level 66
 # FX I a dotted-eighth echo (346 ms at 130), dark, long; FX II a long dark hall
 knob 11 engine delay

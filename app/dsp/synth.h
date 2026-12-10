@@ -72,14 +72,8 @@ enum { LX_MALLET, LX_NOISE, LX_BOW, NLX };
  * others' phase); its Morph page (TP_KSYNC..TP_KSUB, knit's Mod page's bytes) morph (the voices' levels, Chordism's
  * sixteen), its amount, pan morph (their places, its sixteen), sway (each voice's shape swept, a quarter cycle on: Chordism's
  * shape LFO) */
-#define TT_NCHORD 18                         /* Chordism's 16, then "in key" (thirds stacked in the conductor's scale on
-                                              * the note) and "conductor" (its chord now, voiced from the note up) */
-#define TT_INKEY 16
-#define TT_COND 17
+#define TT_NCHORD 16                         /* Chordism's 16 */
 #define TT_NWAVES 12
-/* the conductor, for tartan's "in key" and "conductor" (the engine's, each block): its key (0..11), its scale (a
- * 12-bit mask from the key), its chord now (up to four MIDI notes in a word's bytes, 0 none: seq.h brain_chord) */
-void synth_conductor(int key, uint16_t scale_mask, uint32_t chord);
 void tartan_voices(const uint8_t *par, float *semis, float *lvl, float *pan);   /* its chord's voices (the picture) */
 /* the Braids engines (dsp/braids.h, after Mutable Instruments Braids, MIT): E1 the model, E2 Braids' timbre, E3 its
  * color, E4 cane's damp, voile's breath. cane: pluck, bow, reed, flute, bell, drum, at most CN_SLOTS of its voices
@@ -140,8 +134,8 @@ enum {
     TP_PLAYER, TP_P1, TP_P2, TP_P3, TP_P4,          /* Players: off / arp / strum / hold and its four knobs */
     TP_AP1, TP_AP2, TP_AP3, TP_AP4,                 /* the arp's second page: length, style, glide, stereo */
     TP_LEVEL, TP_PAN,                               /* Mix */
-    TP_BRAIN,                                       /* follows the brain: BM_* (0 no, 1 diatonic, 2 transpose only,
-                                                     * 3 harmony, 4 chord degree) */
+    TP_SPARE,                                       /* unused (it was FOLLOW, the conductor's: the slot stays so that saved
+                                                     * sound presets and kits keep their layout) */
     TP_CHAN,                                        /* MIDI: bit 0 MIDI OUT on; bits 1..5 the channel + 1, 0 the
                                                      * track's own (T1 on 1 ... T8 on 8): tp_midi_ch */
     TP_DRUM0,                                       /* the drum kit: NDRUM keys * DP_N */
@@ -225,10 +219,6 @@ static inline int o2w_shaped(int w) { return w >= O2W_SAW && w <= O2W_PULSE; }  
  * step's own a note may land, each 0..3 (0 and 0: the step's own octave only) */
 static inline int rand_oct_lo(int v) { return v < 0 ? 0 : v > 3 ? 3 : v; }
 static inline int rand_oct_hi(int v) { return v < 0 ? 0 : v > 3 ? 3 : v; }
-/* how a track follows the conductor (TP_BRAIN): 0 and 1..2 are saved before harmony and keep their meaning;
- * 3 and 4 are appended (append only: a project stores the byte). 3 "harmony" takes each note to the nearest tone of
- * the active chord; 4 "degree" takes the note's place in the scale to pick a chord tone. See seq.c brain_note */
-enum { BM_NO, BM_DIATONIC, BM_TRANSPOSE, BM_HARMONY, BM_DEGREE, NBM };
 #define TP_DRUM(s, k) (TP_DRUM0 + (s) * DP_N + (k))
 #define DPX_N 4                                      /* knobs 5..8 of a key's model */
 #define TP_DRUMX(s, j) (TP_DRUMX0 + (s) * DPX_N + (j))
@@ -266,14 +256,14 @@ enum { FT_LP24, FT_LADDER, FT_LP12, FT_HP12, FT_BP12, FT_DYNAMIC, NFT };   /* (f
  *            envelope (TP_LX2: fade in / fade out, below)
  *   wobble:  rate, vibrato amount -100..100 % (64 = 0, 100 % = +-1 semitone), volume amount -100..100 % (TP_LDEST,
  *            64 = 0), envelope (TP_LX), shape (TP_LX2: sine, saw, exponential, square, blip)
- *   pump:    source (TP_LSPEED: 0..7 tracks 1-8, 8..9 brain / punch, 10 metronome: DUCK_METRO, 11 a kit's kick: DUCK_KICK), amount 0..100 %,
+ *   pump:    source (TP_LSPEED: 0..7 tracks 1-8, 8 the metronome: DUCK_METRO, 9 a kit's kick: DUCK_KICK), amount 0..100 %,
  *            hold (TP_LDEST, ms), release (TP_LX, ms)
  * Regular (not free): the LFO's phase restarts on every note of the track (drift draws a fresh value too).
  * The envelope knob: 64 = none; below, the LFO fades in from the note over up to 3 s (0 = 3 s, 63 = at once);
  * above, it fades out over up to 3 s (65 = 3 s, 127 = 50 ms). */
 enum { LT_OFF, LT_WAVE, LT_WOBBLE, LT_DRIFT, LT_PUMP, NLT };
 /* the shared LFO (GLO's LFO page): one for the project, moving the tracks it is routed to. Its knobs live in the
- * conductor track's (AUX_BRAIN's) own LFO slots, unused by it: TP_LTYPE the shape (0 off, 1 + GS_*), TP_LSPEED the
+ * AUX_GLFO's own LFO slots (the slot has no track): TP_LTYPE the shape (0 off, 1 + GS_*), TP_LSPEED the
  * rate (0..GL_SYNC_N-1 synced 16 bars .. 1/16, then free 0.02 .. 10 Hz), TP_LAMT the amount (64 = 0, -100..100 % of
  * the destination's range), TP_LDEST the destination (GD_*), TP_LX / TP_LX2 the tracks it moves (T1-T4, T5-T8: a bit
  * each), TP_P1 a kit's sound it moves (0 every one, 1..11 that key: engine.c glfo_kits). It restarts when the
@@ -281,10 +271,7 @@ enum { LT_OFF, LT_WAVE, LT_WOBBLE, LT_DRIFT, LT_PUMP, NLT };
 enum { GS_SINE, GS_TRI, GS_UP, GS_DOWN, GS_SQUARE, GS_RANDOM, NGS };
 enum { GD_CUT, GD_RES, GD_PITCH, GD_PAN, GD_VOL, GD_SEND1, GD_SEND2, GD_CHAR, NGD };
 #define GL_SYNC_N 9
-#define TP_BSNAP TP_X1                           /* the conductor's SNAP (Engine's knob 4): 1 = a diatonic
-                                                  * follower's notes go into the scale at degree 0 too; 0 (the
-                                                  * default) they play as written until the degree moves */
-#define SY_GLFO_TRK NTRK                         /* the track holding its knobs: the conductor (pattern.h AUX_BRAIN) */
+#define SY_GLFO_TRK NTRK                         /* the slot holding its knobs (pattern.h AUX_GLFO) */
 enum { LD_SYNTH, LD_ENV, LD_FILTER, LD_AMP, LD_FREE = 4, NLD = 8 };   /* TP_LDEST: module (LD_AMP: "voice"), + LD_FREE = free-running */
 #define LS_SYNC_N 8                                /* TP_LSPEED values below this are synced divisions */
 enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
@@ -426,10 +413,10 @@ perf_t *synth_perf(synth_t *s, int trk);            /* the track's performance s
                                        * before; past it by hand: a CC and the dice reach 127) */
 #endif
 void synth_lock(synth_t *s, int trk, int param, int val);   /* a parameter lock in effect (LOCK_NONE: the knob's) */
-#define DUCK_METRO 10                 /* the pump's source numbers: 0..7 tracks, 8 brain, 9 punch, 10 the metronome */
-#define DUCK_KICK 11                  /* 11 any kit's kick (its first key, or a key on the kick model: the master's
+#define DUCK_METRO 8                  /* the pump's source numbers: 0..7 tracks, 8 the metronome */
+#define DUCK_KICK 9                   /* 9 any kit's kick (its first key, or a key on the kick model: the master's
                                        * PB_KICK; #53) */
-void synth_duck_trigger(synth_t *s, int src);      /* a hit on a duck source (0..7 tracks, 8..9 brain / punch,
+void synth_duck_trigger(synth_t *s, int src);      /* a hit on a duck source (0..7 tracks,
                                                     * DUCK_METRO the metronome): duck LFOs listening to it drop */
 /* a block: synth_prepare(n) once (the tracks' LFO, tremolo and duck values for every chunk boundary inside
  * the next n frames, n <= 512, and the meters), then synth_render(n) for each voice range, on any core: a

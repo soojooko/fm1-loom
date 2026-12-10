@@ -1,44 +1,45 @@
-# ALGORITHM: the tracks that play on every page (T1-T8, COND, WEAVE, MOD), Mix's strips on Mix (T1-T8, FX I,
-# FX II); off Mix an FX track gives way to the instrument picked last
+# SELECT: the tracks that play on every page (T1-T8, MOD), Mix's strips on Mix (T1-T8, FX I, FX II); off Mix an FX
+# track gives way to the instrument picked last
 wait 300
 expect trk 1
 # (from Engine: on SEQ's page of T1-T8, the piano roll, SELECT picks rows)
 tap EDIT
 turn SELECT -1
-expect trk 14
+expect trk 12
 expect page Lanes
 turn SELECT -1
-expect trk 13
-turn SELECT -1
-expect trk 9
-turn SELECT 3
+expect trk 8
+tap EDIT
+turn SELECT 1
+expect trk 12
+turn SELECT 1
 expect trk 1
 tap GLO
 turn SELECT -1
-expect trk 12
-turn SELECT -1
 expect trk 11
+turn SELECT -1
+expect trk 10
 turn SELECT -1
 expect trk 8
 turn SELECT 1
-expect trk 11
+expect trk 10
 tap SEQ
 tap SEQ
 expect trk 8
 tap GLO
 turn SELECT 3
 expect trk 1
-# HOME: SELECT through the tracks as elsewhere (its rows went with the scenes)
+# HOME: SELECT through the tracks as elsewhere
 tap HOME
 expect page Home
 track 1
 expect trk 1
 turn SELECT -1
-expect trk 14
+expect trk 12
 expect page Home
 turn SELECT -1
-expect trk 13
+expect trk 8
 turn SELECT 1
-expect trk 14
+expect trk 12
 turn SELECT 1
 expect trk 1

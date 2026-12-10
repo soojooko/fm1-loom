@@ -15,7 +15,6 @@ tap SEL
 expect par3.0 7
 expect par3.1 12
 expect par3.2 1
-expect par3.brain 0
 wait 60
 shot slice_engine.png
 # the break straight: slice k on step 2k - 1

@@ -155,7 +155,6 @@ static ev_t *off_of(const ev_t *on)   /* the off of this note on (the first off 
             return &ev[i];
     return 0;
 }
-static int in_major(int n) { return (0x0AB5 >> (n % 12)) & 1; }
 
 /* ------------------------------------------------------------- the tests --- */
 static void t_timing(void)
@@ -386,18 +385,6 @@ static void t_pages(void)
     }
     CHECK(n20 == 1 && n90 == 1 && nfree == 2);
     stop();
-    /* a jump to beat 51 (step 201): value 56 */
-    reset();
-    tp_len_set(tp, 256);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_JUMP;
-    st(0, 0)->cval = 56;
-    note(0, 200, 70, 100);
-    start();
-    run(3 * L16);
-    on = on_n(1);
-    CHECK(on && on->a == 70 && near(on->t, L16, 4));
-    stop();
     /* a copy: its own pages; freeing the first leaves it whole */
     reset();
     tp_len_set(&P.pat[1][0], 192);
@@ -411,16 +398,16 @@ static void t_pages(void)
     reset();
     for (k = 0; k < NSEQT * NPATT - 1; k++)
         pat_stw(&P, &P.pat[k / NPATT][k % NPATT], 0)->note[0] = 60;
-    tp_len_set(&P.pat[9][7], 128);
-    pat_stw(&P, &P.pat[9][7], 70)->note[0] = 61;
+    tp_len_set(&P.pat[7][7], 128);
+    pat_stw(&P, &P.pat[7][7], 70)->note[0] = 61;
     CHECK(pat_pages_free(&P) == 0 && !pat_no_room);
     pat_stw(&P, tp, 64)->note[0] = 62;
     CHECK(pat_no_room && !pat_has(tp, 64) && step_empty(pat_st(&P, tp, 64)));
     pat_no_room = 0;
-    tp_len_set(&P.pat[9][7], 64);                /* its second page past its length: kept, till needed */
-    CHECK(pat_has(&P.pat[9][7], 70));
+    tp_len_set(&P.pat[7][7], 64);                /* its second page past its length: kept, till needed */
+    CHECK(pat_has(&P.pat[7][7], 70));
     pat_stw(&P, tp, 64)->note[0] = 62;
-    CHECK(!pat_no_room && pat_has(tp, 64) && !pat_has(&P.pat[9][7], 70) && pat_st(&P, tp, 64)->note[0] == 62 &&
+    CHECK(!pat_no_room && pat_has(tp, 64) && !pat_has(&P.pat[7][7], 70) && pat_st(&P, tp, 64)->note[0] == 62 &&
           step_empty(pat_st(&P, tp, 70)));
     printf("ok %s\n", cur);
 }
@@ -475,220 +462,6 @@ static void t_chord(void)
     printf("ok %s\n", cur);
 }
 
-static void t_pulse(void)
-{
-    cur = "pulse";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_PULSE;
-    st(0, 0)->cval = 1;               /* two repeats: the step plays three times, over steps 2 and 3 */
-    note(0, 1, 62, 100);              /* (covered: it gives way) */
-    note(0, 3, 64, 100);
-    start();
-    run(4 * L16 + 10);
-    CHECK(count(E_ON, 0) == 4);
-    CHECK(on_n(1)->a == 60 && near(on_n(1)->t, L16, 1));
-    CHECK(on_n(2)->a == 60 && near(on_n(2)->t, 2 * L16 + 1, 1));
-    CHECK(on_n(3)->a == 64 && near(on_n(3)->t, 3 * L16 + 1, 2));   /* in time: step 4 where it was */
-    printf("ok %s\n", cur);
-}
-
-static void t_pulse_kit(void)          /* a kit's pulse: only the trick's sounds repeat, the others play on */
-{
-    int kicks = 0, hats = 0, k2 = 0, i;
-    cur = "pulse_kit";
-    reset();
-    par[0][TP_ENGINE] = EG_DRUMLINE;
-    note(0, 0, 1, 100);               /* the kick on step 1, pulsed over steps 2-3 */
-    st(0, 0)->comp = SC_PULSE;
-    st(0, 0)->cval = 1;
-    for (i = 0; i < 4; i++)
-        note(0, i, 3, 80);            /* hats on every step (on step 1 too: they repeat with the kick) */
-    note(0, 2, 1, 100);               /* a kick on step 3 too: covered, the pulse's stands for it */
-    note(0, 4, 1, 100);               /* and on 5: after the pulse, where it was */
-    start();
-    run(5 * L16 + 10);
-    for (i = 0; i < nev; i++)
-        if (ev[i].kind == E_DRUM && ev[i].trk == 0) {
-            kicks += ev[i].a == 0;
-            hats += ev[i].a == 2;
-            k2 += ev[i].a == 0 && near(ev[i].t, L16, 2);
-        }
-    CHECK(kicks == 4 && hats == 4 && k2 == 1);   /* kicks on 1, 2, 3, 5 (3's own not twice); a hat a step */
-    printf("ok %s\n", cur);
-}
-
-static void t_hold(void)
-{
-    cur = "hold";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_HOLD;
-    st(0, 0)->cval = 1;               /* sounds three steps */
-    note(0, 1, 62, 100);              /* (covered) */
-    note(0, 3, 64, 100);
-    start();
-    run(4 * L16 + 10);
-    CHECK(count(E_ON, 0) == 2);
-    CHECK(near(nth(E_OFF, 0, 0)->t, 3 * L16 + 1, 2));
-    CHECK(on_n(1)->a == 64 && near(on_n(1)->t, 3 * L16 + 1, 2));   /* in time */
-    printf("ok %s\n", cur);
-}
-
-static void t_multiply(void)
-{
-    cur = "multiply";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_MULTIPLY;
-    st(0, 0)->cval = 3;               /* four hits */
-    note(0, 1, 62, 100);
-    start();
-    run(2 * L16);
-    CHECK(count(E_ON, 0) == 5 && count(E_OFF, 0) >= 4);
-    CHECK(near(on_n(1)->t, L16 / 4, 2) && near(on_n(2)->t, L16 / 2, 2) && near(on_n(3)->t, 3 * L16 / 4, 2));
-    CHECK(on_n(0)->tag != on_n(1)->tag && on_n(4)->a == 62);
-    printf("ok %s\n", cur);
-}
-
-/* flam: a grace hit on the step, a little over half its velocity, then the step's own 4/32 of a step later */
-static void t_flam(void)
-{
-    cur = "flam";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_FLAM;
-    st(0, 0)->cval = 3;               /* 4/32 of a step */
-    note(0, 1, 62, 100);
-    start();
-    run(2 * L16);
-    CHECK(count(E_ON, 0) == 3);
-    CHECK(near(on_n(0)->t, 0, 2) && on_n(0)->b == 55 && on_n(0)->a == 60);
-    CHECK(near(on_n(1)->t, L16 / 8, 2) && on_n(1)->b == 100 && on_n(1)->a == 60);
-    CHECK(on_n(2)->a == 62 && near(on_n(2)->t, L16, 2));
-    printf("ok %s\n", cur);
-}
-
-static void t_velocity(void)
-{
-    cur = "velocity";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_VELOCITY;
-    st(0, 0)->cval = 5;               /* 100 */
-    note(0, 1, 60, 50);
-    st(0, 1)->comp = SC_VELOCITY;
-    st(0, 1)->cval = 0;               /* 4 */
-    note(0, 2, 60, 50);
-    st(0, 2)->comp = SC_VELOCITY;
-    st(0, 2)->cval = 8;               /* 0: silent */
-    start();
-    run(4 * L16);
-    CHECK(count(E_ON, 0) == 2 && on_n(0)->b == 100 && on_n(1)->b == 4);
-    printf("ok %s\n", cur);
-}
-
-static void t_ramp(void)
-{
-    cur = "ramp";
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_RAMP_UP;
-    st(0, 0)->cval = 3;               /* five iterations over an octave: degrees 0 1 2 4 5, then back */
-    start();
-    run(7 * L16);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 62 && on_n(2)->a == 64 && on_n(3)->a == 67 && on_n(4)->a == 69 &&
-          on_n(5)->a == 60 && on_n(6)->a == 62);
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_RAMP_UP;
-    st(0, 0)->cval = 0;               /* two iterations: the tonic and the middle of the octave */
-    start();
-    run(3 * L16);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 65 && on_n(2)->a == 60);
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_RAMP_DOWN;
-    st(0, 0)->cval = 5;               /* two iterations over three octaves: 0 and -10 degrees */
-    start();
-    run(3 * L16);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 43 && on_n(2)->a == 60);
-    printf("ok %s\n", cur);
-}
-
-static void t_random(void)
-{
-    int i, spread = 0;
-    cur = "random";
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_RANDOM;
-    st(0, 0)->cval = 2;               /* one of four positions within the octave */
-    start();
-    run(60 * L16);
-    CHECK(count(E_ON, 0) == 60);
-    for (i = 0; i < 60; i++) {
-        CHECK(in_major(on_n(i)->a) && on_n(i)->a >= 60 && on_n(i)->a <= 72);
-        spread |= on_n(i)->a != 60;
-    }
-    CHECK(spread);
-    printf("ok %s\n", cur);
-}
-
-static void t_portamento(void)
-{
-    cur = "portamento";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_PORTAMENTO;
-    st(0, 0)->cval = 4;               /* 50 % of a 125 ms step */
-    start();
-    run(L16);
-    CHECK(on_n(0)->c >= 61 && on_n(0)->c <= 63);
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_PORTAMENTO;
-    st(0, 0)->cval = 8;               /* off */
-    start();
-    run(L16);
-    CHECK(on_n(0)->c == 0);
-    printf("ok %s\n", cur);
-}
-
-static void t_bend(void)
-{
-    int i, max = 0, min = 0, last = 1;
-    cur = "bend";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_BEND;
-    st(0, 0)->cval = 1;               /* up-down */
-    start();
-    run_blocks(2 * L16);              /* (a bend moves once a stretch: the synth glides it across the chunks) */
-    for (i = 0; i < nev; i++)
-        if (ev[i].kind == E_BEND) {
-            if (ev[i].a > max)
-                max = ev[i].a;
-            last = ev[i].a;
-        }
-    CHECK(max >= 190 && last == 0 && count(E_BEND, 0) > 20);
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_BEND;
-    st(0, 0)->cval = 0;               /* down-up */
-    start();
-    run(2 * L16);
-    for (i = 0; i < nev; i++)
-        if (ev[i].kind == E_BEND && ev[i].a < min)
-            min = ev[i].a;
-    CHECK(min <= -190);
-    printf("ok %s\n", cur);
-}
-
 /* a pattern's saved loop: it starts at the loop's first step and wraps at its end, the rest of the pattern kept */
 static void t_loop(void)
 {
@@ -739,281 +512,8 @@ static void t_loop(void)
     printf("ok %s\n", cur);
 }
 
-static void t_jump(void)
-{
-    int i;
-    cur = "jump";
-    reset();
-    for (i = 0; i < 16; i++)
-        note(0, i, 60 + i, 100);
-    st(0, 1)->comp = SC_JUMP;
-    st(0, 1)->cval = 0;               /* to step 1 */
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 60 && on_n(3)->a == 61);
-    st(0, 1)->cval = 3;               /* to step 13 */
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 72 && on_n(3)->a == 73);
-    st(0, 1)->cval = 5;               /* one back */
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 60 && on_n(3)->a == 61);
-    st(0, 1)->cval = 7;               /* stay */
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(on_n(1)->a == 61 && on_n(2)->a == 61 && on_n(3)->a == 61);
-    st(0, 1)->cval = 4;               /* one forward: skips step 3 */
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 63 && on_n(3)->a == 64);
-    /* a four-bar pattern: the beats past step 16 (values 10..21: to 17 .. 61) */
-    reset();
-    tp_len_set(&P.pat[0][0], 64);
-    for (i = 0; i < 64; i++)
-        note(0, i, 30 + i, 100);
-    st(0, 1)->comp = SC_JUMP;
-    st(0, 1)->cval = 10;              /* to step 17 */
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 30 + 16 && on_n(3)->a == 30 + 17);
-    st(0, 1)->cval = 21;              /* to step 61 */
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 30 + 60 && on_n(3)->a == 30 + 61);
-    st(0, 1)->cval = 13;              /* to step 29 */
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(on_n(2)->a == 30 + 28);
-    printf("ok %s\n", cur);
-}
-
 /* a step's chance and its pass tricks decide whether the step happens, its jump included; a jump back (or stay)
  * starts a new pass, so the pass tricks keep counting inside a jump loop */
-static void t_jump_chance(void)
-{
-    int i, visits = 0, jumps = 0, prev = -1;
-    static const int want_ab[] = {60, 61, 60, 62, 63, 60, 61, 60, 62, 63};
-    static const int want_sk[] = {60, 60, 61, 62, 63, 60, 60, 61, 62, 63};
-    cur = "jump chance";
-    reset();
-    tp_len_set(&P.pat[0][0], 4);              /* empty steps (a jump works on one): the log keeps only the steps */
-    st(0, 1)->comp = SC_JUMP;
-    st(0, 1)->cval = 5;               /* one back */
-    st(0, 1)->cond = 25;
-    S.t[0].rng = 0x12345678u;         /* a fixed seed */
-    start();
-    run(1600 * L16);
-    CHECK(nev < NEV);
-    for (i = 0; i < nev; i++) {
-        if (ev[i].kind != E_STEP || ev[i].trk != 0)
-            continue;
-        if (prev == 1) {
-            visits++;
-            jumps += ev[i].a == 0;
-        }
-        prev = ev[i].a;
-    }
-    CHECK(visits > 300 && jumps * 100 > visits * 18 && jumps * 100 < visits * 32);
-    /* a condition inside the loop: step 2 plays (and jumps back) on the first of every two passes */
-    stop();
-    reset();
-    tp_len_set(&P.pat[0][0], 4);
-    for (i = 0; i < 4; i++)
-        note(0, i, 60 + i, 100);
-    st(0, 1)->comp = SC_JUMP;
-    st(0, 1)->cval = 5;
-    st(0, 1)->cond = COND_AB + 0;     /* 1:2 */
-    start();
-    run(16 * L16);   /* a step that does not happen still takes its time */
-    CHECK(count(E_ON, 0) >= 10);
-    for (i = 0; i < 10; i++)
-        CHECK(on_n(i)->a == want_ab[i]);
-    /* skip trigger inside a stay loop: step 1 stays twice in every three passes, then the pattern goes on */
-    stop();
-    reset();
-    tp_len_set(&P.pat[0][0], 4);
-    for (i = 0; i < 4; i++)
-        note(0, i, 60 + i, 100);
-    st(0, 0)->comp = SC_JUMP;
-    st(0, 0)->cval = 7;               /* stay */
-    st(0, 0)->comp2 = SC_SKIP;
-    st(0, 0)->cval2 = SK_VAL(2, 1);   /* a cycle of three, skipping its last pass */
-    start();
-    run(16 * L16);   /* a step that does not happen still takes its time */
-    CHECK(count(E_ON, 0) >= 10);
-    for (i = 0; i < 10; i++)
-        CHECK(on_n(i)->a == want_sk[i]);
-    printf("ok %s\n", cur);
-}
-
-static void t_skip(void)
-{
-    int k;
-    cur = "skip";
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_SKIP;
-    st(0, 0)->cval = SK_VAL(1, 0);    /* a cycle of two, playing on its last pass: every second pass */
-    start();
-    run(6 * L16);
-    CHECK(count(E_ON, 0) == 3 && near(on_n(0)->t, L16, 1) && near(on_n(1)->t, 3 * L16 + 1, 2));
-    st(0, 0)->cval = SK_VAL(2, 0);    /* every third */
-    stop();
-    nev = 0;
-    start();
-    run(9 * L16);
-    CHECK(count(E_ON, 0) == 3 && near(on_n(0)->t, 2 * L16 + 1, 2));
-    st(0, 0)->cval = SK_VAL(3, 1);    /* a cycle of four, skipping its last pass */
-    stop();
-    nev = 0;
-    start();
-    run(8 * L16 - L16 / 2);           /* (mid-step: a step due at the window's end may fire a few samples early) */
-    CHECK(count(E_ON, 0) == 6 && on_n(0)->t == 0 && near(on_n(3)->t, 4 * L16 + 2, 2));
-    st(0, 0)->cval = SK_VAL(3, 2);    /* only the first of four */
-    stop();
-    nev = 0;
-    start();
-    run(8 * L16 - L16 / 2);
-    CHECK(count(E_ON, 0) == 2 && on_n(0)->t == 0 && near(on_n(1)->t, 4 * L16 + 2, 2));
-    st(0, 0)->cval = SK_VAL(9, 0);    /* a random cycle length: some passes play */
-    stop();
-    nev = 0;
-    start();
-    run(60 * L16);
-    CHECK(count(E_ON, 0) > 5 && count(E_ON, 0) < 55);
-    /* skip the parameter lock: the lock is applied on the cycle's last pass only; the note plays every pass */
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_SKIP_LOCK;
-    st(0, 0)->cval = SK_VAL(1, 0);
-    k = lane_alloc(P.lane, 0, 0, TP_CUT, 0);
-    P.lane[k].val[0] = 40;
-    start();
-    run(4 * L16 - L16 / 2);
-    CHECK(count(E_ON, 0) == 4 && count(E_LOCK, 0) == 1 && near(nth(E_LOCK, 0, 0)->t, L16, 1));
-    /* skip the step component: the velocity component in comp2 runs on the cycle's last pass only */
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_SKIP_COMP;
-    st(0, 0)->cval = SK_VAL(1, 0);
-    st(0, 0)->comp2 = SC_VELOCITY;
-    st(0, 0)->cval2 = 0;              /* 4 */
-    start();
-    run(4 * L16 - L16 / 2);
-    CHECK(count(E_ON, 0) == 4 && on_n(0)->b == 100 && on_n(1)->b == 4 && on_n(2)->b == 100 && on_n(3)->b == 4);
-    /* the skip in comp2 gates the component in comp the same way */
-    st(0, 0)->comp = SC_MULTIPLY;
-    st(0, 0)->cval = 1;               /* two hits */
-    st(0, 0)->comp2 = SC_SKIP_COMP;
-    st(0, 0)->cval2 = SK_VAL(1, 0);
-    stop();
-    nev = 0;
-    start();
-    run(4 * L16 - L16 / 2);
-    CHECK(count(E_ON, 0) == 6);
-    printf("ok %s\n", cur);
-}
-
-/* two components on one step, and the tonality component's ten options */
-static void t_components(void)
-{
-    int i, lo = 0, hi = 0;
-    cur = "components";
-    reset();
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_MULTIPLY;
-    st(0, 0)->cval = 1;               /* two hits */
-    st(0, 0)->comp2 = SC_VELOCITY;
-    st(0, 0)->cval2 = 7;              /* 127 */
-    start();
-    run(L16);
-    CHECK(count(E_ON, 0) == 2 && on_n(0)->b == 127 && on_n(1)->b == 127 && near(on_n(1)->t, L16 / 2, 2));
-    CHECK(SC_DEFAULT[SC_PULSE] == 3 && SC_DEFAULT[SC_PORTAMENTO] == 3 && SK_N(SC_DEFAULT[SC_SKIP]) == 1 &&
-          SK_MODE(SC_DEFAULT[SC_SKIP]) == 0);
-    /* tonality: the fixed intervals in C major */
-    reset();
-    for (i = 0; i < 7; i++) {
-        note(0, i, 60, 100);
-        st(0, i)->comp = SC_TONALITY;
-        st(0, i)->cval = (uint8_t)i;
-    }
-    start();
-    run(7 * L16);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 60);                       /* ignore / transpose only: no brain shift */
-    CHECK(on_n(2)->a == 72 && on_n(3)->a == 67 && on_n(4)->a == 64);   /* octave, fifth, third (major) */
-    CHECK(on_n(5)->a == 61 && on_n(6)->a == 59);                       /* chromatic up, down */
-    /* the third by the scale: minor from D, a minor key's third from its tonic */
-    reset();
-    note(0, 0, 62, 100);
-    st(0, 0)->comp = SC_TONALITY;
-    st(0, 0)->cval = 4;
-    start();
-    run(L16);
-    CHECK(on_n(0)->a == 65);
-    reset();
-    S.brain_key = 9;
-    S.brain_scale = BS_MINOR;
-    par[AUX_BRAIN][TP_E2] = 9;
-    par[AUX_BRAIN][TP_E3] = BS_MINOR;
-    note(0, 0, 57, 100);
-    st(0, 0)->comp = SC_TONALITY;
-    st(0, 0)->cval = 4;
-    start();
-    run(L16);
-    CHECK(on_n(0)->a == 60);
-    /* quantize: 100 % snaps C# to C (ties go down), 33 % some of the time */
-    reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 61, 100);
-    st(0, 0)->comp = SC_TONALITY;
-    st(0, 0)->cval = 9;
-    start();
-    run(10 * L16);
-    for (i = 0; i < 10; i++)
-        CHECK(on_n(i)->a == 60);
-    st(0, 0)->cval = 7;
-    stop();
-    nev = 0;
-    start();
-    run(100 * L16);
-    for (i = 0; i < 100; i++) {
-        lo += on_n(i)->a == 60;
-        hi += on_n(i)->a == 61;
-    }
-    CHECK(lo > 10 && lo < 60 && lo + hi == 100);
-    /* with the brain: ignore sits the step out, transpose only moves it chromatically */
-    reset();
-    par[0][TP_BRAIN] = 1;
-    note(0, 0, 60, 100);
-    st(0, 0)->comp = SC_TONALITY;
-    st(0, 0)->cval = 0;
-    note(0, 1, 62, 100);
-    st(0, 1)->comp = SC_TONALITY;
-    st(0, 1)->cval = 1;
-    note(0, 2, 62, 100);
-    start();
-    seq_brain_key(&S, 64, 1);         /* +2 degrees */
-    run(3 * L16);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 66 && on_n(2)->a == 65);
-    printf("ok %s\n", cur);
-}
-
 static void t_cond(void)
 {
     cur = "cond";
@@ -1190,225 +690,6 @@ static void t_song_end(void)
     CHECK(clocks == 96 && midi_n(0xFC) == 1);
     /* (the stop after the start and the 96, at the bar line) */
     CHECK(nth(E_MIDI, -1, 97)->a == 0xFC && near(nth(E_MIDI, -1, 97)->t, 16 * L16 + 8, 1));
-    printf("ok %s\n", cur);
-}
-
-static void t_brain(void)
-{
-    cur = "brain";
-    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 1, 0) == 64 && brain_shift(62, 0, BS_MAJOR, 2, 1, 0) == 65 &&
-          brain_shift(64, 0, BS_MAJOR, 2, 1, 0) == 67);
-    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 2, 0) == 64 && brain_shift(62, 0, BS_MAJOR, 2, 2, 0) == 66);
-    CHECK(brain_shift(60, 0, BS_MAJOR, -1, 1, 0) == 59 && brain_shift(60, 0, BS_MAJOR, 7, 1, 0) == 72);
-    CHECK(brain_shift(61, 0, BS_MAJOR, 1, 1, 0) == 63);          /* C# keeps its sharp: D# */
-    CHECK(brain_shift(61, 0, BS_MAJOR, 1, 1, 1) == 62);          /* with SNAP it goes to C first: D */
-    CHECK(brain_shift(60, 0, BS_MAJOR, 2, 0, 0) == 60);
-    /* degree 0: the notes as played (C# stays C#), unless the conductor's SNAP is on: then diatonic puts them in the
-     * scale (issue #49); transpose and no leave them either way */
-    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 1, 0) == 61 && brain_shift(65, 9, BS_LYDIAN, 0, 1, 0) == 65);
-    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 1, 1) == 60 && brain_shift(66, 9, BS_LYDIAN, 0, 1, 1) == 66 &&
-          brain_shift(65, 9, BS_LYDIAN, 0, 1, 1) == 64);
-    CHECK(brain_shift(61, 0, BS_MAJOR, 0, 2, 1) == 61 && brain_shift(61, 0, BS_MAJOR, 0, 0, 1) == 61);
-    CHECK(scale_step(60, 0, BS_CHROMATIC, 3) == 63 && scale_step(60, 9, BS_MINOR, 1) == 62);
-    /* in the sequence: a diatonic follower's C# step at degree 0 plays C#; with the conductor's SNAP on, C. A live key
-     * the same, and it records as pressed */
-    for (int sn = 0; sn < 2; sn++) {
-        reset();
-        note(0, 0, 61, 100);
-        par[0][TP_BRAIN] = 1;
-        par[AUX_BRAIN][TP_BSNAP] = (uint8_t)sn;
-        start();
-        run(L16);
-        CHECK(on_n(0)->a == (sn ? 60 : 61));
-        stop();
-    }
-    par[AUX_BRAIN][TP_BSNAP] = 0;
-    /* the brain in the sequence: the BRAIN track's key sets the degree, routed tracks follow */
-    reset();
-    note(0, 0, 60, 100);
-    note(1, 0, 60, 100);
-    par[0][TP_BRAIN] = 1;
-    start();
-    seq_brain_key(&S, 64, 1);         /* E over C major: +2 degrees */
-    run(17 * L16);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 64);
-    CHECK(nth(E_ON, 1, 1)->a == 60);  /* not routed */
-    /* a brain step: a chord whose lowest note is A3 (57), two degrees under C: the C goes to A */
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 60;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = 57;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 64;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
-    stop();
-    nev = 0;
-    start();
-    run(L16);
-    CHECK(on_n(0)->a == 57);
-    /* a chord on the brain's keys: the lowest key held is the root */
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 0;
-    stop();
-    nev = 0;
-    seq_brain_key(&S, 64, 0);         /* the E from above goes */
-    seq_brain_key(&S, 71, 1);         /* B, then G under it: a G chord, +4 degrees */
-    seq_brain_key(&S, 67, 1);
-    start();
-    run(L16);
-    CHECK(on_n(0)->a == 67);
-    seq_brain_key(&S, 71, 0);
-    seq_brain_key(&S, 67, 0);
-    run(10);
-    /* the link track plays the brain's keys as pressed, in parallel */
-    par[AUX_BRAIN][TP_E4] = 2;        /* track 2 */
-    par[1][TP_BRAIN] = 0;
-    nev = 0;
-    seq_brain_key(&S, 62, 1);
-    run(10);
-    CHECK(count(E_ON, 1) == 1 && nth(E_ON, 1, 0)->a == 62 && S.brain_link == 2);
-    seq_brain_key(&S, 62, 0);
-    run(10);
-    CHECK(count(E_OFF, 1) == 1);
-    par[AUX_BRAIN][TP_E4] = 0;
-    stop();
-    nev = 0;
-    start();
-    printf("ok %s\n", cur);
-}
-
-static void t_follow(void)             /* the conductor's FOLLOW track: its lowest note sets the chord */
-{
-    cur = "follow";
-    reset();
-    par[AUX_BRAIN][TP_E1] = 3;        /* T3's notes */
-    st(2, 0)->note[0] = 67;           /* G under B, D: G is +4 degrees, the nearer way -3 */
-    st(2, 0)->note[1] = 71;
-    st(2, 0)->note[2] = 74;
-    st(2, 0)->vel = 100;
-    note(2, 4, 41, 100);              /* F2, a bass note: +3 whatever its octave */
-    note(0, 0, 60, 100);              /* T1 follows: the same step hears the chord (T3 fires first) */
-    note(0, 4, 60, 100);
-    note(1, 0, 60, 100);              /* T2 does not */
-    par[0][TP_BRAIN] = 1;
-    par[2][TP_BRAIN] = 1;             /* (routed, but the chords' track follows nothing) */
-    start();
-    run(5 * L16 + 10);
-    CHECK(on_n(0)->a == 55 && on_n(1)->a == 65);   /* C down to G (-3), then up to F (+3) */
-    CHECK(nth(E_ON, 1, 0)->a == 60);
-    CHECK(nth(E_ON, 2, 0)->a == 67 && nth(E_ON, 2, 3)->a == 41);   /* T3 plays as written */
-    /* the conductor's own steps give way to the FOLLOW track */
-    stop();
-    nev = 0;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 62;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
-    st(2, 0)->note[0] = 60;           /* C: degree 0 */
-    st(2, 0)->note[1] = st(2, 0)->note[2] = 0;
-    start();
-    run(L16);
-    CHECK(on_n(0)->a == 60);
-    /* its keys too: the lowest held */
-    stop();
-    nev = 0;
-    memset(st(2, 0), 0, sizeof(step_t));
-    memset(st(2, 4), 0, sizeof(step_t));
-    seq_key(&S, 2, 69, 1, 100);       /* A: -2 */
-    run(10);
-    start();
-    run(L16);
-    CHECK(on_n(0)->a == 57);
-    seq_key(&S, 2, 69, 0, 0);
-    par[AUX_BRAIN][TP_E1] = 0;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 0;
-    printf("ok %s\n", cur);
-}
-
-static void t_harmony(void)            /* harmony: the conductor's chord sets the followers' pitches */
-{
-    cur = "harmony";
-    /* the conductor's step holds a C major triad; "harmony" takes each note to the nearest tone */
-    reset();
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 60;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = 64;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 67;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
-    par[0][TP_BRAIN] = BM_HARMONY;
-    note(0, 0, 61, 100);              /* C#: up to C */
-    note(0, 1, 62, 100);              /* D: a tie between C and E, down */
-    note(0, 2, 66, 100);              /* F#: up to G */
-    note(0, 3, 72, 100);              /* C5: already a tone, its register kept */
-    start();
-    run(4 * L16 + 40);
-    CHECK(on_n(0) && on_n(0)->a == 60);
-    CHECK(on_n(1) && on_n(1)->a == 60);
-    CHECK(on_n(2) && on_n(2)->a == 67);
-    CHECK(on_n(3) && on_n(3)->a == 72);
-    stop();
-    /* "chord deg": the note's place in the scale picks a chord tone (C E G, cycled) */
-    reset();
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 60;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[1] = 64;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[2] = 67;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
-    par[0][TP_BRAIN] = BM_DEGREE;
-    note(0, 0, 60, 100);              /* C: the root */
-    note(0, 1, 62, 100);              /* D: the third */
-    note(0, 2, 64, 100);              /* E: the fifth */
-    note(0, 3, 65, 100);              /* F: back to the root */
-    note(0, 4, 67, 100);              /* G: the third */
-    note(0, 5, 69, 100);              /* A: the fifth */
-    note(0, 6, 71, 100);              /* B: the root, an octave up */
-    start();
-    run(7 * L16 + 40);
-    CHECK(on_n(0)->a == 60 && on_n(1)->a == 64 && on_n(2)->a == 67 && on_n(3)->a == 60);
-    CHECK(on_n(4)->a == 64 && on_n(5)->a == 67 && on_n(6)->a == 72);
-    stop();
-    /* a lone conductor note is its diatonic triad (G: G B D) */
-    reset();
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->note[0] = 67;
-    pat_stw(&P, &P.pat[AUX_BRAIN][0], 0)->vel = 100;
-    par[0][TP_BRAIN] = BM_HARMONY;
-    note(0, 0, 62, 100);              /* D: the triad's fifth an octave down */
-    start();
-    run(L16 + 40);
-    CHECK(on_n(0)->a == 62);
-    stop();
-    /* the FOLLOW track's step: all of its notes are the chord */
-    reset();
-    par[AUX_BRAIN][TP_E1] = 3;        /* T3 */
-    st(2, 0)->note[0] = 60;           /* C E G, not just the C */
-    st(2, 0)->note[1] = 64;
-    st(2, 0)->note[2] = 67;
-    st(2, 0)->vel = 100;
-    par[0][TP_BRAIN] = BM_HARMONY;
-    note(0, 0, 61, 100);              /* C#: to C, not to the scale's D */
-    start();
-    run(L16 + 40);
-    CHECK(on_n(0)->a == 60);
-    stop();
-    /* the FOLLOW track's held keys are the chord too */
-    reset();
-    par[AUX_BRAIN][TP_E1] = 3;
-    par[0][TP_BRAIN] = BM_HARMONY;
-    note(0, 0, 61, 100);
-    seq_key(&S, 2, 60, 1, 100);
-    seq_key(&S, 2, 64, 1, 100);
-    seq_key(&S, 2, 67, 1, 100);
-    run(10);
-    start();
-    run(L16 + 40);
-    CHECK(on_n(0)->a == 60);
-    seq_key(&S, 2, 60, 0, 0);
-    seq_key(&S, 2, 64, 0, 0);
-    seq_key(&S, 2, 67, 0, 0);
-    stop();
-    /* no chord at all: mode 3 falls back to diatonic (a degree of 0 leaves the note) */
-    reset();
-    par[0][TP_BRAIN] = BM_HARMONY;
-    start();
-    S.brain_chord = 0;                /* (an empty chord: as before harmony) */
-    seq_key(&S, 0, 62, 1, 100);       /* D: C E G would take it down to C */
-    seq_keys_live(&S, 0, &sink);
-    CHECK(on_n(0) && on_n(0)->a == 62);
-    seq_key(&S, 0, 62, 0, 0);
-    seq_keys_live(&S, 0, &sink);
-    stop();
     printf("ok %s\n", cur);
 }
 
@@ -1955,52 +1236,6 @@ static void t_random_player(void)     /* the random player: the grid's active sl
         CHECK(varied);
     }
     stop();
-    /* a pulse over a random step repeats that note (it does not draw another) */
-    reset();
-    par[0][TP_PLAYER] = PL_RAND;
-    par[0][TP_P4] = 0;
-    par[0][TP_P1] = 127;
-    lane_pool_set(P.lane, 0, 0, 0x0FFFu);
-    st(0, 0)->comp = SC_PULSE;
-    st(0, 0)->cval = 0;                           /* one repeat */
-    start();
-    run(L16 + 100);
-    CHECK(count(E_ON, 0) == 2 && on_n(0)->a == on_n(1)->a);
-    stop();
-    /* the conductor still moves the generated pitches */
-    reset();
-    par[0][TP_PLAYER] = PL_RAND;
-    par[0][TP_P4] = 0;
-    par[0][TP_P1] = 127;
-    par[0][TP_BRAIN] = BM_DIATONIC;
-    S.brain_key = 0;
-    S.brain_scale = BS_MAJOR;
-    S.brain_deg = 1;
-    lane_pool_set(P.lane, 0, 0, 1u << 0);
-    start();
-    run(L16 / 2);
-    CHECK(count(E_ON, 0) == 1 && on_n(0)->a == 62);   /* C, one scale degree along: D */
-    stop();
-    /* a step's own tonality option applies to its generated note, as to a written one: "ignore the progression"
-     * (0) sits it out of the conductor, "transpose only" (1) moves it chromatically */
-    for (int tv = 0; tv < 2; tv++) {
-        reset();
-        par[0][TP_PLAYER] = PL_RAND;
-        par[0][TP_P4] = 0;
-        par[0][TP_P1] = 127;
-        par[0][TP_BRAIN] = BM_DIATONIC;
-        S.brain_key = 0;
-        S.brain_scale = BS_MAJOR;
-        S.brain_deg = 1;
-        lane_pool_set(P.lane, 0, 0, 1u << 0);
-        note(0, 0, 60, 100);
-        st(0, 0)->comp = SC_TONALITY;
-        st(0, 0)->cval = (uint8_t)tv;
-        start();
-        run(L16 / 2);
-        CHECK(count(E_ON, 0) == 1 && on_n(0)->a == (tv ? 62 : 60));   /* (C: ignored; +1 degree as 2 semitones) */
-        stop();
-    }
     printf("ok %s\n", cur);
 }
 
@@ -2029,16 +1264,11 @@ static void t_drum_off(void)
     note(0, 0, 3, 100);               /* the pattern's 50 %: half a step */
     note(0, 4, 1, 100);
     st(0, 4)->len = 8;                /* two steps */
-    note(0, 8, 2, 100);
-    st(0, 8)->comp = SC_MULTIPLY;
-    st(0, 8)->cval = 1;               /* two hits: each a half step */
     start();
     run(10 * L16);
-    CHECK(count(E_DOFF, 0) == 4);
+    CHECK(count(E_DOFF, 0) == 2);
     CHECK(nth(E_DOFF, 0, 0)->a == 2 && near(nth(E_DOFF, 0, 0)->t, L16 / 2, 1));
     CHECK(nth(E_DOFF, 0, 1)->a == 0 && near(nth(E_DOFF, 0, 1)->t, 6 * L16 + 3, 2));
-    CHECK(nth(E_DOFF, 0, 2)->a == 1 && near(nth(E_DOFF, 0, 2)->t, 8 * L16 + L16 / 2 + 4, 2) &&
-          nth(E_DOFF, 0, 3)->a == 1 && near(nth(E_DOFF, 0, 3)->t, 9 * L16 + 4, 2));
     /* a key holds its sound until released; stop lets go of what is down */
     nev = 0;
     seq_key(&S, 0, 5, 1, 100);
@@ -2094,31 +1324,6 @@ static void t_kit11(void)            /* a kit step holds all eleven sounds, and 
         CHECK(nth(E_DRUM, 0, 2)->a == 2 && nth(E_DRUM, 0, 2)->c == 3);
         stop();
     }
-    printf("ok %s\n", cur);
-}
-
-static void t_weave_live(void)        /* the sequencer weaves live: T1's P1 with T2's P1 by rhythm, and back */
-{
-    cur = "weave-live";
-    reset();
-    note(0, 0, 60, 100);                          /* T1: hits on 1 and 3 */
-    note(0, 2, 60, 100);
-    note(1, 1, 72, 100);                          /* T2 (the one woven in): 72 then 74 */
-    note(1, 5, 74, 100);
-    S.wv_from[0] = 2;                             /* T1 weaves with T2's P1, by rhythm */
-    S.wv_pat[0] = 0;
-    S.wv_rule[0] = WV_RHYTHM;
-    S.wv_live = 1u;
-    start();
-    run(4 * L16);
-    CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 72 && nth(E_ON, 0, 1)->a == 74);
-    stop();
-    S.wv_live = 0;                                /* let go: its own notes */
-    nev = 0;
-    start();
-    run(4 * L16);
-    CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 60);
-    stop();
     printf("ok %s\n", cur);
 }
 
@@ -2666,8 +1871,8 @@ static void t_aux_tracks(void)
     start();
     run(3 * L16);
     CHECK(count(E_ON, 0) == 2);       /* both steps play: the throws are gone */
-    /* ten sequenced tracks (1-8, the conductor, a spare), then the two FX tracks: no tape */
-    CHECK(NSEQT == 10 && AUX_FX1 == NSEQT && AUX_FX2 == NSEQT + 1 && AUX_WEAVE == NSEQT + 2 && NALLTRK == 13);
+    /* eight sequenced tracks, then the two FX tracks: no tape */
+    CHECK(NSEQT == 8 && AUX_GLFO == NSEQT && AUX_FX1 == NSEQT + 1 && AUX_FX2 == NSEQT + 2 && NALLTRK == 11);
     printf("ok %s\n", cur);
 }
 
@@ -2690,64 +1895,7 @@ static void t_pattern_helpers(void)
     CHECK(a == 1 && b == 3);
     cond_ab(COND_NAB - 1, &a, &b);
     CHECK(a == 8 && b == 8);
-    CHECK(P.pat[AUX_BRAIN][0].scale == TS_4 && tp_len(&P.pat[0][0]) == 16);
-    printf("ok %s\n", cur);
-}
-
-static void t_weave(void)
-{
-    tpat_t *a = &P.pat[0][4], *b = &P.pat[0][5], *o = &P.pat[0][6];   /* (in the store: their steps on its pages) */
-    cur = "weave";
-    pattern_init(a);
-    pattern_init(b);
-    tp_len_set(a, 32);                                    /* a: notes 60 on steps 1, 5, 9 ... over two bars */
-    for (int i = 0; i < 32; i += 4)
-        pat_stw(&P, a, i)->note[0] = 60, pat_stw(&P, a, i)->vel = 90;
-    a->scale = TS_2;
-    tp_len_set(b, 16);                                    /* b: 72, 74, 76 on steps 3, 4, 8 of one bar */
-    pat_stw(&P, b, 2)->note[0] = 72, pat_stw(&P, b, 3)->note[0] = 74, pat_stw(&P, b, 7)->note[0] = 76;
-    pat_stw(&P, b, 2)->vel = pat_stw(&P, b, 3)->vel = pat_stw(&P, b, 7)->vel = 50;
-    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_BARS);   /* bar 1 a's, bar 2 b's */
-    CHECK(tp_len(o) == 32 && o->scale == TS_2);
-    CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 4)->note[0] == 60 && pat_st(&P, o, 2)->note[0] == 0);
-    CHECK(pat_st(&P, o, 16)->note[0] == 0 && pat_st(&P, o, 18)->note[0] == 72 && pat_st(&P, o, 23)->note[0] == 76 && pat_st(&P, o, 20)->note[0] == 0);
-    pattern_woven(&P, o, b, WK_MEL, a, WK_MEL, WV_BARS);   /* b (one bar) twice as long: bar 1 b's, bar 2 a's */
-    CHECK(tp_len(o) == 32 && pat_st(&P, o, 2)->note[0] == 72 && pat_st(&P, o, 16)->note[0] == 60 && pat_st(&P, o, 18)->note[0] == 0);
-    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_STEPS);  /* odd steps a's, even b's */
-    CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 2)->note[0] == 0 && pat_st(&P, o, 3)->note[0] == 74 && pat_st(&P, o, 7)->note[0] == 76);
-    CHECK(pat_st(&P, o, 19)->note[0] == 74);                 /* b looped: step 20 is b's step 4 */
-    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_RHYTHM); /* a's hits, b's notes in turn, a's velocity */
-    CHECK(tp_len(o) == 32 && pat_st(&P, o, 0)->note[0] == 72 && pat_st(&P, o, 4)->note[0] == 74 && pat_st(&P, o, 8)->note[0] == 76);
-    CHECK(pat_st(&P, o, 12)->note[0] == 72 && pat_st(&P, o, 0)->vel == 90 && pat_st(&P, o, 1)->note[0] == 0);
-    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_NOTES);  /* b's hits (looped to 32), a's notes; a's settings */
-    CHECK(tp_len(o) == 32 && o->scale == TS_2 && pat_st(&P, o, 2)->note[0] == 60 && pat_st(&P, o, 3)->note[0] == 60);
-    CHECK(pat_st(&P, o, 2)->vel == 50 && pat_st(&P, o, 0)->note[0] == 0 && pat_st(&P, o, 18)->note[0] == 60);
-    {   /* live: the weave carries on across passes: a one-bar a by bars plays b on its second pass */
-        step_t w;
-        weave_step(&P, b, WK_MEL, a, WK_MEL, WV_BARS, 16 + 2, &w);
-        CHECK(w.note[0] == 0);
-        weave_step(&P, b, WK_MEL, a, WK_MEL, WV_BARS, 2, &w);
-        CHECK(w.note[0] == 72);
-        weave_step(&P, b, WK_MEL, a, WK_MEL, WV_RHYTHM, 16 + 2, &w);   /* b's 4th hit (pass 2's first) a's 4th note */
-        CHECK(w.note[0] == 60);
-    }
-    {   /* across kinds: a kit's sounds on a melodic rhythm as the pentatonic ladder; notes onto a kit as sounds */
-        tpat_t *k = &P.pat[0][7];
-        step_t w;
-        pattern_init(k);
-        kit_add(pat_stw(&P, k, 0), 1);
-        kit_add(pat_stw(&P, k, 4), 3);
-        pat_stw(&P, k, 0)->vel = pat_stw(&P, k, 4)->vel = 100;
-        weave_step(&P, a, WK_MEL, k, WK_KIT, WV_RHYTHM, 4, &w);   /* a's 2nd hit: the kit's 2nd (sound 3): F3 */
-        CHECK(w.note[0] == 53 && w.vel == 90);
-        weave_step(&P, k, WK_KIT, a, WK_MEL, WV_RHYTHM, 0, &w);   /* the kit's 1st hit: a's 1st note (60) as a sound */
-        CHECK(kit_mask(&w) == 1u << (60 % NDRUM) && w.note[2] == 0);
-        weave_step(&P, a, WK_MEL, k, WK_FX, WV_STEPS, 1, &w);     /* a throw's step onto notes: nothing taken */
-        CHECK(step_empty(&w));
-    }
-    pattern_init(b);                              /* no notes to take: the rhythm stays as it was */
-    pattern_woven(&P, o, a, WK_MEL, b, WK_MEL, WV_RHYTHM);
-    CHECK(pat_st(&P, o, 0)->note[0] == 60 && pat_st(&P, o, 4)->note[0] == 60);
+    CHECK(tp_len(&P.pat[0][0]) == 16);
     printf("ok %s\n", cur);
 }
 
@@ -2837,11 +1985,8 @@ static void hit_set(int trk, int step, int sound, int cond, int comp, int cval, 
 {
     int ln = lane_alloc(P.lane, trk, 0, (int)(LANE_HIT0 + (unsigned)(sound - 1)), 0);
     hit_t *h = &P.hit[nhit_used];
+    (void)comp, (void)cval, (void)comp2, (void)cval2;   /* (the tricks are gone: the arguments stay for the calls) */
     h->cond = (uint8_t)cond;
-    h->comp = (uint8_t)comp;
-    h->cval = (uint8_t)cval;
-    h->comp2 = (uint8_t)comp2;
-    h->cval2 = (uint8_t)cval2;
     P.lane[ln].val[step] = (uint8_t)nhit_used++;
 }
 static int hits_of(int sound, uint32_t from, uint32_t to)   /* track 1's drum hits of sound (1..) in [from, to) */
@@ -2997,104 +2142,6 @@ static void t_hit_cond(void)
     start();
     run(8 * L16 - L16 / 2);
     CHECK(hits_of(1, 0, ~0u) == 4 && hits_of(3, 0, ~0u) == 4 && hit_n(1, 0)->t < 4 && near(hit_n(3, 0)->t, L16, 2));
-    /* a skip trigger of its own */
-    stop();
-    kit_reset();
-    tp_len_set(&P.pat[0][0], 1);
-    note(0, 0, 1, 100);
-    note(0, 0, 3, 100);
-    hit_set(0, 0, 3, 0, SC_SKIP, SK_VAL(2, 0), 0, 0);   /* the hat every third pass */
-    start();
-    run(9 * L16 - L16 / 2);
-    CHECK(hits_of(1, 0, ~0u) == 9 && hits_of(3, 0, ~0u) == 3 && near(hit_n(3, 0)->t, 2 * L16 + 1, 2));
-    printf("ok %s\n", cur);
-}
-
-static void t_hit_flam(void)                      /* the snare flams, the kick beside it hits once, on the step */
-{
-    cur = "hit flam";
-    kit_reset();
-    note(0, 0, 1, 100);
-    note(0, 0, 2, 100);
-    hit_set(0, 0, 2, 0, SC_FLAM, 3, 0, 0);        /* 4/32 of a step */
-    start();
-    run(L16 - L16 / 4);
-    CHECK(hits_of(1, 0, ~0u) == 1 && hit_n(1, 0)->t < 4 && hit_n(1, 0)->b == 100);
-    CHECK(hits_of(2, 0, ~0u) == 2 && hit_n(2, 0)->t < 4 && hit_n(2, 0)->b == 55);
-    CHECK(near(hit_n(2, 1)->t, L16 / 8, 2) && hit_n(2, 1)->b == 100);
-    printf("ok %s\n", cur);
-}
-
-static void t_hit_multiply(void)                  /* the hat in four, the snare flams, the kick once: on one step */
-{
-    cur = "hit multiply";
-    kit_reset();
-    note(0, 0, 1, 100);
-    note(0, 0, 2, 100);
-    note(0, 0, 3, 100);
-    hit_set(0, 0, 3, 0, SC_MULTIPLY, 3, 0, 0);
-    hit_set(0, 0, 2, 0, SC_FLAM, 3, 0, 0);
-    note(0, 1, 3, 100);                           /* the next step's hat: once */
-    start();
-    run(2 * L16 - L16 / 4);
-    CHECK(hits_of(1, 0, ~0u) == 1 && hits_of(2, 0, ~0u) == 2);
-    CHECK(hits_of(3, 0, L16 - 4) == 4 && hits_of(3, L16 - 4, ~0u) == 1);
-    CHECK(near(hit_n(3, 1)->t, L16 / 4, 2) && near(hit_n(3, 2)->t, L16 / 2, 2) && near(hit_n(3, 3)->t, 3 * L16 / 4, 2));
-    CHECK(near(hit_n(2, 1)->t, L16 / 8, 2));
-    printf("ok %s\n", cur);
-}
-
-static void t_hit_pulse(void)                     /* the kick's own pulse: it repeats, the hat on the step does not */
-{
-    cur = "hit pulse";
-    kit_reset();
-    note(0, 0, 1, 100);
-    note(0, 0, 3, 80);
-    hit_set(0, 0, 1, 0, SC_PULSE, 1, 0, 0);       /* three: steps 1-3 */
-    note(0, 1, 2, 90);                            /* a snare on step 2: plays */
-    note(0, 2, 1, 100);                           /* a kick on step 3: covered, the pulse's stands for it */
-    note(0, 4, 1, 100);                           /* and on 5: where it was */
-    start();
-    run(5 * L16 + 10);
-    CHECK(hits_of(1, 0, ~0u) == 4 && hits_of(3, 0, ~0u) == 1 && hits_of(2, 0, ~0u) == 1);
-    CHECK(near(hit_n(1, 1)->t, L16, 2) && near(hit_n(1, 2)->t, 2 * L16 + 1, 2) && near(hit_n(1, 3)->t, 4 * L16 + 2, 2));
-    /* a hold of its own: the kick's gate over the steps it covers, the hat's its own */
-    stop();
-    kit_reset();
-    note(0, 0, 1, 100);
-    note(0, 0, 3, 100);
-    hit_set(0, 0, 1, 0, SC_HOLD, 1, 0, 0);
-    note(0, 1, 1, 100);                           /* covered */
-    start();
-    run(4 * L16);
-    CHECK(hits_of(1, 0, ~0u) == 1 && hits_of(3, 0, ~0u) == 1);
-    printf("ok %s\n", cur);
-}
-
-static void t_hit_velocity(void)                  /* a velocity trick on the kick alone */
-{
-    cur = "hit velocity";
-    kit_reset();
-    note(0, 0, 1, 100);
-    note(0, 0, 3, 100);
-    hit_set(0, 0, 1, 0, SC_VELOCITY, 0, 0, 0);    /* 4 */
-    start();
-    run(L16 / 2);
-    CHECK(hit_n(1, 0)->b == 4 && hit_n(3, 0)->b == 100);
-    /* the jump on a hit: when the hit plays (its 1:2), the track jumps */
-    stop();
-    kit_reset();
-    tp_len_set(&P.pat[0][0], 4);
-    note(0, 0, 3, 100);
-    note(0, 1, 1, 100);
-    note(0, 1, 3, 100);
-    note(0, 2, 3, 100);
-    note(0, 3, 3, 100);
-    hit_set(0, 1, 1, COND_AB + 0, SC_JUMP, 5, 0, 0);   /* the kick on step 2 jumps back, on the first of two passes */
-    start();
-    run(10 * L16 - L16 / 2);
-    /* steps 1 2 (jump) 1 2 (no: pass 2) 3 4 | 1 2 (pass 3: jump) 1 2 = kicks on 2 at steps 0..9: the first, the third */
-    CHECK(hits_of(1, 0, ~0u) == 2 && hits_of(3, 0, ~0u) == 10);
     printf("ok %s\n", cur);
 }
 
@@ -3105,11 +2152,11 @@ static void t_hit_rec(void)                       /* a sound recorded back onto 
     kit_reset();
     tp_len_set(&P.pat[0][0], 4);
     note(0, 0, 3, 100);                           /* the hat on step 1; the kick taken off it, its flam and velocity left */
-    hit_set(0, 0, 1, 0, SC_FLAM, 3, 0, 0);
+    hit_set(0, 0, 1, 50, 0, 0, 0, 0);
     lh = lane_find(P.lane, 0, 0, (int)LANE_HIT0, 0);
     lv = lane_alloc(P.lane, 0, 0, (int)LANE_VEL0, 0);
     P.lane[lv].val[0] = 30;
-    hit_set(0, 0, 2, 0, SC_FLAM, 3, 0, 0);        /* the snare's (not on the step either), left alone */
+    hit_set(0, 0, 2, 50, 0, 0, 0, 0);        /* the snare's (not on the step either), left alone */
     S.rec = 1;
     start();
     run(4 * L16 + 50);                            /* step 1 again, just past */
@@ -3290,20 +2337,6 @@ static void t_slice_custom_lanes(void)
                 at4 = (int)ev[k].t;
         CHECK(at4 > 0 && lock_val(0, TP_E2, (uint32_t)at4 - 1u) == SL_CUSTOM - 1 &&   /* (3 until then) */
               lock_val(0, TP_E2, (uint32_t)at4) >= SL_CUSTOM && (e ? lock_val(0, TP_E2, (uint32_t)at4) == SL_CUSTOM : 1));
-        stop();
-        reset();                                 /* a ramp that ends on custom's lock: it arrives there, not before */
-        par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
-        P.pat[0][0].shape = 100;
-        k = lane_alloc(P.lane, 0, 0, TP_E2, 0);
-        P.lane[k].val[0] = 0;
-        P.lane[k].val[8] = SL_CUSTOM;
-        st(0, 8)->comp = SC_SKIP_LOCK;           /* (its locks skipped on the first pass: the ramp's end sends it) */
-        st(0, 8)->cval = SK_VAL(1, 0);
-        start();
-        mrun_to(BAR / 2 - 600);
-        CHECK(lock_val(0, TP_E2, now) == SL_CUSTOM - 1 && !locks_of(0, TP_E2, SL_CUSTOM));
-        mrun_to(BAR / 2 + 600);              /* (a ramp moves at a block's start) */
-        CHECK(lock_val(0, TP_E2, now) == SL_CUSTOM);
         stop();
         reset();                                 /* custom's own lock, shaped: as it was */
         par[0][TP_ENGINE] = e ? EG_KNIT : EG_SLICE;
@@ -3687,8 +2720,6 @@ int main(void)
     t_pattern_helpers();
     t_phase();
     t_cue_bar();
-    t_flam();
-    t_weave();
     t_timing();
     t_scale();
     t_groove();
@@ -3696,39 +2727,18 @@ int main(void)
     t_long_page();
     t_pages();
     t_chord();
-    t_pulse();
-    t_pulse_kit();
-    t_follow();
-    t_harmony();
-    t_hold();
-    t_multiply();
-    t_velocity();
-    t_ramp();
-    t_random();
-    t_portamento();
-    t_bend();
-    t_jump();
     t_loop();
-    t_jump_chance();
-    t_skip();
-    t_components();
     t_cond();
     t_fill();
     t_locks();
     t_kit11();
     t_hit_cond();
     t_hit_fill();
-    t_hit_flam();
-    t_hit_multiply();
-    t_hit_pulse();
-    t_hit_velocity();
     t_hit_rec();
-    t_weave_live();
     t_song();
     t_song_bars();
     t_song_block();
     t_song_end();
-    t_brain();
     t_arp();
     t_maestro();
     t_player_switch();

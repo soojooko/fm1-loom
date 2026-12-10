@@ -97,7 +97,7 @@ static const char *const TSHAPE_N[5] = {"sine", "saw", "expo", "square", "blip"}
 static const char *const LDEST_N[NLD] = {"synth", "envelope", "filter", "voice", "synth free", "env free", "filter free",
                                          "voice free"};
 static const char *const DUCK_N[DUCK_KICK + 1] = {"track 1", "track 2", "track 3", "track 4", "track 5", "track 6", "track 7",
-                                       "track 8", "conductor", "throws", "metro", "kicks"};
+                                       "track 8", "metro", "kicks"};
 static const char *const PLAYER_N[NPL] = {"off", "arp", "strum", "hold", "random"};
 static const char *const ARPSPD_N[NARPSPD] = {"1/4D", "1/4", "1/8D", "1/4T", "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32",
                                                "1/32T", "1/64"};
@@ -106,7 +106,6 @@ static const char *const ARPSTY_N[6] = {"off", "pedal", "thirds", "double", "ski
 static const char *const ARPGLD_N[3] = {"off", "low", "high"};
 static const char *const ARPSTE_N[3] = {"mono", "narrow", "wide"};
 static const char *const MPAT_N[4] = {"up", "down", "updown", "random"};
-static const char *const BRAIN_N[NBM] = {"no", "diatonic", "transp", "harmony", "degree"};
 static const char *const BEND_N[9] = {"off", "1", "2", "3", "4", "5", "6", "7", "octave"};
 static const char *const WTNAME_N[WT_NTABLE + SMP_NWT] = {"shapes", "nasal", "grit", "vocal", "spiral", "fold", "octaves",
                                                 "glass", "chirp",
@@ -128,8 +127,7 @@ static const char *const VOILE_N[NVOILE] = {"vosim", "vowel", "choir", "whisper"
 static const char *const LACE_N[NLACE] = {"bar", "marimba", "church", "glass", "plate", "string", "wood", "gong", "bowl"};
 static const char *const LACEX_N[NLX] = {"mallet", "noise", "bow"};
 static const char *const TT_CHORD_N[TT_NCHORD] = {"octaves", "fifth", "minor", "min7", "min9", "min11", "major", "maj7",
-                                                  "maj9", "sus4", "6/9", "min6", "10th", "dom7", "7b9", "half-dim",
-                                                  "in key", "conductor"};
+                                                  "maj9", "sus4", "6/9", "min6", "10th", "dom7", "7b9", "half-dim"};
 static const char *const TT_WAVES_N[TT_NWAVES] = {"saws", "sines", "pulses", "squares", "glass", "harmonic", "saw sine",
                                                   "pls sine", "sine pls", "pls saw", "saw duo", "mixed"};
 static const char *const ACIDW_N[2] = {"saw", "square"};
@@ -1754,59 +1752,12 @@ static const uint8_t TT_WAVES[TT_NWAVES][4] = {   /* (the sets Chordism's preset
     {TW_SQUARE, TW_SQUARE, TW_SQUARE, TW_SQUARE}, {TW_SINE, TW_TRI, TW_TRI, TW_SINE}, {TW_WT, TW_WT, TW_WT, TW_WT},
     {TW_SAW, TW_SAW, TW_SINE, TW_SINE},     {TW_PULSE, TW_PULSE, TW_SINE, TW_SINE}, {TW_SINE, TW_SINE, TW_PULSE, TW_PULSE},
     {TW_PULSE, TW_PULSE, TW_SAW, TW_SAW},   {TW_SAW, TW_SAW, TW_OFF, TW_OFF},       {TW_SINE, TW_PULSE, TW_SQUARE, TW_PULSE}};
-/* the conductor as the engine gave it (synth_conductor): read by tt_iv only, written between blocks */
-static uint8_t cd_key;
-static uint16_t cd_mask = 0xFFFu;
-static uint32_t cd_chord;
-void synth_conductor(int key, uint16_t scale_mask, uint32_t chord)
-{
-    cd_key = (uint8_t)(((key % 12) + 12) % 12);
-    cd_mask = scale_mask & 0xFFFu ? (uint16_t)(scale_mask & 0xFFFu) : 0xFFFu;
-    cd_chord = chord;
-}
-/* a chord's four intervals above the note n (before spread and rotation): its type's; "in key", thirds stacked in the
- * conductor's scale from the note's degree (the note itself if outside the scale, the scale's notes above it); 
- * "conductor", its chord's notes each at its first place at or above the note, ascending (a triad's root again an
- * octave up; no chord yet: in key) */
+/* a chord's four intervals above the note: its type's */
 static void tt_iv(int ch, int n, int *iv)
 {
-    int k;
-    if (ch < TT_INKEY) {
-        for (k = 0; k < 4; k++)
-            iv[k] = TT_CHORD[ch][k];
-        return;
-    }
-    if (ch == TT_COND && cd_chord) {
-        int pc[4], np = 0;
-        for (k = 0; k < 4; k++) {
-            int note = (int)(cd_chord >> (8 * k) & 0xFFu);
-            if (note)
-                pc[np++] = note % 12;
-        }
-        for (k = 0; k < np; k++)                 /* each above the note, the nearest */
-            iv[k] = ((pc[k] - n % 12) % 12 + 12) % 12;
-        for (int a = 0; a < np; a++)             /* (ascending) */
-            for (int b = a + 1; b < np; b++)
-                if (iv[b] < iv[a]) {
-                    int t = iv[a];
-                    iv[a] = iv[b];
-                    iv[b] = t;
-                }
-        for (k = np; k < 4; k++)                 /* (fewer than four: the lowest again, octaves up) */
-            iv[k] = iv[k - np] + 12;
-        return;
-    }
-    {   /* in key: the scale's notes above the note, every other one (thirds) */
-        int up = 0, found = 0;
-        iv[0] = 0;
-        for (int st = 1; found < 3 && st < 48; st++)
-            if (cd_mask >> (((n + st - cd_key) % 12 + 12) % 12) & 1u) {
-                if (++up % 2 == 0)
-                    iv[++found] = st;
-            }
-        for (k = found + 1; k < 4; k++)
-            iv[k] = iv[k - 1] + 12;
-    }
+    (void)n;
+    for (int k = 0; k < 4; k++)
+        iv[k] = TT_CHORD[ch][k];
 }
 /* the chord a tartan sound plays (the Engine page's picture): its four voices' intervals (semitones), levels (0..1)
  * and places (0 left .. 1 right), as tt_prep makes them */
@@ -1816,7 +1767,7 @@ void tartan_voices(const uint8_t *par, float *semis, float *lvl, float *pan)
     float sp = (float)par[TP_E2] / 64.0f, mi = (float)par[TP_KSYNC] * (15.0f / 127.0f), ma = (float)par[TP_KSWEEP] / 127.0f;
     float pi = (float)par[TP_KCROSS] * (15.0f / 127.0f), w = (float)par[TP_X3] / 127.0f;
     int ml = (int)mi, pl = (int)pi;
-    tt_iv(ch, 60 + cd_key, base);                /* (the picture's: the chord on the key's tonic) */
+    tt_iv(ch, 60, base);                         /* (the picture's: the chord on C) */
     for (int k = 0; k < 4; k++) {
         float lv = 0.1f * ((float)TT_LEVEL[ml][k] + ((float)TT_LEVEL[ml < 15 ? ml + 1 : 15][k] - (float)TT_LEVEL[ml][k]) * (mi - (float)ml));
         float pn = 0.1f * ((float)TT_PAN[pl][k] + ((float)TT_PAN[pl < 15 ? pl + 1 : 15][k] - (float)TT_PAN[pl][k]) * (pi - (float)pl));
@@ -5185,7 +5136,7 @@ static const tp_info_t FIXED[NTP_SOUND + 13] = {
     {"hold", 0, 1, 0, PK_SWITCH, 0},                    {"gate", ARP_GATE_LO, 127, 64, PK_PCT, 0},
     {"style", 0, 5, 0, PK_NAMES, ARPSTY_N},             {"glide", 0, 2, 0, PK_NAMES, ARPGLD_N},
     {"stereo", 0, 2, 0, PK_NAMES, ARPSTE_N},            {"level", 0, 127, 100, PK_FADER, 0},
-    {"pan", 0, 127, 64, PK_BIP, 0},                     {"follow", 0, NBM - 1, 1, PK_NAMES, BRAIN_N},
+    {"pan", 0, 127, 64, PK_BIP, 0},                     {"spare", 0, 127, 0, PK_NUM, 0},
     {"midi out", 0, TP_CHAN_MAX, 1, PK_NUM, 0}};
 /* a drumline key's values (synth.h DP_*); its model's knobs take their names and defaults from drumline.c
  * (tp_info_par). The key's envelope and filter: its Envelope and Filter pages */

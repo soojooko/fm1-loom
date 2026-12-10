@@ -45,14 +45,12 @@ knob 1 send2 10
 preset 2 finger_bass knit
 # (the song was written before a bass preset sat an octave down)
 param 2 oct 2
-knob 2 brain diatonic
 knob 2 ltype pump
 knob 2 lspeed track_1
 knob 2 lamt 44
 knob 2 level 107
 # T3 tines "felt piano": the minor-ninth stabs, warm, into the dotted echo
 preset 3 piano_stab sample
-knob 3 brain diatonic
 knob 3 level 89
 knob 3 send1 44
 knob 3 send2 28
@@ -61,7 +59,6 @@ knob 3 cut 92
 preset 4 dusty_pad knit
 knob 4 e1 5
 knob 4 cut 78
-knob 4 brain diatonic
 knob 4 ltype pump
 knob 4 lspeed track_1
 knob 4 lamt 100
@@ -74,7 +71,6 @@ knob 5 e1 u1
 knob 5 e4 127
 knob 5 ftype hp12
 knob 5 cut 88
-knob 5 brain no
 knob 5 level 97
 # T6 "hey" (user 2) through the echo
 knob 6 engine sample
@@ -84,13 +80,11 @@ knob 6 a 0
 knob 6 s 127
 knob 6 r 60
 knob 6 cut 110
-knob 6 brain no
 knob 6 level 100
 knob 6 send1 60
 knob 6 send2 36
 # T7 cane "hand drum": a tuned drum, off the conductor
 preset 7 hand_drum cane
-knob 7 brain no
 knob 7 pan 88
 knob 7 level 87
 knob 7 send2 20

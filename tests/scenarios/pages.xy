@@ -204,18 +204,7 @@ expect page Steps
 # the aux tracks' pages
 tap EDIT
 spin SELECT 6
-expect trk 9
-wait 40
-shot brain.png
-tap EDIT
-wait 40
-shot brain_routing.png
-spin SELECT 1
-expect trk 13
-wait 40
-shot weave_track.png
-spin SELECT 1
-expect trk 14
+expect trk 12
 expect page Lanes
 wait 40
 shot mod_track.png
@@ -234,11 +223,11 @@ wait 40
 shot fx2.png
 shot fx2_lush.png
 # the reverb's SPU modes (its first extra): the longest names on the page, its title and its list (lush the default)
-knob 12 s1x1 space_echo
+knob 11 s1x1 space_echo
 wait 40
-expect par12.s1x1 7
+expect par11.s1x1 7
 shot fx2_space_echo.png
-knob 12 s1x1 chaos_echo
+knob 11 s1x1 chaos_echo
 wait 40
 shot fx2_chaos_echo.png
 tap SEL
@@ -249,11 +238,11 @@ tap HOME
 # catalog's, 2026-11-27)
 turn PRESET -1
 wait 40
-expect par12.ctype 17
+expect par11.ctype 17
 shot fx2_rumble.png
 turn PRESET 1
 wait 40
-expect par12.ctype 18
-expect par12.s1x1 12
-expect par12.camt 64
+expect par11.ctype 18
+expect par11.s1x1 12
+expect par11.camt 64
 expect trk 1

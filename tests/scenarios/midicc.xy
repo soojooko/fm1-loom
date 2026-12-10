@@ -148,19 +148,19 @@ midi B8 5D 26
 midi B9 11 27
 midi B9 5D 28
 wait 40
-expect par11.cmix 35
-expect par11.camt 34
-expect epar11.camt 34
-expect par11.cut 36
-expect par11.fenv 37
-expect par11.send2 38
-expect par12.ctone 39
-expect par11.level 100
+expect par10.cmix 35
+expect par10.camt 34
+expect epar10.camt 34
+expect par10.cut 36
+expect par10.fenv 37
+expect par10.send2 38
+expect par11.ctone 39
+expect par10.level 100
 # CC 93 on FX II's channel: nothing (FX II has no feed; only FX I's goes into FX II)
-param 12 23 50
+param 11 23 50
 midi B9 5D 7F
 wait 40
-expect par12.23 50
+expect par11.23 50
 # the master on 11: level, EQ, a list scaled (Master FX's effect, the catalog's 0..18), release; its knob 3 on 29
 midi BA 07 29
 midi BA 10 2A
@@ -207,8 +207,8 @@ expect lane 3 1 49 0
 projnew
 track 3
 expect trk 3
-track 9
-expect trk 9
+track 10
+expect trk 10
 # eng_midi_trk follows inst_trk() once a frame (ui_frame)
 wait 20
 midi 9B 3C 64

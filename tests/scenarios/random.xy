@@ -30,27 +30,6 @@ tapkey w6
 expect pool 2 1 0x11
 shot random_pool.png
 tap SEQ
-# the follow mode's notes are dotted under their keys, whether or not the pool holds them (C major here)
-knob 2 brain diatonic
-key w0 down
-tap SEQ
-key w0 up
-shot random_pool_dots.png
-tap SEQ
-# harmony: the dots shrink to the conductor's chord (D minor: D F A), held on its keys
-knob 2 brain harmony
-play 9 62 on
-play 9 65 on
-play 9 69 on
-key w0 down
-tap SEQ
-key w0 up
-shot random_pool_chord.png
-tap SEQ
-play 9 62 off
-play 9 65 off
-play 9 69 off
-knob 2 brain diatonic
 # steps as active slots: tap two on (with none set, every step plays)
 tapkey w0
 tapkey w2

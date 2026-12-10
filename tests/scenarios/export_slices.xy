@@ -11,13 +11,11 @@ param 3 1 17
 param 3 2 4
 param 3 3 64
 param 3 4 127
-param 3 brain 0
 param 4 0 7
 param 4 1 18
 param 4 2 4
 param 4 3 64
 param 4 4 127
-param 4 brain 0
 cuts 4 even 4
 cuts 4 move 1 3000
 cuts 4 move 3 5000

@@ -23,7 +23,7 @@ expect plen2 240
 turn K2 1
 wait 20
 expect plen2 256
-expect pagesfree 80
+expect pagesfree 64
 tap OCT+
 tap OCT+
 tap OCT+
@@ -44,7 +44,7 @@ wait 50
 tapkey w4
 wait 50
 expect note 2 1 149 60
-expect pagesfree 78
+expect pagesfree 62
 # (the page the step took, and the undo's copy of it)
 undo
 wait 50
@@ -66,4 +66,4 @@ reboot
 wait 400
 expect plen2 256
 expect note 2 1 149 60
-expect pagesfree 79
+expect pagesfree 63

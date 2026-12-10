@@ -6,7 +6,7 @@
 # (2026-11-27: a delay takes what its time needs at the tempo, efx_delay_blocks; at 60 BPM a default delay
 # needs its longest line, 24 blocks, as these counts assume)
 bpm 60
-knob 12 s1x1 lush
+knob 11 s1x1 lush
 wait 300
 expect fxroom1 1
 expect fxroom2 1

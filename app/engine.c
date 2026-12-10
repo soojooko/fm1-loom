@@ -237,7 +237,7 @@ static void guard_apply(void)
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR): type:4 | a:8 | b:8 | c:12 (C_PARAM: b
  * the parameter's low eight bits, c its value and, at bit 8, its ninth: synth.h NTP) */
-enum { C_PARAM, C_ALL, C_KEY, C_KEYS_OFF, C_BRAIN_KEY, C_MASTER, C_PANIC,
+enum { C_PARAM, C_ALL, C_KEY, C_KEYS_OFF, C_MASTER, C_PANIC,
        C_METRO, C_TEMPO, C_GROOVE, C_SONG, C_POOL, C_NOP };     /* at most sixteen: the type is four bits */
 #define CQ 512u
 static uint32_t cq[CQ];
@@ -287,7 +287,6 @@ int engine_key_heard(int note)
     return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 31] : -1;
 }
 void engine_keys_off(int trk) { cq_put(C_KEYS_OFF, (uint32_t)trk, 0, 0); }
-void engine_brain_key(int note, int on) { cq_put(C_BRAIN_KEY, (uint32_t)note, (uint32_t)(on != 0), 0); }
 void engine_master(int p, int val)
 {
     if (p >= 0 && p < NMS)
@@ -474,8 +473,6 @@ static void apply_param(int trk, int param, int val)       /* ISR: C_PARAM */
         }
     } else if (trk < NTRK && eng_drum[trk] && is_filter_param(param) && !locked) {
         dl_filter_update(trk);
-    } else if (trk == AUX_BRAIN && param == TP_E4) {
-        seq.brain_link = (uint8_t)(val > NTRK ? NTRK : val);   /* the linked track 1..8, 0 none */
     } else if (trk >= NTRK && !locked) {
         aux_changed(trk, param);
     }
@@ -502,8 +499,6 @@ static void apply_all(int trk)                             /* ISR: C_ALL (a load
         }
         dl_rehome();
     } else {
-        if (trk == AUX_BRAIN)
-            seq.brain_link = (uint8_t)(epar[trk][TP_E4] > NTRK ? NTRK : epar[trk][TP_E4]);
         aux_changed(trk, TP_E1);
     }
 }
@@ -927,7 +922,6 @@ static void drain(void)
         case C_ALL: apply_all((int)a); break;
         case C_KEY: seq_key(&seq, (int)a, (int)b, (int)((v >> 7) & 1u), (int)(v & 0x7Fu)); break;
         case C_KEYS_OFF: seq_keys_let_go(&seq, (int)a); break;   /* (the keys let go: a held arp plays on) */
-        case C_BRAIN_KEY: seq_brain_key(&seq, (int)a, (int)b); break;
         case C_MASTER:
             master_set(MST, (int)a, (int)v);
             seq_mod_hand(&seq, MODT_MST, (int)a);
@@ -1465,8 +1459,6 @@ static void render_sub(uint32_t n, uint32_t at)
 #if TRK_TAP
     tap_set(n, at);                                       /* the USB audio input's tracks: this stretch's sinks */
 #endif
-    synth_conductor(seq.brain_key, BRAIN_SCALE[seq.brain_scale % NBS], seq.brain_chord);   /* (tartan's in key and
-                                                           * conductor chords) */
     {
         uint32_t dm = 0;                                  /* the synth tracks in the drums group (seq: a slice track's) */
         for (t = 0; t < NTRK; t++)
@@ -1617,17 +1609,17 @@ static void render_sub(uint32_t n, uint32_t at)
 
 #define VOL_SLEW 0.0045f                                 /* MASTER's glide: ~5 ms to most of a turn (1 - e^-1 in 220 samples) */
 static float vol_s;                                      /* MASTER's gain as it glides (the render only) */
-_Static_assert(SY_GLFO_TRK == AUX_BRAIN, "the shared LFO's knobs are the conductor's");
+_Static_assert(SY_GLFO_TRK == AUX_GLFO, "the shared LFO's knobs are AUX_GLFO's");
 float engine_glfo_now(void) { return synth_glfo_now(SY); }
 /* the shared LFO on the kits (synth.h GD_*; the synth moves the melodic tracks itself): once a block, over the engine's
  * own copy of the kit's knobs (epar, what drumline reads: at a hit, or each chunk for the filter), each value
  * modulated kept beside its base (the knob's, or a lock's: a write by anyone else since is the new base) and put
- * back when the LFO lets go of it. The conductor's TP_P1 picks the sound: 0 every key, 1..11 that key. Pitch is
+ * back when the LFO lets go of it. AUX_GLFO's TP_P1 picks the sound: 0 every key, 1..11 that key. Pitch is
  * not here: s_drum adds it to the hit's tuning */
 static struct { int16_t p; uint8_t base, last; } gk[NTRK][NDRUM + 1];   /* (the kit's character: slot NDRUM) */
 static void glfo_kits(void)
 {
-    const uint8_t *g = epar[AUX_BRAIN];
+    const uint8_t *g = epar[AUX_GLFO];
     static const uint8_t DPD[NGD] = {DP_CUT, DP_RES, 0xFF, DP_PAN, DP_VOLUME, DP_SEND1, DP_SEND2, 0xFF};
     int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, dest = g[TP_LDEST] % NGD, snd = g[TP_P1];
     int on = g[TP_LTYPE] != 0 && g[TP_LTYPE] <= NGS;
@@ -1661,7 +1653,7 @@ static void glfo_kits(void)
 }
 static int glfo_kit_semis(int trk, int sound)            /* the shared LFO on a kit's pitch: semitones for a hit */
 {
-    const uint8_t *g = epar[AUX_BRAIN];
+    const uint8_t *g = epar[AUX_GLFO];
     int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, snd = g[TP_P1];
     float off;
     if (!g[TP_LTYPE] || g[TP_LTYPE] > NGS || g[TP_LDEST] % NGD != GD_PITCH || !(route >> trk & 1) ||
@@ -1966,7 +1958,6 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
     seq.mst = proj.master;
     seq.groove_type = (uint8_t)(proj.groove < NGROOVE ? proj.groove : GR_SWING);
     seq.groove_amt = proj.groove_amt;
-    seq.brain_link = (uint8_t)(par[AUX_BRAIN][TP_E4] > NTRK ? NTRK : par[AUX_BRAIN][TP_E4]);
     for (t = 0; t < NSEQT; t++)
         eng_step[t] = 0;
     eng_voices_max = NVOICE;

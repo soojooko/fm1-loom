@@ -125,7 +125,7 @@ def main():
     looks = []
     for large in (0,):                           # (large type is left out of this build: 2026-12-07)
         L = ["wait 300", "large %d" % large, "samples build/gen/cuts_sizes.bin", "projnew", "track 3", "param 3 0 7",
-             "param 3 1 20", "param 3 2 4", "param 3 3 64", "param 3 4 127", "param 3 brain 0", "tap EDIT",
+             "param 3 1 20", "param 3 2 4", "param 3 3 64", "param 3 4 127", "tap EDIT",
              "tap EDIT", "expect page Slices", "expect large %d" % large, "wait 1500"]
         n = 0
 

@@ -8,20 +8,16 @@
  *         n -= k;
  *     }
  *
- * Ten sequenced tracks (1-8, brain, and a spare slot: the throws were stripped in 0.22), each on its own pattern, with its own step counter, length and
+ * Eight sequenced tracks, each on its own pattern, with its own step counter, length and
  * scale. The song (pattern.h song_t) places patterns on T1-T8 in bars of 16 sixteenths; while it is empty each
  * track plays its chosen pattern, and a pattern picked comes in at the next bar line. Time is counted in ticks
  * (PPS a sixteenth) at the tempo, swung and grooved per track.
  *
- * Step components run here: pulse and hold stall the counter, multiply ratchets, velocity fixes,
- * ramps and random move the note along the brain's scale pass by pass, portamento glides, bend writes
- * the track's perf pitch over the step, jump moves the counter, skip (and the condition) decide
- * whether the step fires. Parameter locks: before a step fires, each lane of the pattern sets its
+ * The step's condition decides whether it fires. Parameter locks: before a step fires, each lane of the pattern sets its
  * value (ramped toward the next lock when the pattern's shape says so) through the sink.
  *
  * Players: the keys reach the engine through seq_key(): arp (clocked here), maestro (the recorded
- * chord, transposed, rolled), hold; the brain shifts routed tracks' notes diatonically (its degree
- * from its keys or its steps; its link track plays its keys in parallel).
+ * chord, transposed, rolled), hold.
  *
  * Clock: internal (BPM) or MIDI clock in (24 ppqn, seq_ext_clock); clock and transport out through
  * the sink. SEQ_CLK_* (the project's byte: 0 and 1 were off and on): internal neither follows nor sends, send sends
@@ -34,16 +30,6 @@
 
 #define SEQ_FS 44100u
 enum { SEQ_CLK_INTERNAL, SEQ_CLK_SEND, SEQ_CLK_RECEIVE, SEQ_NCLK };
-/* brain scales (the key's), 12-bit masks in BRAIN_SCALE[] */
-enum { BS_MAJOR, BS_MINOR, BS_DORIAN, BS_MIXO, BS_LYDIAN, BS_PHRYGIAN, BS_HARM_MINOR, BS_PENTA, BS_PENTA_MIN,
-       BS_CHROMATIC, NBS };
-extern const char *const BS_NAME[NBS];
-extern const uint16_t BRAIN_SCALE[NBS];
-int brain_shift(int note, int key, int scale, int degree, int mode, int snap);   /* the note moved `degree` scale
-                                               * steps (mode: TP_BRAIN 1 diatonic, 2 transpose); snap: diatonic at
-                                               * degree 0 puts the note in the scale too (the conductor's SNAP) */
-int scale_step(int note, int key, int scale, int steps);               /* a note `steps` degrees along the scale */
-int scale_snap(int note, int key, int scale);                          /* the nearest scale note (ties go down) */
 
 typedef struct {
     void (*note_on)(void *ctx, int trk, int note, int vel, int glide_ms, uint32_t tag);
@@ -76,62 +62,34 @@ typedef struct {                      /* one track's runtime (interrupt only) */
     uint8_t started;
     uint8_t grid_h, grid_len;         /* the scale (half-sixteenths a step) and length - 1 it last stepped with */
     uint32_t origin_h8;               /* when its step 1 began: half-sixteenths since start, Q8 (the phase) */
-    uint8_t stall;                    /* pulse / hold: steps it still covers (the playhead goes on, in time) */
-    uint8_t ratchet, ratchets;        /* multiply: hits done, hits wanted */
-    uint8_t flam_gap;                 /* flam: 32nds of a step to the step's own hit after the grace (0 none) */
-    uint16_t pass;                    /* passes of the pattern since start (conditions, skips, ramps) */
+    uint16_t pass;                    /* passes of the pattern since start (conditions) */
     /* random (PL_RAND), interrupt only: the phrase seeds, re-rolled at a generator cycle's wrap, and the
      * pool lane's cache (pattern.h LANE_POOL) */
-    uint16_t jump_to;                 /* the jump component's next step, 0xFFFF none (a step to 255) */
+    uint16_t jump_to;                 /* the step to go to next (a bar jump, a re-sync), 0xFFFF none (a step to 255) */
     uint32_t st_seed_pit, st_seed_rh;
     uint16_t st_cycle, st_pool_epoch;
-    uint8_t st_cyc, st_step, st_pool_lane;   /* the generator step, the step firing (ratchets reuse it), cached lane */
-    uint8_t st_cover, st_last_note, st_last_vel;   /* a pulse's covered steps repeat the note that fired */
+    uint8_t st_cyc, st_step, st_pool_lane;   /* the generator step, the step firing, cached lane */
     uint16_t start_at;                /* the first step after a start from a page (seq_start_at): step + 1, 0 none */
-    uint32_t st_last_len;
     uint32_t to_next;                 /* samples to the next step, Q8 */
-    uint32_t step_q8;                 /* the current step's length (ratchets, bends) */
+    uint32_t step_q8;                 /* the current step's length (the groove) */
     uint32_t rng;
-    int16_t ramp_deg;                 /* ramp / random: the degree offset this pass */
-    uint8_t bend_shape, bend_on;
-    uint32_t bend_t, bend_len;        /* samples into the bend, its length */
     seq_off_t off[SEQ_PENDING];
     uint16_t off_mask;                /* bit i: off[i].used (the scans skip a track with none) */
     uint8_t last_note[SN];            /* the notes sounding (step mode: one step at a time) */
-    uint8_t act[NSC];                 /* the step's components in force: act[SC_x] = value + 1, 0 = absent */
     volatile uint8_t perc;            /* Play 2's GROUP (the UI's): 0 the engine's (a slice track drums, the rest
                                        * melodic), 1 drums, 2 melodic: seq_is_perc (the filter, the sends) */
     uint16_t skip_pos;                /* the step the skips are for, 0xFFFF none */
-    uint8_t stall_kind;               /* SC_PULSE or SC_HOLD while stall > 0 */
-    uint8_t stall_p;                  /* the trick's step (a pulse plays it again) */
     volatile uint8_t bq_go, bq_f, bq_e;   /* a bar jump / loop queued for the next bar line: go to step bq_go (0xFF none), the loop bq_f .. bq_e (0 = all) */
     uint8_t nlast;                    /* notes in last_note[] */
     uint8_t last_step;                /* the step last_note[] came from */
-    uint8_t last_vel, last_glide;     /* for retriggers (ratchets) */
+    uint8_t last_vel, last_glide;     /* (the last step's) */
     uint8_t ext_ticks;                /* external clock: ticks into this step */
     uint8_t skip_note[SN];            /* notes live recording put on step skip_pos just before it plays (the key already sounded them):
                                        * that step does not sound them again */
     uint16_t skip_kit;                /* a kit's sounds (bit k: sound k + 1), the same */
-    uint8_t bend_last_set;
-    int16_t bend_last;                /* cents last sent */
-    int16_t bend_amp;                 /* random 2: the amplitude rolled */
-    uint32_t sub_to_next;             /* ratchets: samples to the next hit, Q8 (NEVER none) */
     uint32_t age;                     /* samples since the step fired, Q8 (live record quantise) */
     int32_t off_q8;                   /* the current step's timing offset (groove, nudge), Q8 */
-    step_t wv_st;                     /* the woven step playing (weave_step), while the track weaves */
-    uint8_t wv_on;                    /* 1: the step playing is wv_st (its ratchets repeat it) */
 } seq_trk_t;
-
-/* a kit sound's tricks as it plays (seq.c kit_step): each sound of a kit its own ratchets or flam, its pulse or hold, its
- * velocity trick (the sounds without hit settings of their own share the step's, rolled once for them all) */
-typedef struct {
-    uint32_t sub;                     /* samples to its next ratchet (or the flam's own hit), Q8 */
-    uint8_t n, i;                     /* ratchets: hits wanted (1 none), done */
-    uint8_t flam;                     /* flam: 32nds of a step from the grace to its own hit (0 none) */
-    uint8_t velk;                     /* its velocity trick's value + 1 (0 none) */
-    uint8_t stall, kind;              /* pulse / hold: steps it still covers, SC_PULSE or SC_HOLD */
-    uint8_t svel, sp;                 /* a pulse's repeats: the hit's velocity (0 a silent one), the trick's step */
-} kit_rt_t;                           /* 12 bytes */
 
 typedef struct {
     uint8_t gen, applied;             /* lane runtime: the value last applied (LOCK_NONE = none) */
@@ -179,7 +137,7 @@ typedef struct {                      /* a player (per track; the arp's clock ru
 
 typedef struct {
     patterns_t *P;                    /* the project's patterns, lanes, song */
-    uint8_t (*par)[NTP_ALL];          /* each track's parameters (NALLTRK of them): TP_PLAYER.., TP_BRAIN, mutes */
+    uint8_t (*par)[NTP_ALL];          /* each track's parameters (NALLTRK of them): TP_PLAYER.., mutes */
     volatile uint8_t playing;
     volatile uint8_t bar;             /* the song's bar playing */
     volatile uint8_t rest;            /* bit t: T1-T8 with no block at this bar, silent */
@@ -201,18 +159,8 @@ typedef struct {
     volatile uint8_t groove_type;     /* the project's groove GR_* (the UI / engine writes) */
     volatile int8_t groove_amt;       /* and its amount -99..99, every pattern's */
     float bpm, ext_bpm;
-    /* the brain */
-    volatile uint8_t brain_key, brain_scale, brain_deg;
-    volatile uint8_t brain_src;       /* 0 off, 1..8 = track t + 1 FOLLOW: its notes set the chords (it follows nothing) */
-    volatile uint8_t brain_link;      /* 0 off, 1..8 = instrument track t + 1 played from the brain's keys too */
-    volatile uint16_t brain_route;    /* bit t = track t follows */
-    uint32_t brain_phys[4];           /* the brain's keys down (bit note): the lowest is the chord's root */
-    volatile uint32_t brain_chord;    /* the active chord: up to SN (4) MIDI notes in its bytes, ascending, 0 = none.
-                                       * One aligned word, so the interrupt reads it whole (see pattern.h) */
     /* runtime */
     seq_trk_t t[NSEQT];
-    kit_rt_t krt[NTRK][NDRUM];        /* the kit tracks' sounds' tricks (seq.c kit_step) */
-    uint16_t ksub[NTRK];              /* bit i: sound i of track t has ratchets to come (krt[t][i].sub) */
     lane_rt_t lrt[NLANE];
     player_t player[NTRK];
     uint32_t bar_to_next;             /* Q8 */
@@ -244,7 +192,6 @@ typedef struct {
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
     uint8_t ext_six;                  /* external clock: ticks into the sixteenth */
-    uint8_t brain_seen[4];            /* the BRAIN track's E1..E4 last read */
     uint8_t rec_note[8], rec_trk[8], rec_step[8];   /* live record: keys down and the steps they took */
     volatile uint8_t rec_replace;     /* live record replaces: the steps the playhead passes on rec_target are
                                        * cleared, unless written in this pass (the UI's MODE) */
@@ -260,14 +207,6 @@ typedef struct {
     uint32_t rec_written[NSEQT][2];   /* steps written since the playhead last passed them (by step mod 64: a step 64 on
                                        * shares a bit, at most kept a pass longer)  */
     uint32_t rec_age[8];
-    /* the weave (pattern.h weave_step): a track weaving plays its pattern crossed with wv_from's pattern wv_pat by
-     * wv_rule; it weaves while its bit is in wv_live (the WEAVE page's keys, held or latched) or wv_rec (the WEAVE
-     * track's steps playing). wv_from 0 = no weave set up, else the track + 1. Set by the UI, read here */
-    volatile uint8_t wv_from[NSEQT], wv_pat[NSEQT], wv_rule[NSEQT];
-    volatile uint16_t wv_live, wv_rec;
-    volatile uint16_t wv_always;      /* the tracks whose weave plays always (PLAYS always: set up = on) */
-    uint8_t wv_left[NSEQT];           /* sixteenths each track's recorded weave still lasts */
-    uint8_t wv_rec_at[NSEQT];         /* recording: the step a held weave started on (0xFF none) */
     /* the look-ahead (engine.c): the sequencer run a block ahead of the sound, its calls queued and played at their
      * frames. ahead: how far ahead it is now (samples Q8, 0 when live); live_lead: the same while seq_keys_live plays
      * the keys, which happen at the sound's time: what they set counting from now counts from that much earlier */
@@ -317,7 +256,7 @@ float seq_tempo(const seq_t *s);
 uint32_t seq_step_q8(const seq_t *s, int trk);     /* a step of track trk in samples Q8 (its scale, no groove) */
 int seq_bar_step(const seq_t *s);                   /* 0..15: the sixteenth of the bar (UI, metronome) */
 
-/* the keys (main loop): through the track's player and the brain, to the engine; tag = the key */
+/* the keys (main loop): through the track's player, to the engine; tag = the key */
 void seq_key(seq_t *s, int trk, int note, int on, int vel);
 /* a key that came in over MIDI: played and recorded as seq_key's, but nothing of it goes back out (its notes, and
  * what a player makes of it: a DAW monitoring the FM-1 would loop) */
@@ -328,10 +267,6 @@ void seq_keys_let_go(seq_t *s, int trk);
 /* ALL NOTES OFF's last word: an off for every MIDI note still on out there (after the tracks' seq_key_all_off) */
 void seq_midi_notes_off(seq_t *s);
 void seq_maestro_record(seq_t *s, int trk, const uint8_t *notes, int n);   /* the maestro's chord (up to 8) */
-/* a key on the BRAIN track: the lowest key held is the chord's root, its pitch class against the key's tonic
- * (in the octave of middle C) sets the degree; the link track plays the key as pressed, in parallel */
-void seq_brain_key(seq_t *s, int note, int on);
-int seq_brain_root(const seq_t *s);   /* the note the degree stands for: the key that sets it */
 int seq_is_perc(const seq_t *s, int trk);           /* a kit, or a synth track in the drums group (seq_trk_t perc) */
 /* the MOD track. A lane plays from its first value: at a step with a value a step lane sets it, a glide lane sets it
  * and ramps to the lane's next value (in this pass) over the steps between; past the last value it holds; before the
@@ -369,7 +304,7 @@ int step_empty(const step_t *st);
 static inline int step_slot_set(const patterns_t *P, const tpat_t *p, int s)
 {
     const step_t *st = pat_st(P, p, s);
-    return !step_empty(st) || st->comp || st->comp2 || st->cond;
+    return !step_empty(st) || st->cond;
 }
 static inline int step_slot_on(const patterns_t *P, const tpat_t *p, int s)
 {

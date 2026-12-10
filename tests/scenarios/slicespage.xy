@@ -14,7 +14,6 @@ param 3 1 17
 param 3 2 3
 param 3 3 64
 param 3 4 127
-param 3 brain 0
 tap EDIT
 expect pages 3
 spin K2 1
@@ -644,7 +643,6 @@ param 4 0 7
 param 4 1 18
 param 4 2 4
 param 4 4 127
-param 4 brain 0
 cuts 4 even 4
 turn K1 9
 expect sel 5

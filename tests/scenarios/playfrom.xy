@@ -36,26 +36,3 @@ wait 600
 # a pattern shorter than the playhead's place: from its last step
 track 3
 expect rollpos 16
-# the conductor (9): its grid of steps, its own pattern 64 long
-pat 9 1 64
-track 9
-tap OCT-
-tap OCT-
-tap OCT-
-tap OCT-
-tap OCT+
-tap OCT+
-expect bar 3
-press SEQ
-tap PLAY
-release SEQ
-wait 20
-expect step 9 32
-expect step 3 0
-tap PLAY
-expect playing 0
-wait 600
-tap PLAY
-wait 20
-expect step 9 0
-tap PLAY
