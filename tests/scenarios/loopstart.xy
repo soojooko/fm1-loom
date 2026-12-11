@@ -17,11 +17,11 @@ expect startsong 2
 press SEQ
 wait 400
 shot loop_off.png
-turn K2 1
-turn K2 -1
+turn K4 1
+turn K4 -1
 expect startsong 2
 # ---- START loop: no loop yet, so 1-1 (bar 1)
-turn K1 1
+turn K3 1
 expect startsong 3
 expect loopfrom 1
 expect loopto 1
@@ -29,44 +29,44 @@ wait 100
 shot loop_1_1.png
 # ---- right: the last bar is the cursor's; the first, left
 cursor 3
-turn K2 1
+turn K4 1
 expect loopfrom 1
 expect loopto 3
 cursor 2
-turn K2 -1
+turn K4 -1
 expect loopfrom 2
 expect loopto 3
 wait 100
 shot loop_2_3.png
 # ---- an end before the start: the end is the start's, and it is said
 cursor 1
-turn K2 1
+turn K4 1
 expect loopfrom 2
 expect loopto 2
 said INVALID LOOP
 # ---- a start after the end: the loop is that bar
 cursor 7
-turn K2 -1
+turn K4 -1
 expect loopfrom 7
 expect loopto 7
 said INVALID LOOP
 # ---- leaving loop and coming back: the last loop is kept
-turn K1 -1
+turn K3 -1
 expect startsong 2
-turn K1 1
+turn K3 1
 expect startsong 3
 expect loopfrom 7
 expect loopto 7
 cursor 2
-turn K2 -1
+turn K4 -1
 cursor 3
-turn K2 1
+turn K4 1
 expect loopfrom 2
 expect loopto 3
 # ---- undo takes the last run of edits back (HOME + REC)
 wait 1500
 cursor 4
-turn K2 1
+turn K4 1
 expect loopto 4
 release SEQ
 press HOME
@@ -96,9 +96,9 @@ said PATTERN NOT SELECTED
 # ---- loop 5-6 (T2's block): REC starts at bar 5 and writes into it
 press SEQ
 cursor 5
-turn K2 -1
+turn K4 -1
 cursor 6
-turn K2 1
+turn K4 1
 expect loopfrom 5
 expect loopto 6
 release SEQ

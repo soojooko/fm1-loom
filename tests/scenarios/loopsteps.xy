@@ -14,8 +14,8 @@ expect sloopfrom 1
 expect sloopto 1
 # ---- START: pattern, bar, step, loop
 press SEQ
-turn K1 1
-turn K1 1
+turn K3 1
+turn K3 1
 expect startsteps 3
 wait 400
 shot loop_steps.png
@@ -24,14 +24,14 @@ release SEQ
 turn ALGO 32
 expect rollpos 33
 press SEQ
-turn K2 1
+turn K4 1
 expect sloopfrom 1
 expect sloopto 3
 release SEQ
 turn ALGO -16
 expect rollpos 17
 press SEQ
-turn K2 -1
+turn K4 -1
 expect sloopfrom 2
 expect sloopto 3
 wait 100
@@ -40,7 +40,7 @@ shot loop_steps_2_3.png
 release SEQ
 turn ALGO -16
 press SEQ
-turn K2 1
+turn K4 1
 expect sloopfrom 2
 expect sloopto 2
 said INVALID LOOP
@@ -48,7 +48,7 @@ release SEQ
 turn ALGO 32
 expect rollpos 33
 press SEQ
-turn K2 1
+turn K4 1
 expect sloopfrom 2
 expect sloopto 3
 release SEQ
@@ -69,7 +69,9 @@ wait 800
 expect rollpos 1
 # ---- the song is not touched, and the loop belongs to the pattern: pattern 2 has its own
 expect songbars 0
+press SEQ
 turn K1 1
+release SEQ
 expect sloopfrom 1
 expect sloopto 1
 tap PLAY
@@ -78,7 +80,9 @@ expect step 2 0
 said PLAY FROM LOOP 1-1
 tap PLAY
 wait 800
+press SEQ
 turn K1 -1
+release SEQ
 expect sloopfrom 2
 expect sloopto 3
 # ---- a pattern shortened below the loop: the loop stays inside it (never past its end)

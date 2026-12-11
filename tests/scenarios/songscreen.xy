@@ -37,58 +37,78 @@ expect page Song
 turn ALGO -6
 expect cursorbar 1
 # PATTERN places a block as long as its pattern (here 1 bar), changes it, removes it
+press SEQ
 turn K1 1
+release SEQ
 expect block2.1 1
 expect blen2.1 1
+press SEQ
 turn K1 1
+release SEQ
 expect block2.1 2
 expect cur2 2
+press SEQ
 turn K1 -2
+release SEQ
 expect block2.1 0
+press SEQ
 turn K1 1
+release SEQ
 # BARS stretches it; the cursor stays on it
+press SEQ
 turn K2 3
+release SEQ
 expect blen2.1 4
 turn ALGO 3
+press SEQ
 turn K2 -2
+release SEQ
 expect blen2.1 2
 expect cursorbar 2
 # another block: a stretch stops short of it
 turn ALGO 4
 expect cursorbar 6
+press SEQ
 turn K1 3
+release SEQ
 expect block2.6 3
 turn ALGO -5
 expect cursorbar 1
+press SEQ
 turn K2 9
+release SEQ
 expect blen2.1 5
+press SEQ
 turn K2 -3
+release SEQ
 expect blen2.1 2
 # MOVE: the block and the cursor a bar a click, stopped by the next block and by the start
-turn K3 1
+turn K2 1
 expect block2.1 0
 expect block2.2 1
 expect blen2.2 2
 expect cursorbar 2
-turn K3 5
+turn K2 5
 expect block2.4 1
 expect blen2.4 2
 expect block2.6 3
 expect cursorbar 4
 shot moved.png
-turn K3 -9
+turn K2 -9
 expect block2.1 1
 expect cursorbar 1
 # no block under the cursor: BARS and MOVE do nothing
 turn ALGO 2
-turn K3 1
 turn K2 1
+press SEQ
+turn K2 1
+release SEQ
 expect block2.3 0
 expect songbars 6
 # SEQ held: no knobs on the song yet
 press SEQ
 wait 400
-turn K1 1
+turn K3 1
 release SEQ
 expect page Song
 expect block2.3 0

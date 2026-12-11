@@ -1,5 +1,6 @@
 # undo (HOME + REC) and redo (HOME + PLAY) of more than a pattern's notes: a track's sound (a knob, PRESETS), the master,
 # the song; a pattern's step with its locks
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 wait 300
 track 2
 expect trk 2

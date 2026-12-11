@@ -5,7 +5,7 @@
 #   tools/gen_screens.sh
 set -e
 cd "$(dirname "$0")/.."
-PY="${PYTHON:-/opt/homebrew/bin/python3.14}"
+PY="${PYTHON:-python3}"
 PYTHON="$PY" sh build.sh --host >/dev/null
 rm -rf build/manual && mkdir -p build/manual docs/img build/gen
 # the bank for custom_slices.png: the classic break with slice points of its own (seven uneven slices)

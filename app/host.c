@@ -597,6 +597,10 @@ int app_expect(const char *what, int *got)
         *got = ui.dsound + 1;
     else if (!strcmp(what, "bar"))                  /* the bar Steps shows, from 1 */
         *got = ui.bar + 1;
+    else if (!strcmp(what, "songtop"))               /* the song's first track row shown, from 1 */
+        *got = ui.song_top + 1;
+    else if (!strncmp(what, "mlen", 4) && isnum(what + 4))   /* mlenP: MOD pattern P's length in steps */
+        *got = md_len(&pats.mod[(atoi(what + 4) - 1) & (NPATT - 1)]);
     else if (!strncmp(what, "plen", 4) && isnum(what + 4)) {   /* plenT: track T's pattern's length in steps */
         int t = atoi(what + 4) - 1;
         if (t < 0 || t >= NSEQT)
@@ -1541,6 +1545,9 @@ static int song_cmd(const char *cmd)
                                                      * as the header sees them (-1 -1: the simulator's own) */
         host_batt_raw = atoi(w[1]);
         host_batt_chg = atoi(w[2]);
+    } else if (!strcmp(cmd, "pagemem")) {           /* pagemem 0|1: page buttons open the page last on (1), or their
+                                                     * first (0: the tests from before) */
+        host_firstpage = (uint8_t)(n > 1 && atoi(w[1]) == 0);
     } else if (!strcmp(cmd, "grid")) {              /* grid 0|1: T1-T8's SEQ pages as the old grid of steps (1: the
                                                      * tests from before the piano roll) or the piano roll (0) */
         host_grid = (uint8_t)(n > 1 && atoi(w[1]) != 0);
@@ -1827,11 +1834,16 @@ static int song_cmd(const char *cmd)
     } else if (!strcmp(cmd, "block")) {             /* block T BAR BARS PAT: a block on the song (what was there goes) */
         int tr = atoi(w[1]) - 1, b = n > 2 ? atoi(w[2]) - 1 : -1, bars = n > 3 ? atoi(w[3]) : 0,
             pt = n > 4 ? atoi(w[4]) - 1 : -1;
-        if (n < 5 || tr < 0 || tr >= NTRK || b < 0 || b >= NBARS || bars < 1 || pt < 0 || pt >= NPATT)
+        if (n < 5 || tr < 0 || tr >= NROWS || b < 0 || b >= NBARS || bars < 1 || pt < 0 || pt >= NPATT)   /* (T 9: MOD) */
             host_die("block T BAR BARS PAT", "");
         for (int i = b; i < b + bars && i < NBARS; i++)
             song_remove(&pats.song, tr, i);
         song_place(&pats.song, tr, b, bars, pt);
+    } else if (!strcmp(cmd, "unblock")) {           /* unblock T BAR: the block there gone (T 9: MOD) */
+        int tr = atoi(w[1]) - 1, b = n > 2 ? atoi(w[2]) - 1 : -1;
+        if (tr < 0 || tr >= NROWS || b < 0 || b >= NBARS)
+            host_die("unblock T BAR", "");
+        song_remove(&pats.song, tr, b);
     } else if (!strcmp(cmd, "choose")) {            /* choose T PAT: track T's chosen pattern (stopped) */
         int tr = atoi(w[1]) - 1, pt = n > 2 ? atoi(w[2]) - 1 : -1;
         if (tr < 0 || tr >= NSEQT || pt < 0 || pt >= NPATT)

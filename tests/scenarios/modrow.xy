@@ -1,0 +1,144 @@
+# The song's MOD row (2026-12-10): T1-T6 shown with MOD pinned under them; plain SELECT walks T1-T8 and scrolls only at
+# the edges; SEQ held + SELECT goes to MOD (right) and back to the track it came from (left); PATTERN, BARS and MOVE
+# place its blocks; a tap on SEQ there opens the block's Lanes page; MOD plays what its blocks hold, from the block's
+# start, and nothing where there is none
+wait 300
+tap SEQ
+expect page Song
+block 1 1 8 1
+block 2 3 6 1
+block 3 5 4 2
+block 4 1 4 1
+block 5 7 2 1
+block 6 3 4 3
+block 7 5 4 1
+block 8 1 2 1
+block 9 1 2 1
+block 9 5 4 2
+wait 100
+expect songbars 8
+expect songtop 1
+shot modrow_t1.png
+# rows: T1-T8, stopping at the ends, the view moving only when the cursor would leave it
+turn SELECT 5
+expect trk 6
+expect songtop 1
+turn SELECT 1
+expect trk 7
+expect songtop 2
+turn SELECT 20
+expect trk 8
+expect songtop 3
+turn SELECT -5
+expect trk 3
+expect songtop 3
+turn SELECT -1
+expect trk 2
+expect songtop 2
+turn SELECT 6
+expect trk 8
+expect songtop 3
+wait 100
+shot modrow_t8.png
+# SEQ held + SELECT: to MOD and back; the tracks keep their place; letting SEQ go stays on the song
+turn K1 1
+expect page Song
+expect trk 12
+expect songtop 3
+wait 100
+shot modrow_mod.png
+turn K1 1
+expect trk 12
+# on MOD, plain SELECT scrolls the tracks above; back: the view returns to the track it came from
+turn SELECT -5
+expect trk 12
+expect songtop 1
+turn K1 -1
+expect trk 8
+expect songtop 3
+turn K1 -1
+expect trk 8
+turn K1 1
+expect trk 12
+# the knobs on MOD's blocks: a new one as long as its pattern; BARS cut at the next block, an empty pattern grown to it
+expect cursorbar 1
+expect block9.1 1
+turn ALGO 2
+press SEQ
+turn K1 1
+release SEQ
+expect block9.3 1
+expect blen9.3 1
+expect mlen1 16
+press SEQ
+turn K2 3
+release SEQ
+expect blen9.3 2
+expect mlen1 32
+turn K2 1
+expect blen9.3 2
+press SEQ
+turn K1 1
+release SEQ
+expect block9.3 2
+expect blen9.3 2
+expect mlen2 32
+press SEQ
+turn K1 -1
+release SEQ
+expect block9.3 1
+press SEQ
+turn K1 -1
+release SEQ
+expect block9.3 0
+expect block8.1 1
+# a tap on SEQ: the Lanes page of the block's pattern (the song's cursor kept); again: the song
+turn ALGO 2
+expect cursorbar 5
+tap SEQ
+expect page Lanes
+expect modchosen 2
+wait 100
+shot modrow_lanes.png
+# SEQ held + KNOB 1 picks the pattern edited, never the song's block. SELECT: no further than MD, back up to T8 (its piano roll),
+# and MD again (the block's Lanes)
+press SEQ
+turn K1 1
+release SEQ
+expect modchosen 3
+expect block9.5 2
+turn SELECT 3
+expect trk 12
+turn SELECT -1
+expect trk 8
+expect page Steps
+turn SELECT 3
+expect trk 12
+expect page Lanes
+expect modchosen 2
+tap SEQ
+expect page Song
+expect trk 12
+# EDIT from MOD: the track played last (its Engine page); SELECT stops at T1 and T8; SEQ: the song, on MOD again
+tap EDIT
+expect page Engine
+expect trk 8
+turn SELECT 3
+expect trk 8
+turn SELECT -20
+expect trk 1
+turn SELECT 20
+expect trk 8
+turn SELECT -6
+expect trk 2
+tap SEQ
+expect page Song
+expect trk 12
+# GLO from MOD: Mix on the track played last; back to the song, on MOD again
+tap GLO
+expect trk 2
+tap SEQ
+expect page Song
+expect trk 12
+turn K1 -1
+expect trk 2

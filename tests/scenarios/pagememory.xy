@@ -1,0 +1,103 @@
+# Every page button opens the page it was last on (2026-12-10; GLO always did): SEQ's too, Song, Steps or Lanes; SEQ
+# held + a knob a new lane (2026-12-11); KNOB 4 picks the lane on Lanes; LEARN TARGET is off on coming back to SEQ
+wait 300
+block 2 1 4 1
+block 3 1 4 2
+block 9 1 4 1
+track 2
+tap ENV
+expect page Envelope
+tap ENV
+expect page Filter
+tap FX
+expect page Insert_1
+tap FX
+expect page Insert_2
+tap ENV
+expect page Filter
+tap FX
+expect page Insert_2
+# SEQ: the piano roll was last (the power-on page); on to the song; from elsewhere, the song again
+tap SEQ
+expect page Steps
+tap SEQ
+expect page Song
+tap ENV
+tap SEQ
+expect page Song
+tap SEQ
+expect page Steps
+tap ENV
+# the track changed meanwhile: the roll of that track, on its block's pattern
+turn SELECT 1
+expect trk 3
+tap SEQ
+expect page Steps
+wait 100
+expect cur3 2
+# Lanes: left from it, SEQ comes back to it, MD again, whatever the track is by then
+turn SELECT 6
+expect trk 12
+expect page Lanes
+tap ENV
+expect page Filter
+turn SELECT -2
+expect trk 6
+tap SEQ
+expect page Lanes
+expect trk 12
+tap FX
+expect page Insert_2
+tap SEQ
+expect page Lanes
+# GLO as before
+tap GLO
+tap GLO
+expect page FX_I
+tap SEQ
+tap GLO
+expect page FX_I
+tap SEQ
+expect page Lanes
+# SEQ held + a knob, on another track than the one left: a lane on MD, the sound page staying
+tap ENV
+turn SELECT -1
+press SEQ
+wait 400
+turn K1 3
+release SEQ
+wait 500
+tap SEQ
+expect page Lanes
+expect modlanes 1 1
+expect modchosen 1
+# a second lane, then KNOB 4 picks the lane, stopping at each end
+tap ENV
+press SEQ
+wait 400
+turn K2 3
+release SEQ
+wait 500
+tap SEQ
+expect page Lanes
+expect modlanes 1 2
+expect modchosen 1
+turn K1 -3
+expect modsel 1
+turn K1 1
+expect modsel 2
+turn K1 3
+expect modsel 2
+expect trk 12
+# LEARN TARGET armed and straight back with SEQ: off
+tap SEL
+row LEARN TARGET
+tap SEL
+tap ENV
+listen
+tap SEQ
+said LEARN OFF
+tap ENV
+turn K3 3
+wait 100
+expect modlanes 1 2

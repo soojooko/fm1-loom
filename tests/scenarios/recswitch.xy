@@ -26,7 +26,7 @@ expect rollpos 1
 press REC
 wait 500
 shot rec_knobs.png
-turn K1 1
+turn K4 1
 shot rec_knobs_step.png
 release REC
 wait 60
@@ -52,7 +52,7 @@ tapkey 7
 expect note 2 1 1 0
 expect rollpos 1
 press REC
-turn K1 -1
+turn K4 -1
 release REC
 tapkey 7
 expect rollpos 1
@@ -138,7 +138,9 @@ turn ALGO -2
 expect cursorbar 5
 turn SELECT 1
 expect trk 2
+press SEQ
 turn K1 -2
+release SEQ
 expect songbars 8
 # a click: recording off, the song goes on past the block
 tap REC
@@ -190,10 +192,10 @@ wait 300
 expect rec 0
 expect playing 0
 # ---- COUNT 1 bar: a bar of click before the block's recording
-tap SEL
-row COUNT-IN
-turn ALGO 1
-tap HOME
+press REC
+wait 600
+turn K2 1
+release REC
 wait 60
 expect playing 0
 cursor 5
@@ -210,10 +212,10 @@ shot count_in_rec.png
 tap PLAY
 wait 300
 # ---- COUNT first note: REC off again before a note is played: stopped, not left waiting
-tap SEL
-row COUNT-IN
-turn ALGO 2
-tap HOME
+press REC
+wait 600
+turn K2 2
+release REC
 wait 60
 cursor 5
 tap REC

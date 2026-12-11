@@ -1,4 +1,5 @@
 # first boot: every page on a drum track (T1) and a synth track (T3), the aux tracks, long holds, a list
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 wait 300
 expect page Steps
 shot steps.png
@@ -203,13 +204,13 @@ tap HOME
 expect page Steps
 # the aux tracks' pages
 tap EDIT
-spin SELECT 6
+track 12
 expect trk 12
 expect page Lanes
 wait 40
 shot mod_track.png
-spin SELECT 1
-expect trk 1
+tap EDIT
+expect trk 3
 # the effects: GLO's FX I and FX II pages (not tracks on ALGORITHM)
 tap GLO
 tap GLO
@@ -245,4 +246,4 @@ wait 40
 expect par11.ctype 18
 expect par11.s1x1 12
 expect par11.camt 64
-expect trk 1
+expect trk 3

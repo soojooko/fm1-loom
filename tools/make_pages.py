@@ -107,7 +107,7 @@ LANDING = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LOOM-8</title>
-<meta name="description" content="LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox, with eight tracks, a 64-step sequencer with tricks and locks, weave, throws, a conductor and a song.">
+<meta name="description" content="LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox: eight tracks, a piano roll, knob moves drawn under the notes, and a song of patterns placed as blocks. A personal fork.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -148,14 +148,12 @@ code { font-size: .9em; }
 <h1>LOOM-8</h1>
 <div class="threads" aria-hidden="true">__THREADS__</div>
 <p class="lede">LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox. Fill eight tracks with synths, samples,
-chopped-up breaks or drums, and sequence them over 64 steps, with tricks and parameter locks on any step. Then weave
-two patterns together to get a third.</p>
-<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/d84QXnfulRE" title="LOOM-8 video" loading="lazy"
-  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+chopped-up breaks or drums, write them on a piano roll, and place the patterns on a song. This is a personal fork of
+<a href="https://github.com/charlesvestal/fm1-loom">LOOM-8</a>.</p>
 <div class="shots">
   <img src="img/screen-beat-playing.png" width="240" height="240" alt="The Steps page on T1, the kit, playing: kick and snare in pink, the playhead lit">
-  <img src="img/screen-arrange.png" width="240" height="240" alt="Arrange: every track's pattern in its own color, the scene number large at the right">
-  <img src="img/screen-weave.png" width="240" height="240" alt="The Steps list with WEAVE WITH COPIED picked, its way set to rhythm">
+  <img src="img/screen-song.png" width="240" height="240" alt="The song: patterns placed as blocks on the tracks, and the MD row at the bottom">
+  <img src="img/screen-steps-mod.png" width="240" height="240" alt="The piano roll with knob moves drawn in a strip under the notes">
 </div>
 <div class="status"><strong>Version __VERSION__.</strong> You install and remove it like any other fm1-base
 firmware, and the installer can always put M-VAVE's own firmware back. Install at your own risk.</div>
@@ -166,21 +164,17 @@ firmware, and the installer can always put M-VAVE's own firmware back. Install a
   <a href="samples/"><strong>Samples</strong><span>Load up to 32 of your own samples onto the FM-1, and rename, reorder or swap them any time.</span></a>
   <a href="presets/"><strong>Presets</strong><span>Send preset packs to the FM-1's 64 user presets.</span></a>
   <a href="backup/"><strong>Backup</strong><span>Save your projects, presets and samples to a file, and load them back later.</span></a>
-  <a href="export/"><strong>Export</strong><span>Make a WAV of a song or a scene from one of your projects, or its stems, in your browser.</span></a>
   <a href="firmware/__PKG__"><strong>Download __PKG__</strong><span>For the command-line installer: <code>python3 base/tools/fm1_install.py __PKG__</code></span></a>
   <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0 (most files are MPL-2.0). Built on fm1-base and felucca-bsp, which grew out of Felucca by Leo Kuroshita (Hügelton Instruments).</span></a>
 </nav>
 
 <h2>What's in it</h2>
 <ul class="feat">
-  <li><b>Eight tracks</b>, each with eight patterns of up to 64 steps. Give a track one of nine synths: knit (an everyday subtractive voice with supersaw unison, oscillator sync, cross-modulation and an analog knob), rayon (FM, with an optional second pair of operators), jacquard (wavetables), bellows (an organ), tartan (Chordism's chords: four voices a key, morphing), lace (a resonator: bars, bells, bowls, glass and strings, struck, blown or bowed), cane and voile (physical models and voices from Mutable Instruments Braids) or acid (a TB-303 bass line, with accent and slide). Or play the sample bank with sample, chop up breaks with slice, spin it into clouds of grains with tulle, put eleven drums on the black keys with the kit, or play another synth over USB or Bluetooth with midi. Start from 169 factory presets, and save 64 of your own (or bring them in as preset packs).</li>
-  <li>Add <b>tricks</b> to any step: pulse, hold, multiply, ramps, bends, jumps, skips and more. <b>Lock</b> any knob to its own value on any step.</li>
-  <li><b>Weave</b> two patterns together. They can take turns bar by bar or step by step, or one can play its rhythm with the other's notes.</li>
-  <li>Use the <b>players</b> to arpeggiate, to strum a recorded chord from a single key, or to hold notes.</li>
-  <li>Use <b>the conductor</b> to lead your tracks through a key, a scale and a chord progression.</li>
-  <li>Hold a key for a <b>throw</b>: a stutter, an echo, a build-up or another momentary effect, on the drums or the rest of the band. There are twelve for each, and you can record them as you play.</li>
-  <li>Mix it with two <b>send effects</b> (the reverb's modes include the PlayStation's own reverbs), EQ and a compressor on the master. Then arrange it into a <b>song</b> of up to thirty-two <b>scenes</b>.</li>
-  <li>The FM-1 can read its screen aloud with <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>.</li>
+  <li><b>Eight tracks</b>, each with eight patterns of up to 256 steps. Give a track one of nine synths: knit (an everyday subtractive voice with supersaw unison, oscillator sync, cross-modulation and an analog knob), rayon (FM, with an optional second pair of operators), jacquard (wavetables), bellows (an organ), tartan (Chordism's chords: four voices a key, morphing), lace (a resonator: bars, bells, bowls, glass and strings, struck, blown or bowed), cane and voile (physical models and voices from Mutable Instruments Braids) or acid (a TB-303 bass line, with accent and slide). Or play the sample bank with sample, chop up breaks with slice, spin it into clouds of grains with tulle, put eleven drums on the black keys with the kit, or play another synth over USB or Bluetooth with midi. Start from 169 factory presets, and save 64 of your own (or bring them in as preset packs).</li>
+  <li>Write on a <b>piano roll</b>, and place the patterns as blocks on a <b>song</b> of 128 bars.</li>
+  <li><b>Move any knob</b>: inside a pattern, drawn under its notes, or across the whole song on its own row.</li>
+  <li>Use the <b>players</b> to arpeggiate, to strum a chord from a single key, to hold notes or to make them up.</li>
+  <li>Mix it with two <b>send effects</b> (the reverb's modes include the PlayStation's own reverbs), EQ and a compressor on the master.</li>
 </ul>
 <p class="small">To go back to the official firmware, use "Back to the stock firmware" in the installer, or
 M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. LOOM-8

@@ -154,7 +154,9 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 41u                 /* 41 (0.23): the conductor, throws, weave and step tricks are gone: eight steps' bytes
+#define PROJ_FORMAT 42u                 /* 42 (0.24): the song's MOD row (the grid a row longer; older projects load
+                                         *     as defaults, "OLD FORMAT")
+                                         * 41 (0.23): the conductor, throws, weave and step tricks are gone: eight steps' bytes
                                          *     a step (pattern.h step_t), eleven tracks (AUX_GLFO, the two effects), no
                                          *     scenes' leftovers; only this format loads (an older project: defaults,
                                          *     "OLD FORMAT"); the notes below are history

@@ -2,42 +2,89 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-10; read this first, it overrides older notes below)
+## Where things stand (2026-12-11; read this first, it overrides older notes below)
 
-- **Next task: MOD as a row on the song** (see the section right below this one).
-- **Latest version: 0.23, built and packaged (identity FM-1_10002300; installer `app/build/site`, way back `app/build/site-0.22`). The user flashed it (2026-12-10): "Everything else seems fine", a saved song persisted over a power cycle. Committed on `play-start` (2026-12-10), not pushed.** 0.22 (the first cleanup) is committed on `play-start` as b9394a6 (pushed? no: only e3ae0f9 and earlier were pushed; further pushes need the user's say-so). Branch **`play-start`** (off `rec-switch`). Nothing is merged into `main`.
-- **Next version: 0.24.** Copy `app/build/site` to `app/build/site-0.23` before packaging it (`site-0.22`, `site-0.21`, `site-0.20`, `site-0.19` are the way back; older: `site-0.5` .. `site-0.18`).
-- **Saved projects are now format 41; only format 41 loads** (an older project loads as defaults, the "OLD FORMAT" toast; the user agreed: nothing on the FM-1 needed to carry over). User sound presets and kits are unaffected (their layout kept: see TP_SPARE below).
-- Sizes on 0.23: image 540,112 of 597,948 B (**57,836 B free**); RAM free 38,544 B of which 1,656 must stay (**36,888 B spare**). Resource region 81,892 B. (0.22: image 564,692 B, RAM free 2,696 B.) Tests: all passed, 3 skipped lines (no node / emcc); update-path tests also run on the package.
+- **Latest version: 0.29 (Song and Steps share a knob layout; MOD on the Song page; Lanes' MOD names the lane), identity FM-1_10002900, build id 938F045A; installer `app/build/site`, way back `app/build/site-0.28`.** The user used it ("its working better now I think"). **0.24 to 0.29 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
+- **Next version: 0.30.** Copy `app/build/site` to `app/build/site-0.29` before packaging it.
+- **The docs describe 0.29** (2026-12-11): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
+- **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected.
+- Sizes on 0.29: image 547,332 of 597,948 B (**50,616 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
-- To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected).
+- To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected). Export `AC79_SDK` first or the update-loader test fails.
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them.
 
-## NEXT: MOD as a row on the song (the user, 2026-12-10; mock-ups made, nothing built)
+## 0.29: one knob layout (the user, 2026-12-11)
 
-**Why (the user):** keep patterns short (a 1-2 bar bassline repeating) and sweep a setting across all the repeats, plus sweeps in intros / outros. Today a single MOD pattern (`song.mod`, chosen with KNOB 1 on the Lanes page) loops under the whole song: "useless" to them. Make MOD a song track with blocks on the timeline, or scrap it; they chose the row. A second MOD row maybe later, once the first works.
+- **The user's spec:** "less often used parameters in the alt-knobs menu (SEQ held)": PATTERN, LENGTH (the song: BARS) on SEQ-held knobs 1-2, START and LOOP on 3-4, **on the Song page too**; main knobs there and on Steps: **MOD, MOVE**, 3 and 4 empty. **MOD on the Song page** (off / on) replaces SEQ + SELECT; on Lanes MOD lists the lanes (no "off"), same label on all three.
+- **Claude's choices:** SEQ + SELECT on the song does nothing now; picking a pattern while playing toasts "NEXT P2" (the knob that shows "1>2" is out of sight); the SEL list on the roll keeps PATTERN and LENGTH rows (it is built from the page's knobs: `seq_knobs` returns them when a list is open); SELECT on Steps / Lanes and mod mode's knobs unchanged.
+- **How:** `seq_knobs`, `mod_knobs` (`app/pages.c`); `knob_do`'s SEQ and roll branches, `case P_SONG` (`app/ui.c`). Test `seqknobs.xy`; the older tests were converted with `app/build/conv/convert.py` (it used a log of each turn's page from a 0.28 build).
+- Older notes below that give the Song / Steps knobs are out of date.
 
-**The user's spec for the screen**
-- The MOD row is **sticky at the bottom, always visible**. Tracks scroll above it.
-- **Do not shrink the rows.** Fatter is welcome.
-- **The user picked layout B: T1-T6 + MOD, 18 px rows, 15 px block names** (`app/build/mock_modrow/modrow.png`, middle row; real simulator rendering. `patch.py` there patches a throwaway copy in `proj/` and is a starting point for `draw_song`; the MOD blocks and knob values in it are made up. `MOCK_VIS=6` is B.)
-- **The tracks and MOD are two separate areas** (so that, from MOD, the track you were lining up with stays on screen):
-  - Plain SELECT walks T1-T8 only and scrolls them (edge scrolling: only when the cursor would leave the rows). **It never goes on from T8 to MOD** (this replaces the first spec, where it did).
-  - **SEQ held + SELECT** switches the cursor between the tracks and MOD; it is the only way out of MOD. The tracks keep their scroll position, and the cursor its bar.
-  - The user wrote "SEQ" for going in and "SEL" for coming out: read as a typo, SEQ both ways. They were told this.
-  - Claude's suggestions, not yet confirmed: SEQ + turn right = to MOD, left = back (not a flip on every click); back goes to the track it came from; while on MOD, plain SELECT scrolls the tracks above without leaving MOD.
-  - Building it: SEQ + SELECT does nothing special on the song today (SEQ held: ALGO 4 bars, KNOB 1 START, KNOB 2 LOOP); releasing SEQ after the turn must not flip the page. A later second MOD row would be walked with plain SELECT while in the MOD area.
+## 0.28: after living with 0.27 (the user, 2026-12-11)
 
-**Claude's proposals, put to the user and not objected to, but not explicitly confirmed**
-- MOD blocks are placed like the others (PATTERN, BARS, MOVE); a block starts its pattern from its step 1; where there is no MOD block the settings sit at their knob values.
-- Recording: cursor on a MOD block + REC loops the block; go to any track's sound page and turn the real knob; it is written into that MOD pattern, the lane added by itself (no LEARN). While recording this way, knobs do not write locks into the track's own pattern. (Today: LEARN, then KNOB 4 on Lanes while REC is held: the user was not told this is wanted.)
+- **Asked:** turning VALUE past its lowest removes the dot (a click up to get it back); Lanes lines looked stepped even on "smooth"; swap LANE / MOD with VALUE on both screens.
+- **Done:** `value_turn` (`app/ui.c`; "-" is below the lowest, down from "-" does nothing; up again right after an overshoot gives the lowest, else the knob's own value; `ui.val_gone`). The stepped look was 0.27's own drawing (a rectangle a pixel column); slopes are anti-aliased `cv_linef` again, on Lanes and Steps' SHAPE. **MOD / LANE = KNOB 1, VALUE = KNOB 4**, so the piano roll's **PATTERN moved to KNOB 4** (MOD has to stay on one knob, on and off).
+- **A 0.27 bug fixed:** the knob rows of Steps' SEL list (SHAPE, QUANT, GATE: P_BAR's) were taken by the MOD knob: `mm_on` and the routing now require `P_STEPS`.
+- Test `modvalue.xy`. In older notes below, KNOB 1 / 4 of mod mode and Lanes are the other way round.
 
-**Facts for building it**
-- A MOD pattern is up to 256 steps (`MOD_STEPS`, 16 bars); 8 patterns; lanes come from the shared pool (`NLANE` 96; one lane per 64 steps of one setting).
-- Only MOD can automate FX I / FX II and the master settings (they have no patterns). `mod_target_ok` in `app/pages.c`.
-- `song_t` (`app/seq/pattern.h`) has rows T1-T8 only (`grid[NROWS]`); `rsv[128]` is fully used by Steps' loops (`steps_loop_at`). A 9th row needs 64 B more, so **format 42**; the user has a saved test song on the FM-1: ask whether it must carry over.
-- Code: `draw_song` (`app/pages.c`), `song_row` / `track_select` (`app/ui.c`; SELECT on the song stops at T8 today), `mod_want` / `mod_tick` (`app/seq/seq.c`), `mod_knob` / `mod_learned` (`app/ui.c`), the header's "MD", `ink_follow` (MOD's own colour, `theme->aux`).
-- Open questions to settle with the user: does a MOD block past the last note block lengthen the song (`song_len` counts T1-T8)?; what plays while there are no MOD blocks (suggest: nothing, or the chosen pattern as tracks do on an empty song); what happens to the Lanes page's KNOB 1 PATTERN (suggest: it edits the pattern of the block at the cursor, as the roll does).
+## Knob moves on Steps, SEQ + knob, Lanes cursor (the user, 2026-12-10/11; version 0.27, same branch `mod-row`)
+
+**The user's design** (after mock-ups in `app/build/mock_lanes/`): lines and dots (clearer than columns); Steps KNOB 4 **MOD** (off, then each knob with a lane) opens a **thin** strip under the keys ("only a rough representation of the value; step timing matters"; notes and mod must be seen together), ALGO moves, SEQ + ALGO bars, SEQ + SELECT still moves the rows; a thin mark under steps with moves when MOD is off; **SEQ held + a knob on a sound page = a lane** (toast "TURN KNOB TO LEARN"), replacing the LEARN row; Lanes (MD) edited with ALGO + a value knob, the keys free to play, a zoom.
+
+**Claude's choices (told to the user; they may change them)**
+- Mod mode knobs: VALUE, SHAPE, -, MOD; SEL + VALUE clears; keys only play (a live take still records them); changing page, track or pattern turns MOD off; 10 rows of today's size (kits 8 of 11, scrolling), 12 / 11 rows with the marks.
+- Where SEQ + knob puts the lane: after MD (the song's cursor on MOD), or for master / FX knobs: a MOD lane in the block's pattern at the cursor; else a lock lane of the track's pattern. The turn leaves the sound as it is; the page stays. SEQ held over 300 ms on such a page no longer opens SEQ on release.
+- Lanes knobs: VALUE, SHAPE, ZOOM (1 bar, 2, all), LANE; SEQ held: PATTERN, LENGTH; SCALE in the SEL list; OCT is the keys' octave (a drum lane: a bar); PRESETS still the shape.
+- Not done: playing keys on Lanes with the sound at the cursor's value (floated, not asked).
+
+**How:** `mm_*`, `pat_knobs`, `pat_marks`, `mm_strip`, `draw_roll`, `draw_mod`, `mod_knobs` (`app/pages.c`); `mm_turn`, `mm_knob`, `mod_knob`, `cursor_move`, `lane_trk`, `learn_target`, `seq_learn` (`app/ui.c`; `ui.mm_par`, `ui.lane_col / zoom / first / free`, `ui.ktrk`). No format change (locks and lanes as before). Tests `modmode.xy`, `lanes.xy`; `modtrack`, `modrow`, `pagememory` converted.
+
+## Page memory, replace, LEARN (the user, 2026-12-10; version 0.26, same branch `mod-row`)
+
+**The user's choices:** every page button opens the page it was last on (SEQ too: Song, Steps or Lanes); MD recording follows REC MODE, **replace clearing the lane currently selected on Lanes**; ALGO picks the lane; Steps replace must clear on the first pass.
+
+**Claude's choices (told to the user; they may change them)**
+- A remembered page the track lacks: the button's first. The memory is not saved over power-off. Changing track on another page, then SEQ: Steps shows the new track (its block's pattern); Lanes comes back as Lanes.
+- MD replace: the passed steps hold the knob's own value; a lane left flat is emptied when the take ends; it clears on every pass (as Steps' replace does) and even from another page. auto / overdub / extend: unchanged.
+- LEARN stays armed through SELECT; pressing SEQ to come back without a knob turns it off ("LEARN OFF"). The knob that taught it is ignored until it rests (400 ms): the rest of the twist used to change PATTERN / LENGTH on Lanes.
+- SEQ + SELECT on Lanes does nothing now.
+
+**The replace bug:** `seq.rec_written` (a bit a step, so replace spares what was just played) was never cleared between takes; now cleared when a take starts, and 256 steps wide (was 64).
+
+**How:** `ui.last_pg`, `page_button_go`; `take_erase`, `take_erased`, `roll_track_in`, `ui.knob_mute` (`app/ui.c`). Tests `pagememory.xy`, `replace.xy`; the simulator's **`pagemem 0`** (host only) gives a script the old "first page" navigation: 13 older tests and `tools/layout_sweep.py` use it.
+
+## SELECT, REC knobs, Lanes text (the user, 2026-12-10; version 0.25, same branch `mod-row`)
+
+**The user's requests:** CLICK, COUNT-IN, REC MODE off the SEL lists, onto the first 3 knobs with REC held; SELECT changes tracks everywhere, on Steps too (T1-T8 and MD), SEQ + SELECT moving the cursor up / down the grid; MD Lanes text bigger, using the room; its bar dots replaced by the bar line Song / Steps use. The user has more changes in mind but wants to play first. They were away while this was built ("use your best judgment").
+
+**Claude's choices (told to the user; they may change them)**
+- +STEP moved from REC-held KNOB 1 to KNOB 4. Labels show as CLICK, COUNT, MODE (the full names were too tight).
+- Lanes got the same SELECT rule: plain = track (left of MD: T8), SEQ + SELECT = lane. The song page is unchanged (SELECT T1-T8, SEQ + SELECT = MD).
+- Changing track on the roll keeps the cursor's step and opens that track's block pattern at the song cursor; the song's cursor follows the track. Arriving on MD disarms a stopped REC.
+- Lanes: 15 px text, the lane's name in the 23 px face, the picture down to the knobs; the underline under the curve is gone too (the top line says the same).
+
+**How:** `editor_track`, `lane_step` (`app/ui.c`); `rec_knob`, `rec_settings`, `draw_mod`. Test `seltrack.xy`.
+
+## MOD as a row on the song (the user, 2026-12-10; version 0.24, branch `mod-row`)
+
+**Why (the user):** keep patterns short and sweep a setting across all the repeats, plus intro / outro sweeps. A second MOD row maybe later, once this one works.
+
+**The user's choices**
+- Layout B: T1-T6 + MOD pinned at the bottom, 18 px rows. SELECT walks T1-T8 only (edge scrolling) and **never goes on to MOD** (0.25: Steps and Lanes are the exception).
+- SEQ + SELECT right = to MOD, left = back; on MOD, plain SELECT scrolls the tracks above.
+- The song carries on to the end of the last MOD block; MOD blocks alone are still an empty song. No MOD block = nothing moves.
+- Lanes KNOB 1 picks the pattern edited, never changes the song. Recording is automatic (a knob turned gets a lane). An empty MOD pattern grows to its block (16 bars at most).
+
+**Claude's choices while building (told to the user; they may change them)**
+- A take: a new lane holds the knob's own value up to the turn, then the moves are written to the end of the pass; **the knob's own value comes back when the take ends**; recorded lanes are linear. Only the FM-1's knobs are recorded (not MIDI CC, not SEL-list rows). No undo for a take.
+- From MOD: EDIT / ENV / FX / LFO / ARP / GLO / HOME go to the last track; the song remembers the cursor was on MOD; SEQ goes Lanes and back; keys play the last track.
+- REC on the Lanes page is a press and needs a block (before: hold REC + KNOB 4). PLAY there loops the block. The piano roll's PLAY loops its block, so MOD plays only that stretch of a sweep.
+
+**How it works**
+- `NROWS` 9, row `SONG_MOD` (= `NTRK`); `song_len` counts it only past a T1-T8 block. `pats.song.mod` = the pattern edited.
+- `mod_want` / `mod_tick` (`app/seq/seq.c`): the row's block at the bar playing, the step computed from the block's start (`mod_from`). The block loop with `edit_trk == SONG_MOD` plays the edited pattern.
+- `seq.rec_mod` stops notes and locks being written. The take: `take_*` and `song_rec` in `app/ui.c`. Screen: `draw_song` (`app/pages.c`; `ui.song_top`, `ui.song_mod`).
+- Host: `block 9 ..` is MOD, `unblock T BAR`, `expect songtop`, `expect mlenP`. Tests: `modrow.xy`, `modplay.xy`, `modrec.xy`; the seq tests' `mod_block`.
 
 ## The second cleanup: tricks, COND, THROW, WEAVE gone (the user, 2026-12-09/10; version 0.23, branch `play-start`)
 

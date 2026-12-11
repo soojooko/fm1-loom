@@ -1,5 +1,6 @@
 # random: eight knobs, a per-pattern note pool picked on the piano, in-scale dots; steps as active slots; no format bump
 # (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 grid 1
 wait 300
 turn SELECT 1

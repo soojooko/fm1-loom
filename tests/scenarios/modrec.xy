@@ -1,0 +1,104 @@
+# Recording into MOD (2026-12-10): REC on a MOD block loops it; a knob turned on a sound page gets a lane by itself, the
+# knob's own value up to the turn and its moves from there to the end of the pass; an empty pattern takes the block's
+# length first; keys only play and no pattern gets locks; the knob's own value comes back when the take ends
+wait 300
+preset 2 acid_line acid
+knob 2 cut 40
+block 2 1 4 1
+track 2
+expect trk 2
+tap SEQ
+turn K1 1
+expect trk 12
+# a block placed by KNOB 1 (1 bar, P1 empty), stretched to 4 bars: the pattern grows with it
+press SEQ
+turn K1 1
+turn K2 3
+release SEQ
+expect blen9.1 4
+expect mlen1 64
+tap REC
+wait 300
+expect rec 1
+expect modlanes 1 0
+# T2's Filter page (ENV: the track played last): turned in bar 2
+tap ENV
+tap ENV
+expect page Filter
+expect trk 2
+bars 1.1
+spin K1 30
+wait 100
+expect modlanes 1 1
+expect modshape 1 1 1
+expect modval 1 2 cut 1 40
+expect modval 1 2 cut 16 40
+expect modval 1 2 cut 18 70
+expect modval 1 2 cut 30 40
+expect lanes 1
+# held: written on as the steps pass, to the end of the pattern
+bars 1
+expect modval 1 2 cut 30 70
+bars 2
+expect modval 1 2 cut 64 70
+expect modval 1 2 cut 1 40
+expect modpat 1
+# keys only play
+tapkey w0
+wait 100
+expect noteat 2 1 1 1 0
+# REC again: off; the loop goes on, playing what was recorded, and the knob's own value is back
+tap REC
+wait 100
+expect rec 0
+expect par2.cut 40
+bars 2
+expect live2.cut >60
+tap PLAY
+wait 100
+expect par2.cut 40
+# a second take on top, from the song: turned in bar 3 and left there, bar 1 and 2 kept
+tap SEQ
+expect page Song
+expect trk 12
+wait 500
+tap REC
+wait 300
+expect rec 1
+tap ENV
+expect page Filter
+bars 2.1
+spin K1 -60
+wait 100
+expect modval 1 2 cut 1 40
+expect modval 1 2 cut 22 70
+expect modval 1 2 cut 48 70
+bars 1
+expect modval 1 2 cut 22 70
+expect modval 1 2 cut 48 10
+expect lanes 1
+# the stop ends the take too
+tap PLAY
+wait 100
+expect rec 0
+expect par2.cut 40
+expect modval 1 2 cut 22 70
+# nothing to record where the MOD row has no block
+tap SEQ
+expect page Song
+turn ALGO 8
+tap REC
+wait 100
+expect rec 0
+expect playing 0
+# the Lanes page's REC: its block
+turn ALGO -8
+tap SEQ
+expect page Lanes
+tap REC
+wait 300
+expect rec 1
+expect playing 1
+tap REC
+wait 100
+expect rec 0

@@ -1069,36 +1069,53 @@ static void mod_step(seq_t *s, const seq_sink_t *o)
         mod_plan(s, i, 0, o);
     }
 }
-static int mod_want(const seq_t *s)                  /* the MOD pattern chosen, -1 none */
-{
-    int w = (int)s->P->song.mod - 1;
-    return w >= NPATT ? -1 : w;
-}
 static int mod_cur(const seq_t *s) { return s->mod_pat < NPATT ? s->mod_pat : -1; }
-/* a sixteenth (six_tick; line: a bar line): a restart (a start, a scene with another MOD pattern) or the scene's MOD
- * pattern picked anew at the bar line from step 1, else the next step when the step's sixteenths are done */
+/* the MOD pattern at the bar playing, -1 none, *from the bar it began at: the MOD row's block, or (the block loop of
+ * the Lanes page: edit_trk MOD) the pattern edited, whatever the row holds. With no block on T1-T8 there is no song */
+static int mod_want(const seq_t *s, int *from)
+{
+    const song_t *sg = &s->P->song;
+    int a, b, p;
+    if (s->block_on && s->edit_trk == SONG_MOD) {
+        *from = s->block_from;
+        return sg->mod ? (sg->mod - 1) % NPATT : 0;
+    }
+    if (!song_len(sg) || (p = song_at(sg, SONG_MOD, s->bar, &a, &b)) < 0)
+        return -1;
+    *from = a;
+    return p;
+}
+/* a sixteenth (six_tick; line: a bar line): at a bar line the block there; its pattern's step is where the song is
+ * from that block's start (going round inside it). The next step in turn plays; a jump (a start part-way in, the
+ * range's end) plans the lanes from where the pattern now is (mod_update) */
 static void mod_tick(seq_t *s, int line, const seq_sink_t *o)
 {
-    int want = mod_want(s), len;
-    if (s->mod_new || (line && want != mod_cur(s))) {
-        s->mod_new = 0;
-        mod_read(s, want, o);
-        s->mod_pos = 0;
-        s->mod_six = 0;
-    } else {
-        if (s->mod_pat >= NPATT)
-            return;
-        if (++s->mod_six < mod_scale_six(s->P->mod[s->mod_pat].scale))
-            return;
-        s->mod_six = 0;
-        s->mod_pos++;
+    int restart = 0, len, sc, at, step, next;
+    if (s->mod_new || line) {
+        int from = s->mod_from, want = mod_want(s, &from);
+        if (s->mod_new || want != mod_cur(s)) {
+            s->mod_new = 0;
+            mod_read(s, want, o);
+            restart = 1;
+        }
+        s->mod_from = (uint8_t)from;
     }
     if (s->mod_pat >= NPATT)
         return;
     len = md_len(&s->P->mod[s->mod_pat]);
-    if (s->mod_pos >= (len < 1 ? 1 : len > MOD_STEPS ? MOD_STEPS : len))
-        s->mod_pos = 0;
-    mod_step(s, o);
+    len = len < 1 ? 1 : len > MOD_STEPS ? MOD_STEPS : len;
+    sc = mod_scale_six(s->P->mod[s->mod_pat].scale);
+    at = (s->bar > s->mod_from ? s->bar - s->mod_from : 0) * 16 + s->six_in_bar;
+    step = at / sc % len;
+    s->mod_six = (uint8_t)(at % sc);
+    if (!restart && s->mod_six && step == s->mod_pos)
+        return;
+    next = !s->mod_six && (restart ? !step : step == (s->mod_pos + 1) % len);
+    s->mod_pos = (uint8_t)step;
+    if (next)
+        mod_step(s, o);
+    else
+        s->mod_edit = 1;
 }
 /* each call (seq_advance, after the steps): lanes added or removed read again; the mute lets go (reverting), its end
  * and an edit (seq.h mod_edit) plan the lanes again from where the pattern is */
@@ -1390,7 +1407,7 @@ static int next_pos(seq_t *s, int t, int *wrapped, int commit)
         *wrapped = n <= p;
         return n;
     }
-    if ((s->rec_extend || s->ext_ok) && s->ext_noted && s->rec && s->playing && !s->count_in && !s->rec_wait &&
+    if ((s->rec_extend || s->ext_ok) && s->ext_noted && s->rec && !s->rec_mod && s->playing && !s->count_in && !s->rec_wait &&
         t == s->rec_target) {                         /* extend: at the pattern's end (not a crop of it) a bar more */
         tpat_t *tp = tpat(s, t);
         int f, e;
@@ -1522,14 +1539,14 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
             tr->pass++;
     }
     tp = tpat(s, t);
-    if (s->rec && s->playing && !s->count_in && s->rec_replace && t == s->rec_target && !(s->rest >> t & 1u) &&
-        !(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && pat_has(&s->P->pat[t][s->ppat[t] % NPATT], p)) {
+    if (s->rec && !s->rec_mod && s->playing && !s->count_in && s->rec_replace && t == s->rec_target && !(s->rest >> t & 1u) &&
+        !(s->rec_written[t][p >> 5 & 7] >> (p & 31) & 1u) && pat_has(&s->P->pat[t][s->ppat[t] % NPATT], p)) {
         step_t *cl = pat_stw(s->P, &s->P->pat[t][s->ppat[t] % NPATT], p);   /* replace: what the playhead passes goes, but
                                                       * not what was just played (no page: nothing there to clear) */
         for (int j = 0; j < SN; j++)
             cl->note[j] = 0;
     }
-    s->rec_written[t][p >> 5 & 1] &= ~(1u << (p & 31));
+    s->rec_written[t][p >> 5 & 7] &= ~(1u << (p & 31));
     st = pat_st(s->P, tp, p);
     if (tr->skip_pos != p)
         skip_clear(tr);
@@ -2105,11 +2122,11 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
     ticks = ticks * (100 - q) / 100;
     ticks = ticks < -12 ? -12 : ticks > 12 ? 12 : ticks;
     st = pat_stw(s->P, tp, p);
-    if (!(s->rec_written[t][p >> 5 & 1] >> (p & 31) & 1u) && (s->rec_replace && t == s->rec_target)) {
+    if (!(s->rec_written[t][p >> 5 & 7] >> (p & 31) & 1u) && (s->rec_replace && t == s->rec_target)) {
         for (i = 0; i < SN; i++)      /* a new chord on the conductor (or replace): the step's old notes go */
             st->note[i] = 0;
     }
-    s->rec_written[t][p >> 5 & 1] |= 1u << (p & 31);
+    s->rec_written[t][p >> 5 & 7] |= 1u << (p & 31);
     if (early && t < NTRK)            /* (the key sounds now: the step, still to come, leaves it out) */
         skip_add(tr, p, note, is_drum(s, t));
     if (is_drum(s, t)) {
@@ -2264,11 +2281,11 @@ static void rec_count_in(seq_t *s, int t, int note, int vel)
         return;
     const int p = first_step(s, t);
     const uint32_t bit = 1u << (p & 31);
-    if (s->rec_replace && t == s->rec_target && !(s->rec_written[t][p >> 5 & 1] & bit)) {   /* replace: its old notes go */
+    if (s->rec_replace && t == s->rec_target && !(s->rec_written[t][p >> 5 & 7] & bit)) {   /* replace: its old notes go */
         for (int i = 0; i < SN; i++)
             pat_stw(s->P, tp, p)->note[i] = 0;
     }
-    s->rec_written[t][p >> 5 & 1] |= bit;
+    s->rec_written[t][p >> 5 & 7] |= bit;
     ticks = -(int32_t)(left * PPS / L);
     ticks = ticks * (int32_t)(100u - q) / 100;
     rec_step1(s, t, note, vel, ticks < -12 ? -12 : ticks);
@@ -2284,12 +2301,12 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, const seq_sink_t 
     pl = &s->player[t];
     player = s->par[t][TP_PLAYER];
     had_phys = pl->nphys;
-    if (on && s->rec && s->playing && !s->count_in) {
+    if (on && s->rec && !s->rec_mod && s->playing && !s->count_in) {
         if (s->rec_wait)
             rec_go(s, t, note, vel, o);
         else
             rec_key_on(s, t, note, vel);
-    } else if (on && s->rec && s->playing && s->count_in && !s->rec_wait) {
+    } else if (on && s->rec && !s->rec_mod && s->playing && s->count_in && !s->rec_wait) {
         rec_count_in(s, t, note, vel);
     } else if (!on)
         rec_key_off(s, t, note);      /* (a no-op unless the key was recorded) */
@@ -3031,12 +3048,13 @@ void seq_start_song(seq_t *s, int bar)
 static void block_go(seq_t *s, int trk, int bar, int step, int la, int lb)
 {
     int from, to;
-    if (trk < 0 || trk >= NSEQT)
+    if (trk < 0 || (trk >= NSEQT && trk != SONG_MOD))
         trk = 0;
     if (bar < 0 || bar >= NBARS)
         bar = 0;
-    const int own = pat_bars(&s->P->pat[trk][s->P->song.cur[trk] % NPATT]);
-    if (trk >= NTRK || song_at(&s->P->song, trk, bar, &from, &to) < 0) {   /* no block: the pattern's bars from here */
+    const int md = trk == SONG_MOD, mp = s->P->song.mod ? (s->P->song.mod - 1) % NPATT : 0;
+    const int own = md ? mod_bars(&s->P->mod[mp]) : pat_bars(&s->P->pat[trk][s->P->song.cur[trk] % NPATT]);
+    if (song_at(&s->P->song, trk, bar, &from, &to) < 0) {   /* no block: the pattern's bars from here */
         from = bar;
         to = bar + own;
     } else if (step >= 0 && to - from < own)      /* (the editor's: all of a pattern longer than its block is heard) */
@@ -3045,7 +3063,7 @@ static void block_go(seq_t *s, int trk, int bar, int step, int la, int lb)
     s->block_from = (uint8_t)from;
     s->block_to = (uint8_t)(to > NBARS ? NBARS : to);
     s->block_ofs = 0;
-    s->block_sub = 0;
+    s->block_sub = (uint8_t)md;                   /* (MOD's: the bars count with no song too) */
     if (lb > la && la >= 0) {                     /* only those bars of it */
         s->block_from = (uint8_t)(from + la < NBARS ? from + la : NBARS - 1);
         s->block_to = (uint8_t)(from + lb < NBARS ? from + lb : NBARS);
@@ -3065,21 +3083,24 @@ void seq_start_loop(seq_t *s, int trk, int bar, int a, int b) { block_go(s, trk,
 void seq_rec_block(seq_t *s, int trk, int bar)
 {
     int from, to, p;
-    if (trk < 0 || trk >= NTRK || (p = song_at(&s->P->song, trk, bar, &from, &to)) < 0)
+    const int md = trk == SONG_MOD;
+    if (trk < 0 || trk >= NROWS || (p = song_at(&s->P->song, trk, bar, &from, &to)) < 0)
         return;
-    const int here = s->bar >= from && s->bar < to && !(s->rest >> trk & 1u) && s->ppat[trk] == p;
+    const int here = s->bar >= from && s->bar < to &&
+                     (md ? s->mod_pat == p : !(s->rest >> trk & 1u) && s->ppat[trk] == p);
     s->block_on = 0;                  /* (never half a loop to a bar line) */
     s->block_from = (uint8_t)from;
     s->block_to = (uint8_t)to;
     s->block_ofs = 0;
-    s->block_sub = 0;
+    s->block_sub = (uint8_t)md;
     s->edit_trk = (uint8_t)trk;
     s->block_on = 1;
     if (here)
         seq_rec(s, 1);
     else {
         seq_rec(s, 0);
-        s->pcue[trk] = (uint8_t)p;
+        if (!md)
+            s->pcue[trk] = (uint8_t)p;
         s->rec_pend = 1;
     }
 }
@@ -3143,6 +3164,11 @@ void seq_maestro_record(seq_t *s, int trk, const uint8_t *notes, int n)
 
 void seq_rec(seq_t *s, int on)
 {
+    if (on && !s->rec)                    /* a new take: no step is newly written (an earlier take's marks left a
+                                           * replace take's first pass skipping those steps, 2026-12-10) */
+        for (int t = 0; t < NSEQT; t++)
+            for (int i = 0; i < 8; i++)
+                s->rec_written[t][i] = 0;
     s->rec = (uint8_t)(on != 0);
     s->rec_pend = 0;
     s->rec_wait = (uint8_t)(on == 2 && !s->playing);
@@ -3151,7 +3177,7 @@ void seq_rec(seq_t *s, int on)
         int empty = tp != 0;
         for (int i = 0; empty && i < NSTEP; i++)
             empty = step_empty(pat_st(s->P, tp, i));
-        s->ext_ok = (uint8_t)(s->rec_auto && empty);
+        s->ext_ok = (uint8_t)(s->rec_auto && empty && !s->rec_mod);
     } else
         s->ext_ok = 0;
     s->ext_noted = 0;
@@ -3181,7 +3207,7 @@ int seq_rec_pos(const seq_t *s, int trk)
 void seq_rec_knob(seq_t *s, int trk, int param, int val)
 {
     int k;
-    if (trk < 0 || trk >= NSEQT)
+    if (trk < 0 || trk >= NSEQT || s->rec_mod)
         return;
     int p = seq_rec_pos(s, trk);
     k = lane_alloc(s->P->lane, trk, s->ppat[trk], param, p);

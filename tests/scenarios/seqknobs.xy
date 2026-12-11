@@ -1,0 +1,104 @@
+# The song and the piano roll share their knobs (2026-12-11): 1 MOD, 2 MOVE; SEQ held: 1 PATTERN, 2 BARS / LENGTH,
+# 3 START, 4 LOOP. MOD on the song moves to MD's row and back; on Lanes it names the lane
+wait 300
+expect page Steps
+track 2
+tap SEQ
+expect page Song
+expect trk 2
+shot song.png
+# SEQ held: PATTERN places a block, BARS its length; letting go stays on the song
+press SEQ
+turn K1 1
+expect block2.1 1
+turn K2 1
+expect blen2.1 2
+wait 100
+shot song_seq.png
+release SEQ
+expect page Song
+# MOVE on KNOB 2; KNOBs 3 and 4 do nothing
+turn K2 1
+expect block2.2 1
+turn K3 5
+turn K4 5
+expect block2.2 1
+expect blen2.2 2
+turn K2 -1
+expect block2.1 1
+# SEQ + SELECT no longer goes to MD: MOD does, and back to the track it came from
+press SEQ
+turn SELECT 1
+release SEQ
+expect trk 2
+turn K1 1
+expect trk 12
+expect page Song
+shot song_md.png
+turn K1 1
+expect trk 12
+turn K1 -1
+expect trk 2
+turn K1 1
+press SEQ
+turn K1 1
+release SEQ
+expect block9.1 1
+# the piano roll: MOD, MOVE; SEQ held: PATTERN, LENGTH, START, LOOP
+turn K1 -1
+tap SEQ
+expect page Steps
+wait 100
+shot roll.png
+press SEQ
+wait 400
+shot roll_seq.png
+turn K2 1
+turn K3 1
+release SEQ
+expect page Steps
+expect startsteps 2
+press SEQ
+turn K3 -1
+release SEQ
+# playing: PATTERN picks the next, said once SEQ is let go
+tap PLAY
+wait 200
+listen
+press SEQ
+turn K1 1
+release SEQ
+said NEXT P2
+wait 100
+shot next.png
+tap PLAY
+wait 200
+press SEQ
+turn K1 -1
+release SEQ
+# Lanes: MOD names the lane, and goes through them
+tap SEQ
+turn K1 1
+tap ENV
+tap ENV
+press SEQ
+wait 400
+turn K1 1
+turn K2 1
+release SEQ
+wait 600
+tap SEQ
+tap SEQ
+expect page Lanes
+shot lanes.png
+turn K1 1
+expect knobnum1 2
+wait 100
+shot lanes2.png
+turn K1 -1
+expect knobnum1 1
+press SEQ
+wait 400
+shot lanes_seq.png
+release SEQ
+expect page Lanes

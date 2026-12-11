@@ -20,7 +20,8 @@ enum { AUX_GLFO = NTRK, AUX_FX1, AUX_FX2, NALLTRK };   /* AUX_GLFO: no track, th
 #define SN 4                          /* notes a step may hold */
 #define NKITM 4                       /* kit tracks a scene keeps sound mutes for (the first four kits) */
 #define NBARS 128                     /* the song's bars (16 sixteenths each) */
-#define NROWS NTRK                    /* the song's rows: T1-T8 */
+#define NROWS (NTRK + 1)              /* the song's rows: T1-T8, then MOD (format 42) */
+#define SONG_MOD NTRK                 /* the MOD row: its blocks hold MOD patterns */
 #define BAR_CONT 9                    /* a bar of the song: 0 empty, 1..8 a block starts with pattern 1..8, 9 it goes on */
 #define NSONG 64
 #define SONG_BARS 64
@@ -151,14 +152,14 @@ static inline int lane_on(const lane_t *l, int step) { return l->used && lane_pa
 #define LV(step) ((unsigned)(step) % PAGE_STEPS)   /* a step's place in its lane's val[] */
 
 /* the song (format 39): patterns placed on the tracks, a block a run of bars. While it holds no block on T1-T8 it is
- * empty, and every track plays its chosen pattern (cur), as COND and THROW always do. The UI edits it while the
- * sequencer reads it: every field a byte */
+ * empty, and every track plays its chosen pattern (cur). MOD's row (format 42) plays what its blocks hold, and
+ * nothing where there is none. The UI edits it while the sequencer reads it: every field a byte */
 #define SG_STOP 1u                    /* flags: at the song's end it stops (else it goes round) */
 #define SG_LOOP 2u                    /* the stretch loop_from .. loop_to - 1 loops */
 typedef struct {
     uint8_t grid[NROWS][NBARS / 2];   /* 4 bits a bar, the even bar the low ones: 0, 1..8, BAR_CONT */
     uint8_t cur[NSEQT];               /* each sequenced track's chosen pattern (the one SEQ edits) */
-    uint8_t mod;                      /* the MOD track's pattern + 1, 0 none */
+    uint8_t mod;                      /* the MOD pattern the Lanes page edits (+ 1; 0: P1) */
     uint8_t flags;                    /* SG_* */
     uint8_t loop_from, loop_to;       /* the looped stretch: bars from .. to - 1 */
     uint8_t color[NTRK];              /* (kept for later: a track's colour picked, 0 its own) */
@@ -172,7 +173,8 @@ static inline void bar_set(song_t *sg, int row, int bar, int v)
 }
 /* the block at (row, bar): its pattern 0..7 and its bars *from .. *to - 1; -1 none there (from, to: untouched) */
 int song_at(const song_t *sg, int row, int bar, int *from, int *to);
-int song_len(const song_t *sg);       /* the bars up to the last block's end on T1-T8 (0: empty) */
+int song_len(const song_t *sg);       /* the bars up to the last block's end (0: no block on T1-T8; MOD's blocks
+                                       * alone make no song, past T1-T8's they lengthen it) */
 /* a block of pattern pat at bar, bars long, cut at the next block and the song's end: its bars (0: bar is taken) */
 int song_place(song_t *sg, int row, int bar, int bars, int pat);
 void song_remove(song_t *sg, int row, int bar);                  /* the block at bar, gone */
@@ -210,6 +212,12 @@ typedef struct {
 } modpat_t;
 static inline int md_len(const modpat_t *m) { return m->nst ? m->nst : MOD_STEPS; }
 static inline void md_len_set(modpat_t *m, int n) { m->nst = (uint8_t)(n >= MOD_STEPS ? 0 : n < 1 ? 1 : n); }
+static inline int mod_scale_six(int scale)         /* a MOD step's sixteenths: TS_1 .. TS_16 */
+{
+    static const uint8_t SIX[NTS] = {1, 1, 2, 3, 4, 5, 6, 8, 16};
+    return SIX[scale < NTS ? scale : TS_1];
+}
+static inline int mod_bars(const modpat_t *m) { return (md_len(m) * mod_scale_six(m->scale) + 15) / 16; }
 static inline int lane_is_mod(const lane_t *l) { return l->trk >= LANE_MOD && l->trk <= LANE_MOD + MODT_MST; }
 static inline int lane_mod_tgt(const lane_t *l) { return l->trk - (int)LANE_MOD; }   /* its target's track (MODT_MST) */
 static inline int lane_mod_pat(const lane_t *l) { return l->pat & 7; }

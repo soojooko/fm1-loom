@@ -84,10 +84,10 @@ shot long_pattern.png
 tap PLAY
 wait 300
 # ---- the count-in: the playhead waits where the take starts (not where the last play ended)
-tap SEL
-row COUNT-IN
-turn ALGO 1
-tap HOME
+press REC
+wait 600
+turn K2 1
+release REC
 press SEQ
 turn ALGO -16
 release SEQ
@@ -104,10 +104,10 @@ expect step 2 <8
 tap PLAY
 wait 300
 # ---- SCALE 1/2: "bar" is still the grid's 16 steps
-tap SEL
-row COUNT-IN
-turn ALGO -1
-tap HOME
+press REC
+wait 600
+turn K2 -1
+release REC
 block 5 1 1 1
 track 5
 pat 5 1 32 h

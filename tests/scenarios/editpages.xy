@@ -4,6 +4,7 @@
 # octave) and Play 2 has the volume alone, on knob 4 where knit's Levels has it. A looping sample keeps its Loop page
 # second; MIDI keeps its Play (volume fourth) and Play 2 (the octave); a kit keeps Engine, Key, Sends
 # (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 grid 1
 wait 300
 spin SELECT 2

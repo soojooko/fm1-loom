@@ -14,7 +14,7 @@ tap HOME
 expect page Home
 tap HOME
 expect page Home
-# a group's button from another group: its first page
+# a group's button from another group: the page it was last on (the first time: its first)
 tap EDIT
 expect page Engine
 tap EDIT
@@ -28,17 +28,22 @@ expect page Envelope
 tap ENV
 expect page Filter
 tap SEQ
-tap SEQ
 expect page Steps
 tap ENV
-expect page Envelope
-# SELECT is the track on a page, and leaves the page alone; on the piano roll it is not (the rows)
+expect page Filter
+# SELECT is the track on a page, and leaves the page alone, the piano roll too (its rows: SEQ held)
 turn SELECT 1
 expect trk 2
-expect page Envelope
-tap SEQ
+expect page Filter
 tap SEQ
 turn SELECT 1
+expect trk 3
+expect page Steps
+turn SELECT -1
+expect trk 2
+press SEQ
+turn SELECT 1
+release SEQ
 expect trk 2
 expect page Steps
 expect rollnote 65
@@ -53,16 +58,14 @@ expect page FX_I
 tap GLO
 expect page FX_II
 tap SEQ
-tap SEQ
 tap GLO
 expect page FX_II
 # ALGORITHM is free on a page that is not the Engine's: no track, no page, no engine; on the roll, the playhead
 tap ENV
 turn ALGO 2
 turn ALGO -1
-expect page Envelope
+expect page Filter
 expect trk 4
-tap SEQ
 tap SEQ
 expect page Steps
 turn ALGO 2
@@ -102,17 +105,17 @@ release GLO
 expect page Mix
 press SEQ
 turn PRESET 1
-expect page Steps
+expect page Song
 release SEQ
-expect page Steps
+expect page Song
 expect trk 4
 # held for over a second first: the turn still moves the page
 press SEQ
 wait 1200
 turn PRESET 1
-expect page Song
+expect page Steps
 release SEQ
-expect page Song
+expect page Steps
 # ALGORITHM with HOME held does nothing, the page left alone
 tap EDIT
 press HOME
@@ -125,7 +128,6 @@ turn ALGO 1
 release EDIT
 expect page Engine
 expect trk 4
-tap SEQ
 tap SEQ
 # the kit's EDIT pages (Engine, Sound, Sends): on the Engine page too the held button wins over the engine
 track 1
@@ -147,7 +149,6 @@ grid 1
 turn SELECT 2
 expect trk 3
 knob 3 engine knit
-tap SEQ
 tap SEQ
 expect page Steps
 step 3 1 1 60 100

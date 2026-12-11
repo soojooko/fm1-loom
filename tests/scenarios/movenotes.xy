@@ -8,43 +8,45 @@ notes 2 1 1 2 90 60
 notes 2 1 7 1 100 60
 wait 60
 expect rollpos 1
-# the row picked: middle C's (SELECT, from F#4; a key would rewrite the note)
+# the row picked: middle C's (SEQ + SELECT, from F#4; a key would rewrite the note)
+press SEQ
 turn SELECT 6
+release SEQ
 expect rollnote 60
 expect note 2 1 1 60
 # a step a click, the playhead with it
-turn K3 1
+turn K2 1
 expect note 2 1 1 0
 expect note 2 1 2 60
 expect rollpos 2
 expect slen 2 2 8
 # stopped by the note on step 7 (this one two steps long: it stops on step 5)
-turn K3 9
+turn K2 9
 expect note 2 1 5 60
 expect note 2 1 7 60
 expect rollpos 5
 expect slen 2 5 8
 shot melodic.png
-turn K3 -9
+turn K2 -9
 expect note 2 1 1 60
 expect rollpos 1
-turn K3 -1
+turn K2 -1
 expect note 2 1 1 60
 # the cursor inside a long note moves it too, keeping its place in it
 turn ALGO 1
-turn K3 2
+turn K2 2
 expect note 2 1 3 60
 expect rollpos 4
-turn K3 -2
+turn K2 -2
 turn ALGO -1
 expect rollpos 1
 # through a step it shares with another note (that step's length shows), past it with its own again
 notes 2 1 4 3 100 67
 wait 60
-turn K3 3
+turn K2 3
 expect noteat 2 1 4 2 60
 expect slen 2 4 12
-turn K3 1
+turn K2 1
 expect note 2 1 5 60
 expect slen 2 5 8
 expect note 2 1 4 67
@@ -52,13 +54,13 @@ expect slen 2 4 12
 # no note on the row at the playhead: nothing
 turn ALGO 5
 expect rollpos 10
-turn K3 3
+turn K2 3
 expect rollpos 10
 expect note 2 1 5 60
 # the pattern's end
 turn ALGO -3
 expect rollpos 7
-turn K3 20
+turn K2 20
 expect note 2 1 16 60
 expect rollpos 16
 # ---- a kit (T1): the hit of the row picked, past other sounds, stopped by its own
@@ -76,20 +78,22 @@ tapkey b0
 tap REC
 turn ALGO -4
 expect rollpos 1
+press SEQ
 turn SELECT -1
+release SEQ
 expect rollrow 1
-turn K3 9
+turn K2 9
 expect note 1 1 1 0
 expect note 1 1 4 1
 expect rollpos 4
-turn K3 -2
+turn K2 -2
 expect note 1 1 2 1
 expect rollpos 2
 shot drums.png
 # ---- SEQ held: the knobs do nothing there, and letting go stays on the page
 press SEQ
-turn K1 -5
-turn K2 5
+turn K3 -5
+turn K4 5
 turn K3 5
 turn K4 5
 release SEQ

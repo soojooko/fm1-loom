@@ -21,7 +21,7 @@ wait 800
 expect rollpos 40
 # ---- START step: the cursor's step 40
 press SEQ
-turn K1 1
+turn K3 1
 release SEQ
 expect page Steps
 expect startsteps 2
@@ -33,8 +33,8 @@ tap PLAY
 wait 800
 # ---- START pattern: step 1, whatever the cursor
 press SEQ
-turn K1 -1
-turn K1 -1
+turn K3 -1
+turn K3 -1
 release SEQ
 expect startsteps 0
 tap PLAY
@@ -45,7 +45,7 @@ tap PLAY
 wait 800
 # ---- PLAY twice quickly: from the top, START "step" or not
 press SEQ
-turn K1 2
+turn K3 2
 release SEQ
 tap PLAY
 wait 400
@@ -72,7 +72,7 @@ tap PLAY
 wait 800
 # START pattern: the block under the cursor, from its beginning
 press SEQ
-turn K1 -1
+turn K3 -1
 release SEQ
 expect startsong 1
 expect startsteps 2
@@ -92,7 +92,7 @@ tap PLAY
 wait 800
 # START song: bar 1, wherever the cursor is
 press SEQ
-turn K1 -1
+turn K3 -1
 release SEQ
 expect startsong 0
 cursor 7

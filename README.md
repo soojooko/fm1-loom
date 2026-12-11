@@ -1,29 +1,26 @@
-# LOOM-8 for the M-VAVE FM-1
+# LOOM-8 for the M-VAVE FM-1 (a personal fork)
 
-LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox: eight instrument tracks, each in its own colour, on
-fourteen engines (nine synths: knit, rayon, jacquard, bellows, cane, voile, lace, tartan and acid, a TB-303; a sample player, a break slicer, a grain cloud, a drum kit, and MIDI out to drive another synth), 169 factory presets and 64 of your own; a 64-step sequencer with step tricks and parameter locks; players (arp,
-strum, hold); weave, which crosses two patterns (bar by bar, step by step, or one's rhythm with the other's
-notes); throws (momentary effects); a conductor track that moves the song through a progression; two
-send-effect tracks (the reverb with lush, lush S and the PlayStation's reverbs among its modes), a mixer with EQ
-and a compressor on the master, scenes and a song. MIDI over USB, Bluetooth and the TRS jack. Built on
-[fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp),
-from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), with X0X's sequencer
-discipline and Polly's menu paradigm.
+This is a personal fork of [LOOM-8](https://github.com/charlesvestal/fm1-loom), a firmware that turns the M-VAVE FM-1
+into a pocket groovebox. It keeps LOOM-8's sound (eight tracks, fourteen engines, 169 factory presets and 64 of your
+own, players, two send effects, a mixer with EQ and compressor, MIDI over USB, Bluetooth and TRS) and changes how
+you write music on it:
 
-- **Read the manual**: [docs/MANUAL.md](docs/MANUAL.md), with a ten-minute quick start, every page and gesture, and screenshots
-- **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-loom/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-loom/install/>
-- **Download the firmware file**: [releases](https://github.com/charlesvestal/fm1-loom/releases)
+- a **piano roll** for every track, with patterns of up to 256 steps;
+- a **song** of patterns placed on the tracks as blocks, in place of scenes;
+- **knob moves** drawn under a pattern's notes, and a row on the song (MD) for sweeps across the whole thing.
+
+The original's step tricks, conductor, throws, weave, scenes and screen reader have been removed.
+
+- **Read the manual**: [docs/MANUAL.md](docs/MANUAL.md), with a quick start, every page, and screenshots
+- **Install it**: build it (see `BUILDING.md`), then serve `app/build/site` and open it in Chrome or Edge (see
+  `FLASHING-CHECKLIST.md`). The releases and web pages of the original are not this fork.
 
 Installing is at your own risk, though it's hard to get stuck: the web installer can put M-VAVE's
 firmware back, and an FM-1 that keeps crashing starts in a safe mode.
 
-The design is in `docs/superpowers/specs/2026-10-15-xy1-design.md`.
-
-Your projects and presets can be backed up to a computer and put back (the site's Backup page). Preset packs, and
-Juno-106 or Prophet-5 banks of your own turned into knit sounds, go onto the FM-1 from the site's Presets page. Your
-own samples and wavetables (Serum or Vital WAVs, for jacquard) load on the Samples page, or with
-`tools/loom_samples.py` (see the manual).
+Built on [fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp),
+from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), with X0X's sequencer
+discipline and Polly's menu paradigm.
 
 ## Building and testing
 

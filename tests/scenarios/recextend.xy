@@ -6,12 +6,12 @@ bpm 120
 master 0
 track 2
 expect trk 2
-# (MODE is on the song's SEL list: REC MODE)
+# (MODE is on REC held, KNOB 3)
 tap SEQ
-tap SEL
-row REC MODE
-turn ALGO 3
-tap HOME
+press REC
+wait 600
+turn K3 3
+release REC
 tap EDIT
 wait 50
 expect page Engine
@@ -58,10 +58,10 @@ wait 100
 expect plen3 16
 # overdub: the playhead goes round, the pattern stays 16
 tap SEQ
-tap SEL
-row REC MODE
-turn ALGO -2
-tap HOME
+press REC
+wait 600
+turn K3 -2
+release REC
 tap EDIT
 press REC
 tap PLAY
@@ -73,10 +73,10 @@ expect plen3 16
 # auto (MODE's first, the default): a take on an empty pattern (T5) extends it, cut to its last bar with notes; a
 # second take on it, now with notes, goes round at that length
 tap SEQ
-tap SEL
-row REC MODE
-turn ALGO -3
-tap HOME
+press REC
+wait 600
+turn K3 -3
+release REC
 tap EDIT
 turn SELECT 2
 expect trk 5

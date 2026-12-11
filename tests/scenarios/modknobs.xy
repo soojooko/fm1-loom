@@ -1,7 +1,7 @@
 # the knobs a MOD lane holds (docs/superpowers/specs/2026-11-26-mod-track-design.md; the user's tries on the FM-1,
 # 2026-11-26): with MOD VIEW on they show the value playing, moving with the glide, the knob's own a tick on the bar
 # (the Master filter page's knob and its curve, T2's Filter page); turned by hand, the knob takes over from the value
-# playing (not from its own: it jumped); the hand's value is what MOD gives back when it lets go ("-", the mute)
+# playing (not from its own: it jumped); the hand's value is what MOD gives back when it lets go (no block, the mute)
 wait 300
 preset 2 acid_line acid
 pat 2 1 16 1 60 0
@@ -14,7 +14,13 @@ modval 1 mst dfilt 1 60 9 20
 modlane 1 2 cut glide
 modval 1 2 cut 1 40 9 100
 modsel 1
+# the song: T2 and MOD's P1 across it
+block 2 1 64 1
+block 9 1 64 1
 expect mst.dfilt 64
+# (from the song screen: the piano roll's PLAY would loop one block, MOD playing that bar of its)
+tap SEQ
+expect page Song
 tap PLAY
 bars 0.5
 expect modpat 1
@@ -55,7 +61,6 @@ wait 50
 tap HOME
 wait 50
 tap ENV
-tap ENV
 expect page Filter
 expect knobnum1 40
 expect knobtick1 0
@@ -83,19 +88,17 @@ expect mst.dfilt >20
 expect mlive.dfilt -1
 # T2's cutoff on its Filter page: the same
 tap ENV
-tap ENV
 expect page Filter
 spin K1 3
 wait 50
 expect par2.cut >70
 bars 1
-# back on: the lanes take their targets at their next values (bar 4: step 1 again); then "-": the knobs' again
+# back on: the lanes take their targets at their next values (bar 4: step 1 again); then no MOD block: the knobs' again
 bars 3
 expect mlive.dfilt >30
 expect live2.cut >30
-modsel -
+unblock 9 1
 bars 1.1
-expect modchosen 0
 expect modpat 0
 expect live2.cut -1
 expect mlive.dfilt -1

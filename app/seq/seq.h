@@ -204,8 +204,8 @@ typedef struct {
                                        * set when the take starts); on one with notes, it overdubs */
     uint8_t ext_ok, ext_noted;        /* (ext_noted: a note recorded into rec_target in this take: only then does a
                                        * pattern grow, it loops at its length till you play) */
-    uint32_t rec_written[NSEQT][2];   /* steps written since the playhead last passed them (by step mod 64: a step 64 on
-                                       * shares a bit, at most kept a pass longer)  */
+    uint32_t rec_written[NSEQT][8];   /* this take's steps written since the playhead last passed them, a bit a step
+                                       * (replace leaves them a pass; a new take starts with none) */
     uint32_t rec_age[8];
     /* the look-ahead (engine.c): the sequencer run a block ahead of the sound, its calls queued and played at their
      * frames. ahead: how far ahead it is now (samples Q8, 0 when live); live_lead: the same while seq_keys_live plays
@@ -218,6 +218,9 @@ typedef struct {
      * restart due at the next sixteenth (a scene, a start); the pool's epoch the lanes were read at; the master's
      * values (proj.master: where a glide on one starts) */
     uint8_t mod_pat, mod_pos, mod_six, mod_n, mod_own, mod_held, mod_hn, mod_new;
+    uint8_t mod_from;                 /* the bar the MOD pattern's block (or loop) began at */
+    volatile uint8_t rec_mod;         /* the take is MOD's (the UI's): knobs into its lanes (ui.c), keys only
+                                       * play, no pattern written */
     volatile uint8_t mod_edit;        /* (the UI) the MOD lanes' values, glide or the pattern edited: planned again now */
     uint8_t mod_lane[NMODL];
     uint16_t mod_tgt[NMODL], mod_hq[4], mod_epoch;
@@ -279,12 +282,6 @@ int seq_is_perc(const seq_t *s, int trk);           /* a kit, or a synth track i
  * (mod_edit) plans the lanes again from where they are. A glide's value is sent once a block (never cutting it) */
 void seq_mod_hand(seq_t *s, int trk, int param);   /* (the interrupt) a knob turned: trk MODT_MST for the master's */
 int seq_mod_value(const seq_t *s, int trk, int param);   /* the value a MOD lane plays on a target now, -1 none */
-static inline int mod_scale_six(int scale)         /* a MOD step's sixteenths: TS_1 .. TS_16 */
-{
-    static const uint8_t SIX[NTS] = {1, 1, 2, 3, 4, 5, 6, 8, 16};
-    return SIX[scale < NTS ? scale : TS_1];
-}
-
 /* live / step recording (main loop) */
 /* on: 0 off; 1 the keys write steps (quantised) while playing (momentary: on while REC is held); 2 the same,
  * and if the transport is started afterwards it waits for the first key, which lands on step 1 (the OP-XY's

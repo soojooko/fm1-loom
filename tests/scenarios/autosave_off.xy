@@ -1,4 +1,5 @@
 # AUTOSAVE off (GLO's list): saved at once, then a change waits for SAVE; the setting kept over a restart
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 wait 300
 tap GLO
 tap GLO

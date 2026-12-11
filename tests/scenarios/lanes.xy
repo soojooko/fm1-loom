@@ -1,0 +1,116 @@
+# Lanes (2026-12-11): ALGORITHM the step cursor (SEQ held: a bar), KNOB 1 the lane, 2 SHAPE, 3 ZOOM, 4 the value there;
+# SEQ held: PATTERN, LENGTH; the keys play the lane's track; SEQ + knob on a sound page (from the MOD row) adds a lane
+wait 300
+block 2 1 4 1
+block 3 1 4 1
+block 9 1 4 1
+track 2
+tap SEQ
+expect page Song
+turn K1 1
+expect trk 12
+tap SEQ
+expect page Lanes
+shot empty.png
+# from MD, a sound page, SEQ held: the knob's lane goes to MD
+tap ENV
+tap ENV
+expect page Filter
+listen
+press SEQ
+wait 500
+said TURN KNOB TO LEARN
+turn K1 3
+said added to MD P1
+release SEQ
+expect page Filter
+tap SEQ
+expect page Lanes
+wait 100
+shot added.png
+# the cursor and its values (KNOB 4); the zoom
+turn K4 20
+turn ALGO 4
+turn K4 60
+turn ALGO 4
+turn K4 -10
+turn ALGO 12
+turn K4 40
+wait 100
+shot values.png
+turn K3 1
+expect knobnum3 1
+shot zoom2.png
+turn K3 5
+expect knobnum3 2
+shot zoomall.png
+turn K3 -5
+expect knobnum3 0
+# SEQ held + ALGORITHM: a bar, stopping at the ends
+press SEQ
+turn ALGO 2
+release SEQ
+expect page Lanes
+wait 100
+shot bar3.png
+press SEQ
+turn ALGO -9
+release SEQ
+# SHAPE
+turn K2 -9
+wait 100
+shot stepshape.png
+turn K2 9
+wait 100
+shot smooth.png
+# SEL + KNOB 1: gone, no list
+press SEL
+turn K4 1
+release SEL
+expect knobnum4 0
+expect page Lanes
+# a second lane (T3), KNOB 4 picks
+tap ENV
+turn SELECT 1
+press SEQ
+wait 400
+turn K1 1
+release SEQ
+tap SEQ
+expect page Lanes
+expect knobnum1 2
+# (KNOB 1 made the lane: it is ignored till it has rested)
+wait 500
+turn K1 -1
+expect knobnum1 1
+turn K1 1
+expect knobnum1 2
+wait 100
+shot two.png
+# SEQ held: PATTERN, LENGTH
+press SEQ
+wait 400
+shot seqheld.png
+turn K2 -3
+release SEQ
+expect page Lanes
+expect mlen1 61
+press SEQ
+turn K2 3
+release SEQ
+expect mlen1 64
+# the keys play (and write nothing); the transport follows the playhead until the cursor moves
+tapkey 7
+tap PLAY
+wait 2500
+shot playing.png
+tapkey 9
+turn ALGO -1
+wait 100
+shot playing_moved.png
+tap PLAY
+# SCALE is in the SEL list
+tap SEL
+wait 100
+shot list.png
+tap SEL

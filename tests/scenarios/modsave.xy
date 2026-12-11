@@ -8,8 +8,9 @@ tap HOME
 bpm 132
 wait 50
 expect tempo 132
-# ALGORITHM to the MOD track (after WEAVE), its Lanes page
-spin SELECT 8
+# the MOD track picked, its Lanes page
+track 12
+tap SEQ
 tap SEQ
 wait 100
 expect trk 12
@@ -22,6 +23,8 @@ wait 400
 expect tempo 132
 expect par2.cut 40
 expect trk 12
+# (and it opens on the song, the cursor on MOD)
+expect page Song
 # saved to another slot (the one opened at the start then)
 projsave 2 modsel
 reboot

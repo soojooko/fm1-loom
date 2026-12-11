@@ -49,6 +49,10 @@ def check(what, ok, got):
         print(f"  FAIL {what}: {got}")
 
 
+SONG = ["block 1 1 64 1"]                          # (T1 on the song, or there is none)
+MOD_ON = SONG + ["block 9 1 64 1"]                 # (and MOD's P1 under it)
+
+
 def lane(p, v, at=1):
     return ["modpat 1 16", f"modlane 1 1 {p} step", f"modval 1 1 {p} {at} {v}"]
 
@@ -59,17 +63,17 @@ for q, (t, k1, k2, k3, mix) in SLOT.items():
         at = {v: play(f"knob{q}{p}{v}", base + [f"param 1 {p} {v}"]) for v in (lo, hi)}
         check(f"insert {q} {p}: its two values sound different", off(at[lo], at[hi]) > -25, f"{off(at[lo], at[hi]):.1f} dB")
         for knob, held in ((lo, hi), (hi, lo)):
-            for how, extra, sc in (("a MOD lane", lane(p, held), ["modsel 1"]), ("a step's lock", [f"lock 1 1 1 {p} {held}"] +
+            for how, extra, sc in (("a MOD lane", lane(p, held), MOD_ON), ("a step's lock", [f"lock 1 1 1 {p} {held}"] +
                                    [f"lock 1 1 {s} {p} {held}" for s in range(2, 17)], [])):
                 y = play(f"{how[2:5].strip()}{q}{p}{held}", base + [f"param 1 {p} {knob}"] + extra, sc)
                 a, b = off(y, at[held]), off(y, at[knob])
                 check(f"insert {q} {p}: {how} holds {held} over the knob's {knob}", a < b - 20, f"{a:.1f} dB from it, {b:.1f} from the knob")
-        # no MOD pattern chosen: the knob's own sound
-        y = play(f"mute{q}{p}", base + [f"param 1 {p} {hi}"] + lane(p, lo), ["modsel -"])
-        check(f"insert {q} {p}: with no MOD pattern the knob's plays", off(y, at[hi]) < -60, f"{off(y, at[hi]):.1f} dB")
+        # no MOD block: the knob's own sound
+        y = play(f"mute{q}{p}", base + [f"param 1 {p} {hi}"] + lane(p, lo), SONG)
+        check(f"insert {q} {p}: with no MOD block the knob's plays", off(y, at[hi]) < -60, f"{off(y, at[hi]):.1f} dB")
 # the effect's type by nothing else than its knob: an effect off stays off, whatever its mix's lane
 dry = play("dry", [])
-y = play("offlane", lane("cmix", 120), ["modsel 1"])
+y = play("offlane", lane("cmix", 120), MOD_ON)
 check("no effect: a lane on its mix does nothing", off(y, dry) < -60, f"{off(y, dry):.1f} dB")
 # the shared LFO on insert 1 (its first knob): moves the kit's
 base = [f"param 1 ctype {DRIVE}", "param 1 camt 64", "param 1 ctone 60", "param 1 cmix 127"]

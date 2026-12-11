@@ -1,0 +1,117 @@
+# VALUE (KNOB 4) past its lowest takes the dot off ("-"), a click up puts the lowest back; MOD / LANE on KNOB 1; the
+# piano roll's PATTERN on KNOB 4 (2026-12-11). Steps' mod mode and Lanes
+wait 300
+block 2 1 4 1
+block 9 1 4 1
+track 2
+knob 2 cut 40
+expect page Steps
+# the piano roll: PATTERN on KNOB 4, MOD "off" on KNOB 1
+press SEQ
+turn K1 1
+release SEQ
+expect cur3 1
+shot roll.png
+press SEQ
+turn K1 -1
+release SEQ
+tap ENV
+tap ENV
+expect page Filter
+press SEQ
+wait 400
+turn K1 1
+release SEQ
+wait 600
+tap SEQ
+expect page Steps
+turn K1 1
+expect knobnum1 1
+# a value: up from "-" starts at the knob's own (40); down to the lowest, one more takes it off; down again nothing
+turn K4 1
+expect lock 2 1 1 cut 41
+shot set.png
+spin K4 -127
+expect lock 2 1 1 cut 0
+turn K4 -1
+expect lock 2 1 1 cut 255
+shot gone.png
+turn K4 -1
+expect lock 2 1 1 cut 255
+# a click up: the lowest again (not the knob's own)
+turn K4 1
+expect lock 2 1 1 cut 0
+shot back.png
+turn K4 -1
+expect lock 2 1 1 cut 255
+# moved away and back: up from "-" starts at the knob's own again
+turn ALGO 1
+turn ALGO -1
+turn K4 1
+expect lock 2 1 1 cut 41
+shot own.png
+# Steps' SEL list while MOD is on: its knob rows are their own (SHAPE, GATE), MOD stays
+tap SEL
+row SHAPE
+turn ALGO 5
+expect rowval SHAPE 5
+turn ALGO -5
+expect rowval SHAPE 0
+row GATE
+turn ALGO 1
+expect rowval SHAPE 0
+turn ALGO -1
+tap HOME
+expect knobnum1 1
+expect lock 2 1 1 cut 41
+# SEL + KNOB 4: gone
+press SEL
+turn K4 1
+release SEL
+expect lock 2 1 1 cut 255
+# SHAPE on Steps: a smooth slope
+turn K4 -10
+turn K4 1
+turn ALGO 8
+turn K4 40
+turn K2 100
+wait 100
+shot shape.png
+turn K2 -100
+# Lanes: the same, LANE on KNOB 1
+turn K1 -1
+expect knobnum1 0
+tap SEQ
+turn K1 1
+tap ENV
+press SEQ
+wait 400
+turn K1 1
+release SEQ
+wait 600
+tap SEQ
+tap SEQ
+expect page Lanes
+expect knobnum1 1
+turn K4 1
+expect modval 1 2 cut 1 41
+turn ALGO 8
+spin K4 60
+expect modval 1 2 cut 9 100
+wait 2500
+shot lanes_smooth.png
+turn K3 2
+wait 100
+shot lanes_all.png
+turn K3 -2
+turn ALGO -8
+spin K4 -127
+expect modval 1 2 cut 1 0
+turn K4 -1
+expect modval 1 2 cut 1 255
+wait 100
+shot lanes_gone.png
+turn K4 1
+expect modval 1 2 cut 1 0
+wait 100
+shot lanes_back.png

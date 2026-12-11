@@ -1,5 +1,6 @@
 # a bass line on track 3 with components: a note from the keys, steps, a ramp, a chance, a lock, undo
 # (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 grid 1
 wait 200
 spin SELECT 2

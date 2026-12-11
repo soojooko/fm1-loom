@@ -1,5 +1,5 @@
-# the MOD track (docs/superpowers/specs/2026-11-26-mod-track-design.md): ALGORITHM past WEAVE reaches it, SEQ (or
-# EDIT) its Lanes page. A lane added from SEL's pickers (T2, Filter, cutoff) and one learned from a knob turned
+# (2026-12-11: values at ALGORITHM's cursor on KNOB 1, the lane on KNOB 4, SCALE in SEL's list, SEQ + a knob a new lane)
+# the MOD track (docs/superpowers/specs/2026-11-26-mod-track-design.md): its Lanes page (reached from the song: modrow.xy). A lane added from SEL's pickers (T2, Filter, cutoff) and one learned from a knob turned
 # elsewhere (the master filter's mix); values tapped on (the target's now) and set with a step held and KNOB 4; the shape
 # or step in SEL's "this lane" (SEL on a lane's row picks it) and by PRESETS on the page; the lane picked moved to
 # another target (TARGET TRACK, PAGE, KNOB; LEARN TARGET), its values kept; the list in sections (lanes, this lane,
@@ -15,23 +15,26 @@ pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
 listen
-spin SELECT 8
+track 12
 wait 600
 expect trk 12
 expect page Lanes
-# a new project plays no MOD pattern ("-"): the page says so (not another pattern's lanes), KNOB 1 picks one
+# a new project edits P1, with no lanes: KNOB 1 picks another and back
 expect modchosen 0
 expect modsel 0
-shot mod_none.png
 tap SEL
 wait 100
-rowval NO MOD PATTERN YET = turn KNOB 1
-norow ADD LANE
+rowval NO LANES YET = add one below
 shot mod_none_list.png
 tap HOME
 wait 100
+press SEQ
 spin K1 1
+expect modchosen 2
+spin K1 -1
 expect modchosen 1
+release SEQ
+expect page Lanes
 wait 100
 shot mod_empty.png
 # SEL: ADD LANE from the pickers (the "new lane" section)
@@ -53,25 +56,32 @@ wait 100
 expect modlanes 1 1
 expect modglide 1 1 1
 expect modshape 1 1 4
-# the lane's values: a tap on step 1 takes the knob's (40), step 9 held and KNOB 4 turned to 100
-tapkey w0
+# the lane's values: KNOB 1 at the cursor, from the knob's own (40); step 9 turned to 100
+turn K4 1
+turn K4 -1
 wait 100
 expect modval 1 2 cut 1 40
-key w8 down
-wait 100
+turn ALGO 8
 spin K4 60
 wait 100
-key w8 up
 expect modval 1 2 cut 9 100
 expect par2.cut 40
-# a tap on a value takes it off; again puts it back
-tapkey w4
+# SEL + KNOB 1 takes a value off
+turn ALGO -4
+turn K4 1
+turn K4 -1
 expect modval 1 2 cut 5 40
-tapkey w4
+press SEL
+turn K4 1
+release SEL
 expect modval 1 2 cut 5 255
-# KNOB 1: the scene plays P1 (above); KNOB 2 the length (16), KNOB 3 a step a beat
+# SEL's SCALE: a step a beat
 expect modchosen 1
-turn K3 3
+tap SEL
+wait 100
+row SCALE
+turn ALGO 3
+tap HOME
 wait 400
 shot mod_glide.png
 # playing: the lane (smooth, as a new lane starts) from 40 to 100 over steps 1 to 9 (a beat each): near the middle
@@ -84,7 +94,7 @@ expect live2.cut >62
 expect live2.cut <71
 wait 200
 shot mod_playing.png
-# KNOB 4 sets the lane's value on the step last tapped (step 5, empty: from the knob's 40), never the cutoff itself
+# KNOB 1 sets the lane's value at the cursor (step 5, empty: from the knob's 40), never the cutoff itself
 # (the hand takes over on the parameter's own page: modknobs.xy); the lane plays on
 spin K4 10
 wait 50
@@ -93,13 +103,7 @@ expect par2.cut 40
 shot mod_tap.png
 bars 1
 expect live2.cut >40
-# LEARN: the master filter's mix turned on GLO's page becomes a lane, the Lanes page back
-tap SEL
-wait 100
-row LEARN
-tap SEL
-wait 100
-expect page Lanes
+# SEQ held + a knob: the master filter's mix on GLO's page becomes a lane, the page staying; SEQ: back to Lanes
 tap GLO
 tap GLO
 tap GLO
@@ -107,14 +111,16 @@ tap GLO
 tap GLO
 tap GLO
 expect page Master_filter
-spin K3 -10
-wait 100
+press SEQ
+wait 400
+turn K3 -10
+release SEQ
+wait 500
+expect page Master_filter
+tap SEQ
 expect page Lanes
 expect modlanes 1 2
 expect modglide 1 2 1
-# lane 2 picked, no step tapped on it: KNOB 4 sets nothing
-spin K4 5
-wait 50
 # the list in sections: lanes, this lane (the learned one, picked), new lane
 tap SEL
 wait 100
@@ -216,36 +222,54 @@ turn PRESET 1
 expect modshape 1 2 0
 expect modglide 1 2 0
 wait 100
-# ALGORITHM: lane 1 back, then past it to T8 (the tracks), and back to the MOD track
-spin SELECT -1
+# KNOB 4: lane 1 back, and no further
+turn K1 -1
+expect modsel 1
+turn K1 -3
+expect modsel 1
 expect trk 12
 expect page Lanes
-spin SELECT -1
-expect trk 8
-spin SELECT 1
-expect trk 12
-expect page Lanes
-# REC held while playing: KNOB 4 (lane 1: cutoff) written on the steps as they play (three values before: 1, 5, 9; a
-# step is a beat, half a second: the knob turned for two seconds writes four or five)
+# REC on a MOD block: KNOB 1 (lane 1: cutoff) written on the steps as they play (three values before: 1, 5, 9; the
+# knob turned and left, a step is a beat, half a second: written to the pass's end)
 expect modvals 1 2 cut 3
-press REC
+block 9 1 4 1
+tap REC
+wait 100
+expect rec 1
 turn K4 -20 100
-release REC
+bars 1
+tap REC
+wait 100
+expect rec 0
 expect modvals 1 2 cut >5
-# 64 steps a bar each: the whole pattern on the page, the keys' bar shaded (OCT+ the next)
+# SEQ held + KNOB 2: 64 steps; a bar each; SEQ + ALGORITHM a bar on
+press SEQ
 spin K2 48
-turn K3 4
-tap OCT+
+turn ALGO 1
+release SEQ
+tap SEL
+wait 100
+row SCALE
+turn ALGO 4
+tap HOME
 wait 400
 shot mod_64.png
+press SEQ
 spin K2 -48
-turn K3 -4
-tap OCT-
+release SEQ
+tap SEL
+wait 100
+row SCALE
+turn ALGO -4
+tap HOME
+wait 100
 # saved and loaded
 projsave 1 mod
 reboot
 wait 400
 expect modchosen 1
 expect modlanes 1 2
-expect modval 1 2 cut 9 100
+# (step 1 as set, and the take's steps)
+expect modval 1 2 cut 1 40
+expect modvals 1 2 cut >5
 expect modval 1 mst mfilt 1 255

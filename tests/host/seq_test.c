@@ -2206,15 +2206,21 @@ static void mrun(uint32_t n)
     }
 }
 static void mrun_to(uint32_t t) { mrun(t > now ? t - now : 0); }
-/* MOD pattern pat: len steps of scale; scene sc plays it */
+/* MOD's row: bars from .. hold pattern pat (0..7); T1's pattern 1 across the song, so there is one */
+static void mod_block(int from, int bars, int pat)
+{
+    song_remove(&P.song, SONG_MOD, from);
+    song_place(&P.song, SONG_MOD, from, bars, pat);
+    song_place(&P.song, 0, 0, 64, 0);
+}
+/* MOD pattern pat: len steps of scale; sc 0: its block across the song */
 static int mod_lane(int pat, int len, int scale, int sc, int tgt, int param, int glide)
 {
     int k;
     md_len_set(&P.mod[pat], len);
     P.mod[pat].scale = (uint8_t)scale;
-    sc_mod[sc] = (uint8_t)(pat + 1);
     if (!sc)
-        P.song.mod = sc_mod[0];
+        mod_block(0, 64, pat);
     k = mod_lane_add(P.lane, pat, tgt, param, glide);
     if (k < 0)
         fail("mod_lane_add");
@@ -2539,7 +2545,7 @@ static void t_mod_over_lock(void)
     mrun(8 * L16);
     CHECK(lock_val(0, TP_CUT, 8 * L16) == 70);            /* the MOD lane wins over the lock */
     CHECK(locks_in(0, TP_CUT, 10, 8 * L16) == 0);
-    P.song.mod = 0;                                        /* no MOD pattern: the pattern's lock plays again */
+    song_remove(&P.song, SONG_MOD, 0);                     /* no MOD block: the pattern's lock plays again */
     mrun(10 * L16);
     CHECK(lock_val(0, TP_CUT, 18 * L16) == 10);
     CHECK(P.lane[l].val[3] == 10);                         /* (the pattern's lane is as it was) */
@@ -2549,20 +2555,18 @@ static void t_mod_scene(void)
 {
     int k, k2;
     cur = "mod switch";
-    /* the same MOD pattern chosen again: no restart; another (the same target): carries on from the value */
+    /* the next block's pattern, a lane on the same target: it carries on from the value */
     reset();
     k = mod_lane(0, 8, TS_16, 0, 0, TP_CUT, 1);           /* P1: 0 .. 80 over 8 bars */
     P.lane[k].val[0] = 0;
     P.lane[k].val[7] = 70;
-    sc_mod[1] = 1;
-    k2 = mod_lane(1, 4, TS_16, 2, 0, TP_CUT, 1);          /* P2 on the same target: its first value on step 3 */
+    k2 = mod_lane(1, 4, TS_16, 1, 0, TP_CUT, 1);          /* P2 on the same target: its first value on step 3 */
     P.lane[k2].val[2] = 120;
+    song_resize(&P.song, SONG_MOD, 0, 5);                 /* P1 in bars 1-5, P2 from bar 6 */
+    song_place(&P.song, SONG_MOD, 5, 4, 1);
     start();
-    mrun(2 * BAR + 100);
-    P.song.mod = sc_mod[1];
     mrun_to(4 * BAR + 100);
-    CHECK(abs(lock_val(0, TP_CUT, 4 * BAR + 100) - 40) <= 1);   /* scene 2 at bar 3: P1 went on (4 bars of 7) */
-    P.song.mod = sc_mod[2];
+    CHECK(abs(lock_val(0, TP_CUT, 4 * BAR + 100) - 40) <= 1);   /* P1 as it was (4 bars of 7) */
     mrun_to(5 * BAR + 300);
     CHECK(abs(lock_val(0, TP_CUT, 5 * BAR + 300) - 50) <= 2);   /* P2: from P1's value (50), no jump */
     CHECK(locks_in(0, TP_CUT, 5 * BAR - 300, 5 * BAR + 300) <= 2);
@@ -2583,15 +2587,14 @@ static void t_mod_mute_none(void)
     mrun(BAR);
     v = seq_mod_value(&S, 0, TP_CUT);                      /* (the value playing: the UI's) */
     CHECK(v >= 58 && v <= 62 && v == lock_val(0, TP_CUT, now));
-    /* "-": no MOD pattern; the knob's value again */
+    /* past the block: nothing moves, the knob's value again */
     reset();
     k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 0);
     P.lane[k].val[0] = 33;
-    sc_mod[1] = 0;
+    song_resize(&P.song, SONG_MOD, 0, 2);
     start();
     mrun(BAR);
     CHECK(lock_val(0, TP_CUT, BAR) == 33);
-    P.song.mod = sc_mod[1];
     mrun(3 * BAR);
     CHECK(lock_val(0, TP_CUT, 2 * BAR + 300) == LOCK_NONE);
     CHECK(locks_in(0, TP_CUT, 2 * BAR + 300, 4 * BAR) == 0);
@@ -2660,24 +2663,25 @@ static void t_mod_leave(void)
     k = mod_lane(0, 4, TS_16, 0, MODT_MST, MS_DFILT, 1);  /* scene 1: the drums' filter 61 -> 20 over 2 bars */
     P.lane[k].val[0] = 61;
     P.lane[k].val[2] = 20;
-    k2 = mod_lane(1, 4, TS_16, 1, 0, TP_CUT, 1);           /* scene 2: another pattern, on T1's cutoff only */
+    k2 = mod_lane(1, 4, TS_16, 1, 0, TP_CUT, 1);           /* another pattern, on T1's cutoff only */
     P.lane[k2].val[0] = 30;
     P.lane[k2].val[3] = 90;
-    sc_mod[2] = 0;                                    /* scene 3: none */
+    song_resize(&P.song, SONG_MOD, 0, 2);                 /* P1 bars 1-2, P2 3-7, P1 again on 8, then none */
+    song_place(&P.song, SONG_MOD, 2, 5, 1);
+    song_place(&P.song, SONG_MOD, 7, 1, 0);
     start();
     mrun(BAR);
     CHECK(abs(lock_val(MODT_MST, MS_DFILT, now) - 40) <= 2);
-    P.song.mod = sc_mod[1];
     mrun_to(2 * BAR + 300);
     CHECK(lock_val(MODT_MST, MS_DFILT, now) == LOCK_NONE);   /* the knob's at the switch */
     mrun_to(6 * BAR);
     CHECK(locks_in(MODT_MST, MS_DFILT, 2 * BAR + 300, 6 * BAR) == 0);   /* and it stays */
     CHECK(lock_val(0, TP_CUT, 6 * BAR) >= 30);
     mrun_to(6 * BAR + 300);
-    P.song.mod = sc_mod[0];                               /* scene 1 again (at bar 8): its glide from its step 1 */
+                                                          /* P1 again at bar 8: its glide from its step 1 */
     mrun_to(7 * BAR + 300);
     CHECK(lock_val(MODT_MST, MS_DFILT, now) == 61 && lock_val(0, TP_CUT, now) == LOCK_NONE);
-    P.song.mod = sc_mod[2];                               /* "-" (at bar 9): both the knobs' */
+                                                          /* no block at bar 9: both the knobs' */
     mrun_to(8 * BAR + 300);
     CHECK(lock_val(MODT_MST, MS_DFILT, now) == LOCK_NONE);
     mrun_to(12 * BAR);

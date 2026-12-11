@@ -1,6 +1,7 @@
 # The Engine page: ALGORITHM changes the engine (no EDIT hold: 2026-12-07), not the track; undo brings the old engine
 # back. With EDIT held ALGORITHM moves through EDIT's pages instead, the engine kept; on any other page it does nothing
 # (SELECT steps the tracks)
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 wait 300
 track 2
 expect trk 2

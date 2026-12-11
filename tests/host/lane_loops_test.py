@@ -14,7 +14,8 @@ REVIEWED = {
     "app/cuts.c": {"engine_cuts_room": 1},                       # (a count)
     "app/host.c": {"steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
                    "song_cmd": 3},                                # (rawlane's free place, lanefill)
-    "app/pages.c": {"mv_take": 1, "hits_gc": 1},
+    "app/pages.c": {"mv_take": 1, "hits_gc": 1, "": 1,           # ("": the size of a take's bit a lane)
+                    "pat_knobs": 1, "pat_marks": 1},             # (a pattern's locks: its track 0..7's, never cuts)
     "app/project.c": {"patterns_clamp": 1},
     "app/seq/pattern.c": {
         "patterns_init": 1, "mod_lanes": 1, "mod_lane_find": 1, "lane_find": 1, "lane_alloc": 2, "lane_clear": 1,
@@ -31,7 +32,9 @@ REVIEWED = {
     "app/ui.c": {
         "lanes_get": 1, "lanes_set": 1, "act_clear_notes": 1, "act_paste_pat": 2, "paste_steps": 2, "act_rotate": 1,
         "act_copy_empty": 2, "act_clear_bar": 1, "act_double": 1,
-        "act_del_bar": 2},                                        # (a pattern's lanes: its track 0..9's, never cuts)
+        "act_del_bar": 2,                                         # (a pattern's lanes: its track 0..9's, never cuts)
+        "take_lane": 1,                                           # (a MOD take's lane still its own: lane_is_mod)
+        "take_erased": 1},                                        # (the lanes a replace take cleared: lane_is_mod)
 }
 
 

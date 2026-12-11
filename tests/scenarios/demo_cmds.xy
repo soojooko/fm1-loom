@@ -1,5 +1,6 @@
 # the song commands tools/demos/*.xy use (app/host.c): knobs by name, presets by name, patterns, drum strings,
 # notes by name, tricks, chances, locks, the song and its playback by bars, the master, stats
+pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 wait 300
 # knob: names for parameters and values (an engine, a filter type, a drum key's model and mode, a sample)
 knob 3 engine slice

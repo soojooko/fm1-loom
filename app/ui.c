@@ -195,8 +195,10 @@ static void sound_reset(uint8_t *par, int engine)   /* the engine's defaults; MI
     par[TP_CHAN] = (uint8_t)out;
 }
 static void mod_learned(int tg, int p);
-static void mod_step_tap(int w);
-static void mod_clear_held(void);
+static int lane_trk(void);
+static void cursor_move(int d, int bars);
+static void mod_from_song(void);
+static void mod_grow(int p, int bars);
 static void set_tp(int trk, int p, int v)
 {
     uint8_t *par = proj.trk[trk].par;
@@ -884,6 +886,224 @@ static void rec_off(void)
         rec_end();
 }
 static int rec_live(void) { return seq.rec || seq.rec_wait || seq.rec_pend; }
+/* ---- a MOD take (REC on a MOD block): the keys only play; a knob turned gets a lane on the take's pattern and is
+ * written from there to the end of that pass (so a hold records as a hold). Before it a new lane keeps the knob's own
+ * value, and that value comes back when the take ends */
+static int take_rolling(void)                     /* writing now */
+{
+    return ui.take && seq.rec && playing() && !seq.count_in && !seq.rec_pend && seq.mod_pat == ui.take - 1;
+}
+static int take_find(int tg, int p)
+{
+    for (int i = 0; i < ui.ntake; i++)
+        if (ui.tk[i].tg == tg && ui.tk[i].p == p)
+            return i;
+    return -1;
+}
+static void take_orig(int tg, int p)              /* before a hand changes it: the knob's own value, to give back */
+{
+    if (!take_rolling() || !mod_target_ok(tg, p) || take_find(tg, p) >= 0 || ui.ntake >= NMODL)
+        return;
+    const int i = ui.ntake++;
+    ui.tk[i].tg = (uint8_t)tg;
+    ui.tk[i].p = (uint16_t)p;
+    ui.tk[i].orig = ui.tk[i].v = (uint8_t)mod_val(tg, p);
+    ui.tk[i].l = 0xFF;
+    ui.tk[i].on = 0;
+}
+static int take_lane(int i)                       /* its lane (made, every page of the pattern's steps), -1 no room */
+{
+    const int pt = ui.take - 1, tg = ui.tk[i].tg, p = ui.tk[i].p, len = md_len(&pats.mod[pt]);
+    int l = ui.tk[i].l, fresh = 0;
+    char t[24];
+    if (l < NLANE && pats.lane[l].used && lane_is_mod(&pats.lane[l]) && lane_mod_pat(&pats.lane[l]) == pt &&
+        lane_mod_tgt(&pats.lane[l]) == tg && pats.lane[l].param == p)
+        return l;
+    l = mod_lane_find(pats.lane, pt, tg, p);
+    if (l < 0) {
+        const int sel = mod_pat_now() == pt ? mod_lane_now() : -1;   /* (the lane picked stays picked: replace) */
+        l = mod_lane_add(pats.lane, pt, tg, p, LS_LINEAR);
+        if (l < 0) {
+            say_no(l == -2 ? "EIGHT LANES" : "LANES FULL", l == -2 ? "the most per pattern" : "96 locks and lanes at most");
+            return -1;
+        }
+        fresh = 1;
+        if (sel >= 0) {
+            uint8_t ix[NMODL];
+            for (int n = mod_lanes_now(ix), k = 0; k < n; k++)
+                if (ix[k] == sel)
+                    ui.mod_lane = (uint8_t)k;
+        }
+        mod_tgt_name(tg, p, t);
+        say("MOD REC", t);
+    }
+    for (int s = 0; s < len; s += PAGE_STEPS) {
+        const int j = mod_lane_pgw(pats.lane, l, s);
+        if (j < 0) {
+            say_no("NO LANE LEFT", "clear locks first");
+            break;
+        }
+        if (fresh)                                /* (up to where it is turned: the knob's own) */
+            for (int k = s; k < len && k < s + PAGE_STEPS; k++)
+                pats.lane[j].val[LV(k)] = ui.tk[i].orig;
+    }
+    ui.tk[i].l = (uint8_t)l;
+    return l;
+}
+static void take_put(int i, int step)             /* its value onto a step */
+{
+    const int j = mod_lane_pg(pats.lane, ui.tk[i].l, step);
+    if (j >= 0 && pats.lane[j].val[LV(step)] != ui.tk[i].v) {
+        pats.lane[j].val[LV(step)] = ui.tk[i].v;
+        seq.mod_edit = 1;
+        mark_dirty();
+    }
+}
+/* where a pass of the take's pattern ends: its end, or a shorter block loop's */
+static int take_pass_end(void)
+{
+    const modpat_t *mp = &pats.mod[ui.take - 1];
+    int end = md_len(mp);
+    if (seq.block_on) {
+        const int b = (seq.block_to - seq.block_from) * 16 / mod_scale_six(mp->scale);
+        if (b && b < end)
+            end = b;
+    }
+    return end;
+}
+/* MODE replace: the lane picked on Lanes goes flat, at its knob's own value, on the steps the playhead passes (and the
+ * one ahead), unless its knob is writing it now */
+static void take_erase(void)
+{
+    const int at = ui.rep_at, pos = seq.mod_pos;
+    int l, k, end, tg, p, own, from, n;
+    ui.rep_at = 0;
+    if (rec_mode() != 2 || !take_rolling() || mod_pat_now() != ui.take - 1 || (l = mod_lane_now()) < 0)
+        return;
+    ui.rep_at = (uint16_t)(pos + 1);
+    tg = lane_mod_tgt(&pats.lane[l]);
+    p = pats.lane[l].param;
+    k = take_find(tg, p);
+    if (k >= 0 && ui.tk[k].on)
+        return;
+    own = k >= 0 ? ui.tk[k].orig : mod_val(tg, p);
+    end = take_pass_end();
+    if (!(ui.rep_l[l / 32] >> (l % 32) & 1u)) {   /* (a lane with no values: nothing to clear) */
+        const int len = md_len(&pats.mod[ui.take - 1]);
+        for (n = 0; n < len && mod_val_at(pats.lane, l, n) == LOCK_NONE; n++)
+            ;
+        if (n == len)
+            return;
+        ui.rep_l[l / 32] |= 1u << (l % 32);
+    }
+    from = (at ? at - 1 : pos) % end;
+    n = (pos + 1 - from + end) % end + 1;
+    for (int i = 0; i < n; i++) {
+        const int st = (from + i) % end, j = mod_lane_pgw(pats.lane, l, st);
+        if (j >= 0 && pats.lane[j].val[LV(st)] != own) {
+            pats.lane[j].val[LV(st)] = (uint8_t)own;
+            seq.mod_edit = 1;
+            mark_dirty();
+        }
+    }
+}
+/* the take over: a lane replace cleared that is flat at its knob's own value is emptied */
+static void take_erased(void)
+{
+    const int pt = ui.take - 1, len = md_len(&pats.mod[pt]);
+    for (int l = 0; l < NLANE; l++) {
+        const lane_t *L = &pats.lane[l];
+        int st, own;
+        if (!(ui.rep_l[l / 32] >> (l % 32) & 1u) || !L->used || !lane_is_mod(L) || lane_mod_pat(L) != pt)
+            continue;
+        own = mod_val(lane_mod_tgt(L), L->param);
+        for (st = 0; st < len; st++) {
+            const int v = mod_val_at(pats.lane, l, st);
+            if (v != own && v != LOCK_NONE)
+                break;
+        }
+        if (st < len)
+            continue;
+        for (st = 0; st < len; st++) {
+            const int j = mod_lane_pg(pats.lane, l, st);
+            if (j >= 0)
+                pats.lane[j].val[LV(st)] = LOCK_NONE;
+        }
+        seq.mod_edit = 1;
+        mark_dirty();
+    }
+    ui.rep_at = 0;
+    memset(ui.rep_l, 0, sizeof ui.rep_l);
+}
+/* the steps passed since the last write, and one ahead (there when the sequencer gets to it); the pass over: done.
+ * end: where the pass ends */
+static void take_write(int i)
+{
+    const int pos = seq.mod_pos, end = take_pass_end();
+    if (pos < ui.tk[i].at) {
+        for (int s = ui.tk[i].at; s < end; s++)
+            take_put(i, s);
+        ui.tk[i].on = 0;
+        return;
+    }
+    for (int s = ui.tk[i].at; s <= pos + 1 && s < end; s++)
+        take_put(i, s);
+    ui.tk[i].at = (uint8_t)pos;
+}
+static void take_set(int tg, int p, int v)        /* a knob turned by hand, now at v */
+{
+    int i;
+    if (!take_rolling() || !mod_target_ok(tg, p))
+        return;
+    if ((i = take_find(tg, p)) < 0) {
+        say_no("EIGHT LANES", "the most per pattern");
+        return;
+    }
+    if (take_lane(i) < 0)
+        return;
+    ui.tk[i].v = (uint8_t)v;
+    if (!ui.tk[i].on) {
+        ui.tk[i].on = 1;
+        ui.tk[i].at = seq.mod_pos;
+    }
+    take_write(i);
+}
+static void take_end(void)                        /* the knobs' own values back */
+{
+    for (int i = 0; i < ui.ntake; i++) {
+        const int tg = ui.tk[i].tg, p = ui.tk[i].p, v = ui.tk[i].orig;
+        if (mod_val(tg, p) == v)
+            continue;
+        if (tg == MODT_MST) {
+            proj.master[p % NMS] = (uint8_t)v;
+            engine_master(p, v);
+        } else {
+            proj.trk[tg % NALLTRK].par[p % NTP] = (uint8_t)v;
+            engine_set(tg, p, v);
+        }
+        mark_dirty();
+    }
+    take_erased();                                /* (the knobs' own values back first) */
+    ui.take = ui.ntake = 0;
+    seq.rec_mod = 0;
+}
+static void take_tick(void)                       /* each frame */
+{
+    if (!ui.take)
+        return;
+    if (!rec_live()) {
+        take_end();
+        return;
+    }
+    take_erase();                                 /* (before the writes: a turned knob's end of pass stays) */
+    for (int i = 0; i < ui.ntake; i++)
+        if (ui.tk[i].on) {
+            if (take_rolling())
+                take_write(i);
+            else
+                ui.tk[i].on = 0;
+        }
+}
 static void rec_switch_off(void)                 /* REC: recording off, the music on */
 {
     const int waiting = seq.rec_wait;
@@ -915,7 +1135,7 @@ static int song_from(int *what)
         *what = 3;
         return from;
     }
-    if (s == 1 && !(sel_trk() < NTRK && !mod_sel() && song_at(&pats.song, sel_trk(), ui.song_bar, &from, &to) >= 0))
+    if (s == 1 && !(song_cur_row() >= 0 && song_at(&pats.song, song_cur_row(), ui.song_bar, &from, &to) >= 0))
         s = 2;
     *what = s;
     return s == 0 ? 0 : s == 1 ? from : ui.song_bar;
@@ -936,32 +1156,45 @@ static int step_from(int *what)
  * cursor from its beginning; "bar", that block from the cursor's bar. Playing: the block at the cursor, without a restart (seq_rec_block) */
 static void song_rec(void)
 {
-    const int t = sel_trk();
+    const int t = song_cur_row(), md = t == SONG_MOD;
     int from, to, p;
     if (rec_live()) {
         seq_loop_off(&seq);
         rec_switch_off();
         return;
     }
+    take_tick();                                 /* (a take just stopped: closed first) */
     const int lp = start_song() == 3, top = !playing() && !lp && (proj.rsv[RSV_REC] & REC_TOP);
     int la = 0, lb;
     if (lp)
-        loop_get(1, &la, &lb);                   /* (START loop: the track's block at the loop's first bar) */
-    p = t < NTRK && !mod_sel() ? song_at(&pats.song, t, lp ? la : top ? 0 : ui.song_bar, &from, &to) : -1;
+        loop_get(1, &la, &lb);                   /* (START loop: the row's block at the loop's first bar) */
+    p = t >= 0 ? song_at(&pats.song, t, lp ? la : top ? 0 : ui.song_bar, &from, &to) : -1;
     if (p < 0) {
         say_no("PATTERN NOT SELECTED", 0);
         return;
     }
     if (top)
         ui.song_bar = 0;                         /* (the cursor on the block being recorded) */
-    if (pats.song.cur[t] != p) {                 /* (the one SEQ's editor then shows, and the block loop plays) */
-        pats.song.cur[t] = (uint8_t)p;
-        mark_dirty();
-    }
-    undo_pat(t, p, UNDO_REC_MS);                 /* (a take: one undo for it) */
-    seq.rec_target = (uint8_t)t;
     ui.rec_latched = 1;
-    rec_say_on();
+    if (md) {                                    /* MOD: the knobs, into its pattern */
+        if (pats.song.mod != p + 1) {
+            pats.song.mod = (uint8_t)(p + 1);
+            ui.mod_lane = 0;
+        }
+        mod_grow(p, to - from);
+        ui.take = (uint8_t)(p + 1);
+        ui.ntake = 0;
+        seq.rec_mod = 1;
+        say("MOD RECORD", "turn knobs");
+    } else {
+        if (pats.song.cur[t] != p) {             /* (the one SEQ's editor then shows, and the block loop plays) */
+            pats.song.cur[t] = (uint8_t)p;
+            mark_dirty();
+        }
+        undo_pat(t, p, UNDO_REC_MS);             /* (a take: one undo for it) */
+        seq.rec_target = (uint8_t)t;
+        rec_say_on();
+    }
     if (playing()) {
         if (lp)
             seq_rec(&seq, 1);                    /* (the loop goes on, recording from now) */
@@ -969,9 +1202,11 @@ static void song_rec(void)
             seq_rec_block(&seq, t, ui.song_bar);
         return;
     }
-    seq_cue_pattern(&seq, t, p);                 /* (stopped: at once) */
+    if (!md)
+        seq_cue_pattern(&seq, t, p);             /* (stopped: at once) */
+    const int note = count_in() == CIN_NOTE && !md;   /* (MOD: no first note to wait for) */
     seq.count_in = (uint8_t)(count_in() == CIN_NOTE ? 0 : count_in());
-    seq_rec(&seq, count_in() == CIN_NOTE ? 2 : 1);
+    seq_rec(&seq, note ? 2 : 1);
     if (lp)
         seq_start_song(&seq, la);                /* (the song loops its looped stretch) */
     else
@@ -985,7 +1220,11 @@ static void play_here(int top, int loud)
 {
     char t[12];
     int w = 0;
-    if (song_family()) {
+    if (ui.page == P_MOD && mod_sel()) {         /* the Lanes page: the block at the cursor again and again */
+        seq_start_block(&seq, SONG_MOD, ui.song_bar, 0);
+        if (loud)
+            say("PLAY FROM PATTERN", 0);
+    } else if (song_family()) {
         const int bar = top ? 0 : song_from(&w);
         seq_start_song(&seq, bar);
         num_s((uint32_t)bar + 1u, t);
@@ -1019,7 +1258,7 @@ static void play_press(void)
     uint32_t now = plat_ms();
     int twice = now - ui.play_t < PLAY_TWICE_MS, rec_down = ui.btn >> B_REC & 1u;
     ui.play_t = now;
-    if (ui.page == P_SONG && rec_down) {         /* REC + PLAY on the song: as REC there */
+    if ((ui.page == P_SONG || mod_sel()) && rec_down) {   /* REC + PLAY on the song and MOD: as REC there */
         ui.btn_used |= 1u << B_REC;
         if (!rec_live())
             song_rec();
@@ -1097,7 +1336,7 @@ static void rec_tap(void)                        /* REC clicked: released, nothi
 {
     if (plat_ms() - ui.btn_t[B_REC] >= REC_TAP_MS)
         return;
-    if (ui.page == P_SONG) {
+    if (ui.page == P_SONG || mod_sel()) {
         song_rec();
         return;
     }
@@ -1111,8 +1350,6 @@ static void rec_tap(void)                        /* REC clicked: released, nothi
         }
         return;
     }
-    if (mod_sel())                               /* (the MOD track: nothing to write stopped) */
-        return;
     ui.rec_armed = (uint8_t)!ui.rec_armed;
     if (ui.rec_armed) {
         step_rec_start();
@@ -1124,7 +1361,7 @@ static void rec_tap(void)                        /* REC clicked: released, nothi
  * record settings. The sound pages: recording at once, for as long as it is held (a click: it stays on) */
 static void rec_down(void)
 {
-    if (!playing() || ui.page == P_SONG || steps_page(ui.page))
+    if (!playing() || ui.page == P_SONG || steps_page(ui.page) || mod_sel())
         return;
     if (ui.rec_latched) {                        /* latched: a press turns it off */
         rec_switch_off();
@@ -1148,10 +1385,19 @@ static void rec_up(void)
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
 static void rec_knob(int k, int32_t e)
 {
+    const int d = e > 0 ? 1 : -1;
     ui.btn_used |= 1u << B_REC;
-    if (k != 0 || sel_trk() >= NTRK || mod_sel() || ui.page == P_SONG)
+    if (k == 0) {                                    /* CLICK */
+        proj.metronome = (uint8_t)clampi(proj.metronome + d, 0, 2);
+        engine_metronome(proj.metronome);
+    } else if (k == 1)                               /* COUNT-IN */
+        proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
+    else if (k == 2)                                 /* REC MODE */
+        rec_mode_set(clampi(rec_mode() + d, 0, 3));
+    else if (sel_trk() >= NTRK || mod_sel() || ui.page == P_SONG)
         return;
-    proj.rsv[3] = (uint8_t)(e > 0 ? proj.rsv[3] | REC_STEP : proj.rsv[3] & ~REC_STEP);   /* +STEP (the piano roll's) */
+    else                                             /* +STEP (the piano roll's) */
+        proj.rsv[3] = (uint8_t)(e > 0 ? proj.rsv[3] | REC_STEP : proj.rsv[3] & ~REC_STEP);
     mark_dirty();
 }
 
@@ -1703,7 +1949,6 @@ static void track_select(int t)
     proj.trk_sel = (uint8_t)t;
     if (!is_aux(t))
         ui.last_inst = (uint8_t)t;
-    ui.mod_learn = 0;
     if (t == AUX_MOD) {                          /* the MOD track: its page (Arrange, Song and GLO's stay) */
         int b = PAGE_BTN[page_group(ui.page)].btn;
         if (b != B_HOME && b != B_GLO)
@@ -1731,39 +1976,28 @@ static void track_select(int t)
     if (ui.dsound >= DL_NSOUND)
         ui.dsound = 0;
 }
-/* SELECT (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), every other
- * page the tracks that play (T1-T8) */
+/* SELECT (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), round; every other
+ * page the tracks that play (T1-T8), stopping at each end (SEQ's editors have MD too: editor_track) */
 static void track_step(int e)
 {
     static const uint8_t MIXT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
-    static const uint8_t SEQT[9] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_MOD};
-    const uint8_t *L = ui.page == P_MIX ? MIXT : SEQT;
-    int N = ui.page == P_MIX ? 10 : 9, cur = mod_sel() && ui.page != P_MIX ? AUX_MOD : sel_trk(), i, d = e > 0 ? 1 : -1,
-        n = e > 0 ? e : -e;
-    if (ui.page == P_MOD && mod_sel()) {         /* the MOD page: SELECT through its lanes, then on to the tracks */
-        uint8_t ix[NMODL];
-        int nl = mod_lanes_now(ix), at = ui.mod_lane < nl ? ui.mod_lane : nl - 1;
-        if (nl && at + d >= 0 && at + d < nl) {
-            char t[24], a[8];
-            ui.mod_lane = (uint8_t)(at + d);
-            mod_tgt_name(lane_mod_tgt(&pats.lane[ix[ui.mod_lane]]), pats.lane[ix[ui.mod_lane]].param, t);
-            num_s((uint32_t)ui.mod_lane + 1u, s_cat(a, "LANE "));
-            say(a, t);
-            return;
-        }
+    int i, d = e > 0 ? 1 : -1, n = e > 0 ? e : -e;
+    if (ui.page != P_MIX) {
+        const int cur = mod_sel() || sel_trk() >= NTRK ? ui.last_inst : sel_trk();
+        track_select(clampi(cur + d * n, 0, NTRK - 1));
+        return;
     }
-    for (i = 0; i < N && L[i] != cur; i++)
+    const int cur = sel_trk();
+    for (i = 0; i < 10 && MIXT[i] != cur; i++)
         ;
-    if (i == N) {                                /* (not in the list: from where it would sit) */
-        for (i = 0; i < N && L[i] < cur; i++)
+    if (i == 10) {                               /* (not in the list: from where it would sit) */
+        for (i = 0; i < 10 && MIXT[i] < cur; i++)
             ;
         if (d > 0)
             n--;
     }
-    i = ((i + d * n) % N + N) % N;
-    if (L[i] == AUX_MOD)
-        ui.mod_lane = (uint8_t)(d > 0 ? 0 : NMODL - 1);   /* (its first lane from below, its last from above) */
-    track_select(L[i]);
+    i = ((i + d * n) % 10 + 10) % 10;
+    track_select(MIXT[i]);
 }
 static void solo_begin(int trk) { ui.solo |= (uint16_t)(1u << trk); }   /* a track joins the solo (Mix: the others
                                                   * muted at the mixer while it lasts, mix_send) */
@@ -1786,6 +2020,8 @@ static void keyboard_down(int k)
     int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = srec_on();
     if (is_aux(trk))
         trk = inst_trk();                        /* FX tracks: the keys audition the instrument selected last */
+    if (ui.page == P_MOD)
+        trk = lane_trk();                        /* (Lanes: the lane's track) */
     if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !srec && !seq.rec && !seq.rec_wait && !steps_page(ui.page)) {
         ui.kmode[k] = KM_IDLE;                   /* a kit's page, SEQ held: a black key picks the key it edits without a
                                                   * sound (as on Steps; alone it picks and plays it, playing too) */
@@ -1798,12 +2034,13 @@ static void keyboard_down(int k)
         int note = is_drum(trk) ? key_sound(k) : key_note(k);
         ui.kmode[k] = KM_PLAY;
         ui.knote[k] = (uint8_t)note;
+        ui.ktrk[k] = (uint8_t)trk;
         if (!tk_take(k, trk, note))              /* (the tick played it at its press: app_tick) */
             engine_key(trk, note, 1, 127);
         chord_add(note);
         if (is_drum(trk)) {                      /* a drum key: its sound is the one shown (Steps with SEQ held; a
                                                   * black key on the sound pages picks the key the knobs edit) */
-            if ((steps_page(ui.page) || b >= 0) && ui.dsound != note - 1) {   /* (a black key on a kit's page picks
+            if ((steps_page(ui.page) || b >= 0) && ui.page != P_MOD && !mm_on() && ui.dsound != note - 1) {   /* (a black key on a kit's page picks
                                                   * the key it edits and plays it, playing too: as on Steps, 2026-12-04) */
                 ui.dsound = (uint8_t)(note - 1);
                 if (!roll_page() && (!steps_page(ui.page) || !playing()))   /* (the piano roll: its row shows it) */
@@ -1907,7 +2144,7 @@ static void roll_key(int k)
     const int drum = is_drum(sel_trk()), v = drum ? key_sound(k) : key_note(k);
     const int write = !playing() && ui.rec_armed && !seq.rec && !seq.rec_wait && !(ui.btn >> B_SEQ & 1u);
     keyboard_down(k);
-    if (v < 1 || v > 127)
+    if (v < 1 || v > 127 || mm_on())             /* (mod mode: the keys only play, the rows stay) */
         return;
     if (!drum)                                   /* (a kit's row is dsound: keyboard_down) */
         ui.roll_note = (uint8_t)v;
@@ -1944,20 +2181,6 @@ static void key_down(int k)
         uint8_t v = proj.trk[AUX_GLFO].par[q];
         set_tp(AUX_GLFO, q, (v & 15) ^ bit);
         say(proj.trk[AUX_GLFO].par[q] & bit ? "LFO ON" : "LFO OFF", TRACK_NAME[b]);
-        return;
-    }
-    if (p == P_MOD) {                            /* the MOD page: white keys its steps (held: KNOB 4 their value) */
-        if (w >= 0) {
-            ui.kmode[k] = KM_STEP;
-            if (!ui.held) {
-                ui.held_first = (uint8_t)w;
-                ui.held_used = 0;
-                ui.held_multi = 0;
-            } else
-                ui.held_multi = 1;
-            ui.held |= (uint16_t)(1u << w);
-            ui.touched = -1;
-        }
         return;
     }
     if (roll_page()) {                           /* the piano roll (T1-T8): the keys play and write notes */
@@ -2108,8 +2331,6 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
-        if (p == P_MOD)
-            return 0;
         if (steps_page(p) && !roll_page()) {
             if (!is_seqt(trk) || (p == P_STEPS && ui.chordmode && !is_drum(trk)) || !recording)
                 return 0;
@@ -2129,6 +2350,8 @@ static int key_plays(int k, int *tr, int *nt)
         return 0;
     if (is_aux(trk))
         trk = inst_trk();
+    if (p == P_MOD)
+        trk = lane_trk();
     if (b >= 0 && is_drum(trk) && (ui.btn >> B_SEQ & 1u) && !seq.rec && !seq.rec_wait && !steps_page(ui.page))
         return 0;                                /* (a kit's page, SEQ held: a black key picks, silent: keyboard_down) */
     *tr = trk;
@@ -2145,7 +2368,7 @@ static void key_up(int k)
         if (tk_mine >> k & 1u)                   /* (the tick sent its off at the release: app_tick) */
             tk_mine &= ~(1u << k);
         else
-            engine_key(is_aux(trk) ? inst_trk() : trk, ui.knote[k], 0, 0);
+            engine_key(ui.ktrk[k], ui.knote[k], 0, 0);
         chord_del(ui.knote[k]);
         if (ui.roll_keys >> k & 1u)
             roll_key_up(k);
@@ -2161,18 +2384,6 @@ static void key_up(int k)
         int w = ordinal(WHITE_K, 16, k);
         if (w < 0)
             break;
-        if (ui.page == P_MOD) {                  /* the MOD page's step let go: a tap a value, or none */
-            if (!ui.held_used && !ui.held_multi && plat_ms() - ui.key_t[k] < STEP_TAP_MS)
-                mod_step_tap(w);
-            ui.held &= (uint16_t)~(1u << w);
-            for (int i = 0; ui.held && i < 16; i++)
-                if (ui.held >> i & 1u) {
-                    ui.held_first = (uint8_t)i;
-                    break;
-                }
-            ui.touched = -1;
-            break;
-        }
         if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u) && (w == ui.len_key - 1 || w == ui.held_first)) {
             if (!ui.held_used)                   /* a later step let go (or the first) with nothing edited: the
                                                   * first's length to it; else both were edited, as a pair */
@@ -2241,10 +2452,15 @@ static void list_sel(void);
 static int save_project(int slot);
 static void save_user_preset(int slot);
 static void page_turn(int d);
-static void page_button(int b)
+static void page_button_go(int b)
 {
-    if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit) */
-        ui.page = P_MOD;
+    const int from_seq = ui.page == P_SONG || steps_page(ui.page) || ui.page == P_MOD;
+    if (mod_sel() && b == B_SEQ && (ui.page == P_SONG || ui.page == P_MOD)) {   /* the MOD row: song, Lanes, song */
+        if (ui.page == P_SONG) {
+            mod_from_song();
+            ui.page = P_MOD;
+        } else
+            ui.page = P_SONG;
         ui.touched = -1;
         ui.held = 0;
         return;
@@ -2262,8 +2478,12 @@ static void page_button(int b)
             }
             break;
         }
-    if (mod_sel() && (b == B_ENV || b == B_FX || b == B_LFO || b == B_ARP))
-        track_select(ui.last_inst);              /* (the track played last) */
+    if (b == B_SEQ && !from_seq && ui.mod_learn) {   /* LEARN armed and back to SEQ with nothing learnt: off */
+        ui.mod_learn = 0;
+        say("LEARN OFF", 0);
+    }
+    if (mod_sel() && b != B_SEQ)                 /* (the track played last; LEARN stays armed) */
+        track_select(ui.last_inst);
     if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX I and FX II are Mix's strips: elsewhere the instrument
                                                        * again) */
         track_select(ui.last_inst);
@@ -2274,12 +2494,16 @@ static void page_button(int b)
         say_no(b == B_ENV ? "NO ENVELOPE" : b == B_LFO ? "NO LFO" : "NO FX", "on a MIDI track");
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
-            const int on_glo = page_group(ui.page) == G_GLO;
+            const int p = ui.last_pg[i];             /* the page it was last on (2026-12-10: every button), if the
+                                                      * track has it now; else its first */
             ui.page = (uint8_t)grp_page((int)i, 0);
-            if (b == B_GLO && !on_glo && page_group(ui.glo_pg) == G_GLO && grp_index(ui.glo_pg) >= 0)
-                ui.page = ui.glo_pg;                 /* GLO: the page last visited (on a GLO page: Mix) */
-            if (b == B_GLO)
-                ui.glo_pg = ui.page;
+            if (!host_firstpage && b == B_SEQ && p == P_MOD) {   /* Lanes: the MD row's again, whatever the track now */
+                track_select(AUX_MOD);
+                ui.page = P_MOD;
+                if (ui.bar > (md_len(&pats.mod[mod_pat_now()]) - 1) / 16)
+                    ui.bar = 0;
+            } else if ((!host_firstpage || b == B_GLO) && p && page_group(p) == (int)i && grp_index(p) >= 0)
+                ui.page = (uint8_t)p;
             ui.touched = -1;
             ui.held = 0;
             ui.lockpg = 0;
@@ -2287,12 +2511,18 @@ static void page_button(int b)
             return;
         }
 }
+static void page_button(int b)
+{
+    page_button_go(b);
+    if (b == B_SEQ && ui.page == P_SONG && ui.song_mod && !mod_sel()) {   /* back to the song: MOD's cursor kept */
+        track_select(AUX_MOD);
+        ui.page = P_SONG;
+    }
+}
 static void page_turn(int d)
 {
     int g = page_group(ui.page), n = group_n(g), i = grp_index(ui.page);
     ui.page = (uint8_t)grp_page(g, ((i < 0 ? 0 : i + d) % n + n) % n);
-    if (g == G_GLO)
-        ui.glo_pg = ui.page;
     ui.touched = -1;
 }
 static void button_down(int b)
@@ -2322,8 +2552,6 @@ static void button_up(int b)
             ask_end(1);
         else if (lst.open)
             list_sel();
-        else if (ui.page == P_MOD && ui.held)    /* the MOD page, steps held: their values gone */
-            mod_clear_held();
         else
             list_open();
         break;
@@ -2403,11 +2631,15 @@ static void button_up(int b)
             pattern_octave(sel_trk(), d);           /* SEQ held: the pattern's notes an octave down or up */
             break;
         }
-        if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) ||
-            ui.page == P_MOD) {
+        if (ui.page == P_MOD && is_drum(lane_trk())) {   /* (Lanes, a kit's lane: a bar back or on) */
+            cursor_move(d, 1);
+            num_s((uint32_t)lane_at() / 16u + 1u, t);
+            say("BAR", t);
+            break;
+        }
+        if (steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u)) {
             ui.bar_cut = 0xFF;                   /* (a bar pressed for is the one chosen: track_select) */
-            ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(&pats.mod[mod_pat_now()]) - 1) / 16 :
-                                   bar_last());   /* (SEQ held: the keyboard's octave, below) */
+            ui.bar = (uint8_t)clampi(ui.bar + d, 0, bar_last());   /* (SEQ held: the keyboard's octave, below) */
             num_s((uint32_t)ui.bar + 1u, t);
             say("BAR", t);
             break;
@@ -2616,17 +2848,63 @@ static void song_cursor(int d) { ui.song_bar = (uint8_t)clampi(ui.song_bar + d, 
 static void track_select(int t);
 static void song_row(int d)
 {
-    const int t = sel_trk() < NTRK && !mod_sel() ? sel_trk() : d > 0 ? -1 : NTRK;
+    if (mod_sel()) {                             /* on MOD: the tracks above scroll, the cursor stays */
+        ui.song_top = (uint8_t)clampi(ui.song_top + d, 0, NTRK - SG_ROWS);
+        return;
+    }
+    const int t = sel_trk() < NTRK ? sel_trk() : d > 0 ? -1 : NTRK;
     track_select(clampi(t + d, 0, NTRK - 1));
 }
+/* MOD (KNOB 1) on the song: right to the MOD row, left back to the track it came from */
+static void song_area(int d)
+{
+    if (d > 0 && !mod_sel()) {
+        ui.song_mod = 1;
+        track_select(AUX_MOD);
+    } else if (d < 0 && mod_sel()) {
+        ui.song_mod = 0;
+        track_select(ui.last_inst);
+    }
+    ui.page = P_SONG;                            /* (track_select's own page for MOD: the song stays) */
+}
 static void pattern_pick(int trk, int p);
+static int mod_empty(int p)
+{
+    uint8_t ix[NMODL];
+    return !mod_lanes(pats.lane, p, ix);
+}
+static void mod_grow(int p, int bars)            /* a MOD pattern with no lanes takes its block's length (256 steps
+                                                  * at most: past that it repeats) */
+{
+    modpat_t *mp = &pats.mod[p % NPATT];
+    if (mod_empty(p)) {
+        md_len_set(mp, bars * 16 / mod_scale_six(mp->scale));
+        seq.mod_edit = 1;
+    }
+}
+/* the Lanes page opened from the song: the pattern of the block at the cursor, its 16 steps at the cursor's bar */
+static void mod_from_song(void)
+{
+    int from, to, p = song_at(&pats.song, SONG_MOD, ui.song_bar, &from, &to);
+    ui.bar = ui.bar_want = 0;
+    ui.bar_cut = 0xFF;
+    if (p < 0)
+        return;
+    if (pats.song.mod != p + 1)                  /* (the lane picked stays while the pattern does) */
+        ui.mod_lane = 0;
+    pats.song.mod = (uint8_t)(p + 1);
+    const int st = (ui.song_bar - from) * 16 / mod_scale_six(pats.mod[p].scale) % md_len(&pats.mod[p]);
+    ui.bar = ui.bar_want = (uint8_t)(st / 16);
+    ui.lane_col = (uint8_t)(st % 16);
+    ui.lane_free = 0;
+}
 /* the song's knobs: 1 PATTERN of the block at the cursor ("-" none: placed, changed, removed), 2 its BARS, 3 MOVE */
 static void song_knob(int k, int32_t e)
 {
-    const int t = sel_trk(), dir = e > 0 ? 1 : -1;
+    const int t = song_cur_row(), dir = e > 0 ? 1 : -1, md = t == SONG_MOD;
     song_t *sg = &pats.song;
     int from = 0, to = 0, p, want, n;
-    if (t >= NTRK || mod_sel() || k > 2 || song_busy())
+    if (t < 0 || k > 2 || song_busy())
         return;
     p = song_at(sg, t, ui.song_bar, &from, &to);
     if (k == 0) {
@@ -2635,25 +2913,33 @@ static void song_knob(int k, int32_t e)
             return;
         undo_arr();
         if (p < 0)                               /* a new block: as long as the pattern, short of the next one */
-            song_place(sg, t, ui.song_bar, pat_bars(&pats.pat[t][want]), want);
+            song_place(sg, t, ui.song_bar, row_bars(t, want), want);
         else if (want < 0)
             song_remove(sg, t, ui.song_bar);
         else {
-            n = to - from == pat_bars(&pats.pat[t][p]);   /* (still its pattern's length: it takes the new one's) */
+            n = to - from == row_bars(t, p);     /* (still its pattern's length: it takes the new one's) */
             bar_set(sg, t, from, want + 1);
+            if (md && mod_empty(want)) {         /* (an empty MOD pattern takes the block's instead) */
+                mod_grow(want, to - from);
+                n = 0;
+            }
             if (n)
-                n = song_resize(sg, t, from, pat_bars(&pats.pat[t][want]));
+                n = song_resize(sg, t, from, row_bars(t, want));
             if (n && ui.song_bar >= from + n)
                 ui.song_bar = (uint8_t)(from + n - 1);
         }
-        if (want >= 0)
-            pattern_pick(t, want);               /* (the one SEQ's editor then shows) */
+        if (want >= 0 && md)                     /* (the one SEQ's editor then shows) */
+            pats.song.mod = (uint8_t)(want + 1);
+        else if (want >= 0 && t < NTRK)
+            pattern_pick(t, want);
     } else if (p < 0) {
-        say_no("NO BLOCK HERE", "turn PATTERN");
+        say_no("NO BLOCK HERE", "SEQ + PATTERN");
         return;
     } else if (k == 1) {
         undo_arr();
         n = song_resize(sg, t, from, to - from + (int)e);
+        if (md && n)
+            mod_grow(p, n);
         if (ui.song_bar >= from + n)             /* (the cursor stays on it) */
             ui.song_bar = (uint8_t)(from + n - 1);
     } else {
@@ -2686,6 +2972,40 @@ static void roll_from_song(void)
     ui.bar = ui.bar_want = (uint8_t)(ui.roll_pos / 16);
     ui.bar_cut = 0xFF;
 }
+/* SELECT on SEQ's editors (the piano roll, Lanes): T1-T8 and MD after them, stopping at each end */
+static void editor_track(int e)
+{
+    const int cur = mod_sel() ? NTRK : sel_trk() < NTRK ? sel_trk() : ui.last_inst;
+    const int t = clampi(cur + e, 0, NTRK);
+    if (t == cur)
+        return;
+    ui.song_mod = t == NTRK;                     /* (the song's cursor goes along) */
+    if (t == NTRK) {
+        track_select(AUX_MOD);
+        mod_from_song();
+    } else
+        track_select(t);
+}
+/* the piano roll on another track than it was last (stopped): that track's block's pattern at the song's cursor, the
+ * cursor's step kept */
+static void roll_track_in(void)
+{
+    const int t = sel_trk();
+    int from, to, p = song_at(&pats.song, t, ui.song_bar, &from, &to);
+    if (p >= 0)
+        pattern_pick(t, p);
+    ui.bar = ui.bar_want = (uint8_t)(ui.roll_pos / 16);
+    ui.bar_cut = 0xFF;
+}
+/* KNOB 4 on Lanes: its lanes, stopping at each end */
+static void lane_step(int e)
+{
+    uint8_t ix[NMODL];
+    const int d = e > 0 ? 1 : -1, nl = mod_lanes_now(ix), at = ui.mod_lane < nl ? ui.mod_lane : nl - 1;
+    if (!nl || at + d < 0 || at + d >= nl)
+        return;
+    ui.mod_lane = (uint8_t)(at + d);
+}
 static void steps_knob(int k, int32_t e)
 {
     int trk = sel_trk();
@@ -2694,6 +3014,11 @@ static void steps_knob(int k, int32_t e)
         return;
     if (k == 0) {
         pattern_pick(trk, cued_pat(trk) + (int)e);
+        if (playing() && roll_page() && seq.pcue[trk] < NPATT) {   /* (the knob is out of sight once SEQ is let go) */
+            char t[4];
+            num_s((uint32_t)seq.pcue[trk] + 1u, s_cat(t, "P"));
+            say("NEXT", t);
+        }
         return;
     }
     if (k == 2 && roll_page()) {                 /* the piano roll: MOVE */
@@ -3021,146 +3346,117 @@ static void mod_retarget_step(int a, int d)
 }
 /* a lane's target set by hand (KNOB 4 on its page): the knob's own value (its CC, its undo), the MOD lane letting go
  * until its next value (the engine's seq_mod_hand); REC held while playing: written on the step playing */
+static void take_orig(int tg, int p);
+static void take_set(int tg, int p, int v);
+/* a VALUE knob turned by e on a lane's step (*val; own: the knob's value). Past the lowest it is taken off ("-",
+ * the dot gone); up again from there puts the lowest back (an overshoot), up from a step never set starts at the
+ * knob's own. 1: changed */
+static int value_turn(uint8_t *val, int lane, int st, int own, int lo, int hi, int e)
+{
+    const uint16_t key = (uint16_t)((lane + 1) << 8 | st);
+    if (*val == LOCK_NONE) {
+        if (e < 0)
+            return 0;
+        *val = (uint8_t)(ui.val_gone == key ? lo : clampi(own + e, lo, hi));
+    } else if (e < 0 && *val <= lo) {
+        *val = LOCK_NONE;
+        ui.val_gone = key;
+        return 1;
+    } else
+        *val = (uint8_t)clampi(*val + e, lo, hi);
+    ui.val_gone = 0;
+    return 1;
+}
+static void lane_step(int e);
+static void cursor_move(int d, int bars);
 static void mod_knob(int k, int32_t e)
 {
-    const int l = mod_lane_now(), pt = mod_pat_now();
+    const int l = mod_lane_now(), pt = mod_pat_now(), d = e > 0 ? 1 : -1;
     modpat_t *mp = &pats.mod[pt];
-    if (ui.held) {                               /* a step held: KNOB 4 its value (none yet: from the knob's) */
-        lane_t *L;
-        int tg, p, lo, hi;
-        if (k != 3 || l < 0)
-            return;
-        L = &pats.lane[l];
-        tg = lane_mod_tgt(L);
-        p = L->param;
-        lo = mod_lo(tg, p);
-        hi = mod_hi(tg, p);
-        for (int i = 0; i < 16; i++)
-            if (ui.held >> i & 1u) {
-                const int st = step_shown(i), j = mod_lane_pgw(pats.lane, l, st);   /* (its page's lane) */
-                int v;
-                if (j < 0) {
-                    say_no("NO LANE LEFT", "clear locks first");
-                    break;
-                }
-                v = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
-                pats.lane[j].val[LV(st)] = (uint8_t)clampi(v + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), lo, hi);
-            }
-        ui.held_used = 1;
-        mod_edited();
-        return;
-    }
-    if (mod_none() && k)                         /* (the scene plays none: KNOB 1 picks one) */
-        return;
-    switch (k) {
-    case 0: {                                    /* the scene's MOD pattern: none ("-"), P1..P8 (in at the bar) */
-        int m = clampi(pats.song.mod + (e > 0 ? 1 : -1), 0, NPATT);
-        if (m == pats.song.mod)
-            return;
-        pats.song.mod = (uint8_t)m;
-        if (m)
-            ui.mod_pat = (uint8_t)(m - 1);
-        ui.mod_lane = 0;
-        ui.bar = 0;
-        break;
-    }
-    case 1:
-        md_len_set(mp, len_turn(md_len(mp), e));
-        if (ui.bar * 16 >= md_len(mp))
-            ui.bar = (uint8_t)((md_len(mp) - 1) / 16);
-        seq.mod_edit = 1;
-        break;
-    case 2:
-        mp->scale = (uint8_t)clampi(mp->scale + (e > 0 ? 1 : -1), TS_1, NTS - 1);
-        seq.mod_edit = 1;
-        break;
-    default: {                                   /* the lane's value on the step last tapped; REC while playing:
-                                                  * the target's own knob, its moves written into the lane */
-        lane_t *L;
-        int tg, p, hi, n, st;
-        if (l < 0)
-            return;
-        L = &pats.lane[l];
-        tg = lane_mod_tgt(L);
-        p = L->param;
-        hi = mod_hi(tg, p);
-        if (!(seq.rec && playing())) {           /* (setting a value, not playing the parameter) */
-            if ((st = mod_tap_step(l)) < 0) {
-                say_no("HOLD A STEP", "or tap one first");
+    if (ui.btn >> B_SEQ & 1u) {                  /* SEQ held: the MOD pattern edited (never the song), its length */
+        ui.btn_used |= 1u << B_SEQ;
+        if (k == 0) {
+            const int m = clampi(pt + d, 0, NPATT - 1);
+            if (m == pt)
                 return;
-            }
-            const int j = mod_lane_pgw(pats.lane, l, st);
+            pats.song.mod = (uint8_t)(m + 1);
+            ui.mod_lane = 0;
+            ui.bar = ui.lane_col = 0;
+        } else if (k == 1) {
+            md_len_set(mp, len_turn(md_len(mp), e));
+            seq.mod_edit = 1;
+        } else
+            return;
+        mark_dirty();
+        return;
+    }
+    if (k == 0 || k == 3)                        /* (KNOB 1 the lane, KNOB 4 the value) */
+        k = 3 - k;
+    if (k == 2) {                                /* the zoom: 1 bar, 2, all */
+        ui.lane_zoom = (uint8_t)clampi(ui.lane_zoom + d, 0, 2);
+        return;
+    }
+    if (l < 0) {
+        say_no("NO LANE", "hold SEQ, turn a knob");
+        return;
+    }
+    if (k == 1) {
+        mod_set_shape(l, clampi(lane_shape(&pats.lane[l]) + d, 0, NLS - 1));
+        return;
+    }
+    if (k == 3) {
+        lane_step(d);
+        return;
+    }
+    {                                            /* the value at the cursor; REC while playing: the target's own knob,
+                                                  * its moves written into the lane */
+        const lane_t *L = &pats.lane[l];
+        const int tg = lane_mod_tgt(L), p = L->param, hi = mod_hi(tg, p);
+        int n;
+        if (!ui.take) {                          /* (setting a value, not playing the parameter) */
+            const int st = lane_at(), j = mod_lane_pgw(pats.lane, l, st);
             if (j < 0) {
                 say_no("NO LANE LEFT", "clear locks first");
                 return;
             }
-            n = pats.lane[j].val[LV(st)] == LOCK_NONE ? mod_val(tg, p) : pats.lane[j].val[LV(st)];
-            pats.lane[j].val[LV(st)] = (uint8_t)clampi(n + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
+            if (!value_turn(&pats.lane[j].val[LV(st)], j, st, mod_val(tg, p), mod_lo(tg, p), hi, hi < 16 ? d : (int)e))
+                return;
+            cursor_move(0, 0);                     /* (playing: the view stays with the cursor) */
             mod_edited();
             return;
         }
+        take_orig(tg, p);                        /* (a take: the knob itself, written as it turns) */
         n = seq_mod_value(&seq, tg, p);          /* (from the value playing: the knob takes over from there) */
-        n = clampi((n >= 0 ? n : mod_val(tg, p)) + (hi < 16 ? (e > 0 ? 1 : -1) : (int)e), mod_lo(tg, p), hi);
+        n = clampi((n >= 0 ? n : mod_val(tg, p)) + (hi < 16 ? d : (int)e), mod_lo(tg, p), hi);
         if (tg == MODT_MST)
             master_to(p, n);
         else
             set_tp(tg, p, n);
-        if (seq.rec && playing() && seq.mod_pat == pt && mod_lane_pgw(pats.lane, l, seq.mod_pos) >= 0) {   /* REC:
-                                                  * written as it turns */
-            pats.lane[mod_lane_pgw(pats.lane, l, seq.mod_pos)].val[LV(seq.mod_pos)] = (uint8_t)n;
-            seq.mod_edit = 1;
-        } else
-            return;
-        break;
+        take_set(tg, p, mod_val(tg, p));
     }
-    }
-    mark_dirty();
 }
-/* a step tapped: a value (the target's now), again: none */
-static void mod_step_tap(int w)
+static void lane_clear_at(void)                  /* SEL + KNOB 4: the value at the cursor gone */
 {
-    const int l = mod_lane_now(), st = ui.bar * 16 + w;
-    char a[16], t[32];
-    lane_t *L;
-    if (l < 0) {
-        say_no("NO LANE", "press SEL to add one");
+    const int l = mod_lane_now(), st = lane_at();
+    int j;
+    if (l < 0 || mod_val_at(pats.lane, l, st) == LOCK_NONE || (j = mod_lane_pg(pats.lane, l, st)) < 0)
         return;
-    }
-    if (st >= md_len(&pats.mod[mod_pat_now()]))
-        return;
-    L = &pats.lane[l];
-    ui.mod_tap = (uint16_t)(st + 1);             /* (KNOB 4 sets its value from here: mod_knob) */
-    ui.mod_tap_l = (uint8_t)(l + 1);
-    num_s((uint32_t)st + 1u, s_cat(a, "STEP "));
-    if (mod_val_at(pats.lane, l, st) != LOCK_NONE) {
-        pats.lane[mod_lane_pg(pats.lane, l, st)].val[LV(st)] = LOCK_NONE;
-        say(a, "value cleared");
-    } else {
-        knob_t kv0;
-        const int j = mod_lane_pgw(pats.lane, l, st);
-        if (j < 0) {
-            say_no("NO LANE LEFT", "clear locks first");
-            return;
-        }
-        memset(&kv0, 0, sizeof kv0);
-        pats.lane[j].val[LV(st)] = (uint8_t)mod_val(lane_mod_tgt(L), L->param);
-        mod_knob_v(&kv0, lane_mod_tgt(L), L->param, pats.lane[j].val[LV(st)]);
-        s_cat(s_cat(s_cat(t, kv0.name ? kv0.name : ""), " "), kv0.val);
-        say(a, t);
-    }
+    pats.lane[j].val[LV(st)] = LOCK_NONE;
     mod_edited();
 }
-static void mod_clear_held(void)                 /* SEL with steps held: their values gone */
+static void cursor_move(int d, int bars)           /* ALGORITHM: the cursor a step (round), SEQ held: a bar (stopping) */
 {
-    const int l = mod_lane_now();
-    if (l < 0)
-        return;
-    for (int i = 0; i < 16; i++)
-        if (ui.held >> i & 1u && mod_val_at(pats.lane, l, step_shown(i)) != LOCK_NONE)
-            pats.lane[mod_lane_pg(pats.lane, l, step_shown(i))].val[LV(step_shown(i))] = LOCK_NONE;
-    ui.held_used = 1;
-    mod_edited();
-    say("CLEARED", "step values");
+    const int len = mod_len_now(), at = lane_at();
+    const int n = bars ? clampi(at + d * 16, 0, len - 1) : ((at + d) % len + len) % len;
+    ui.bar = ui.bar_want = (uint8_t)(n / 16);
+    ui.bar_cut = 0xFF;
+    ui.lane_col = (uint8_t)(n % 16);
+    ui.lane_free = 1;
+}
+static int lane_trk(void)                         /* the keys on Lanes: the lane's track (the master's, FX's: the last) */
+{
+    const int l = mod_lane_now(), tg = l >= 0 ? lane_mod_tgt(&pats.lane[l]) : -1;
+    return tg >= 0 && tg < NTRK ? tg : inst_trk();
 }
 static void mod_select_lane(int l)               /* lane l (a pool index) the one picked */
 {
@@ -3193,11 +3489,11 @@ static int mod_retarget(int l, int tg, int p);
 static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned by hand: its target a lane (or the lane
                                                   * picked's), the MOD page */
 {
-    const int re = ui.mod_learn == 2, l = mod_lane_now();
+    const int l = mod_lane_now();
     ui.mod_learn = 0;
     if (!mod_target_ok(tg, p))
         return;
-    if (re ? l >= 0 && (mod_retarget(l, tg, p) || (say_no("ALREADY A LANE", "on that knob"), 0)) : mod_add(tg, p)) {   /* (back to the Lanes page, the lane picked) */
+    if (l >= 0 && (mod_retarget(l, tg, p) || (say_no("ALREADY A LANE", "on that knob"), 0))) {   /* (back to the Lanes page, the lane picked) */
         uint8_t keep = ui.mod_lane;
         track_select(AUX_MOD);
         ui.page = P_MOD;
@@ -3286,6 +3582,57 @@ static int knob_reset(int k)
     say(kk[k].name ? kk[k].name : "RESET", kk[k].val);
     return 1;
 }
+/* KNOB 4 on Steps: MOD off, then each knob the pattern has a lane for */
+static void mm_turn(int d)
+{
+    const int trk = sel_trk(), pt = cur_pat(trk);
+    uint16_t pl[NPKN];
+    const int n = pat_knobs(trk, pt, pl);
+    int i = -1;
+    if (!n) {
+        say_no("NO MOD YET", "SEQ + a sound knob");
+        return;
+    }
+    for (int j = 0; mm_on() && j < n; j++)
+        if (pl[j] + 1 == ui.mm_par)
+            i = j;
+    i = clampi(i + d, -1, n - 1);
+    ui.mm_par = (uint16_t)(i < 0 ? 0 : pl[i] + 1);
+    ui.mm_trk = (uint8_t)trk;
+    ui.mm_pat = (uint8_t)pt;
+}
+/* mod mode: k 0 the value at the cursor (KNOB 4; SEL held: gone), 1 the pattern's SHAPE (KNOB 2) */
+static void mm_knob(int k, int32_t e, int clear)
+{
+    const int trk = sel_trk(), pt = cur_pat(trk), p = ui.mm_par - 1, st = roll_at(trk);
+    tpat_t *tp = tpat(trk);
+    int ln = lane_find(pats.lane, trk, pt, p, st);
+    if (k == 0 && clear) {
+        if (ln < 0 || pats.lane[ln].val[LV(st)] == LOCK_NONE)
+            return;
+        undo_keep();
+        pats.lane[ln].val[LV(st)] = LOCK_NONE;
+    } else if (k == 0) {
+        const tp_info_t *in = tp_info_par(p, proj.trk[trk].par);
+        if (e < 0 && (ln < 0 || pats.lane[ln].val[LV(st)] == LOCK_NONE))
+            return;                              /* ("-" is the bottom) */
+        undo_keep();
+        if (ln < 0)
+            ln = lane_alloc(pats.lane, trk, pt, p, st);
+        if (ln < 0) {
+            say_no("NO LANE LEFT", "clear locks first");
+            return;
+        }
+        value_turn(&pats.lane[ln].val[LV(st)], ln, st, proj.trk[trk].par[p], in->lo, in->hi,
+                   in->hi < 16 ? (e > 0 ? 1 : -1) : (int)e);
+    } else if (k == 1 && !clear) {
+        undo_keep();
+        tp->shape = (uint8_t)clampi(tp->shape + e, 0, 100);
+    } else
+        return;
+    roll_move(0);                                /* (playing: the view stays with the cursor) */
+    mark_dirty();
+}
 static void knob_do(int k, int32_t e)
 {
     int trk = sel_trk(), p;
@@ -3293,9 +3640,16 @@ static void knob_do(int k, int32_t e)
     touch(k);
     if (home_held())                             /* (HOME as shift: its release opens no page) */
         ui.btn_used |= 1u << B_HOME;
-    if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask && ui.page != P_MOD) {   /* SEL held: the knob's automation
-                                                                                * cleared */
-        knob_clear(k);
+    if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask) {   /* SEL held: the knob's automation cleared (Lanes and
+                                                             * mod mode: KNOB 1, the value at the cursor) */
+        if (ui.page == P_MOD) {
+            if (k == 3)
+                lane_clear_at();
+        } else if (mm_on()) {
+            if (k == 3)
+                mm_knob(0, e, 1);
+        } else
+            knob_clear(k);
         return;
     }
     if (home_held() && !lst.open && !ui.ask && !ui.lockpg && !(steps_page(ui.page) && ui.held) &&
@@ -3313,15 +3667,34 @@ static void knob_do(int k, int32_t e)
         step_knob(k, e);
         return;
     }
-    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG)) {   /* SEQ held: START, the rest free */
-        if (k < 2 && (ui.page == P_SONG || roll_page())) {
+    if ((ui.btn >> B_SEQ & 1u) && (steps_page(ui.page) || ui.page == P_SONG)) {   /* SEQ held: PATTERN, LENGTH (the
+                                                                                  * song: BARS), START, LOOP */
+        if (ui.page == P_SONG || (ui.page == P_STEPS && roll_page())) {
             ui.btn_used |= 1u << B_SEQ;          /* (letting go turns no page) */
-            if (k == 0) {
+            if (k == 2) {
                 start_turn(ui.page == P_SONG, e > 0 ? 1 : -1);
                 mark_dirty();
-            } else
+            } else if (k == 3)
                 loop_turn(e > 0 ? 1 : -1);
+            else if (ui.page == P_SONG)
+                song_knob(k, e);
+            else
+                steps_knob(k, e);
         }
+        return;
+    }
+    if (ui.page == P_STEPS && roll_page()) {     /* the piano roll (P_BAR: the SEL list's rows, below): 1 MOD, 2 MOVE;
+                                                  * mod mode: 2 SHAPE, 4 the value */
+        if (lst.open) {                          /* (a SEL list's row: PATTERN, LENGTH) */
+            if (k < 2)
+                steps_knob(k, e);
+        } else if (k == 0)
+            mm_turn(e > 0 ? 1 : -1);
+        else if (mm_on()) {
+            if (k != 2)
+                mm_knob(k == 3 ? 0 : k, e, 0);
+        } else if (k == 1)
+            steps_knob(2, e);
         return;
     }
     if (ui.page == P_MOD) {
@@ -3341,7 +3714,13 @@ static void knob_do(int k, int32_t e)
         if (k == 0 && home_held())
             set_tempo_x10((int)proj.tempo_x10 + (int)e);
         return;
-    case P_SONG: song_knob(k, e); return;
+    case P_SONG:                                 /* 1 MOD (the cursor on MOD's row, or back), 2 MOVE */
+        if (k == 0) {
+            if (!song_busy())
+                song_area(e > 0 ? 1 : -1);
+        } else if (k == 1)
+            song_knob(2, e);
+        return;
     case P_STEPS: steps_knob(k, e); return;
     case P_BAR: bar_knob(k, e); return;
     case P_MASTER: case P_MFILT: case P_MASTER3: master_knob(k, e); return;
@@ -3388,10 +3767,112 @@ static void knob_do(int k, int32_t e)
     if (seq.rec && playing() && !is_aux(trk))
         seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
 }
+#define LEARN_MSG "TURN KNOB TO LEARN"
+/* what knob k on this page controls, as a lane's target: 1 it can have one (knob_reset's own lookup) */
+static int learn_target(int k, int *tg, int *p)
+{
+    const int pg = ui.page;
+    int trk = sel_trk();
+    if (sl_page())
+        return 0;
+    if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {
+        uint8_t mp[NTP];
+        int st, q;
+        const int sp = slot_pg(pg) >= 0 ? pg : fx_pg(trk), j = k == 3 ? SL_MIX : SL_K1 + k;
+        const uint8_t *par = slot_vals(sp, mp, &st, &q);
+        if (j != SL_MIX && tp_info_par(TP_SLOT[q][j], par)->name[0] == '-')
+            return 0;
+        *tg = st < 0 ? MODT_MST : st;
+        *p = st < 0 ? MS_SLOT[j] : TP_SLOT[q][j];
+    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3) {
+        *tg = MODT_MST;
+        *p = mst_m(pg, k);
+    } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX && (!is_aux(trk) || pg == P_MIX))) {
+        if (pg == P_SENDS)
+            trk = inst_trk();
+        *tg = trk;
+        *p = tp_page_param(pg, k, trk);
+    } else
+        return 0;
+    return *p >= 0 && mod_target_ok(*tg, *p);
+}
+static int learn_page(void)                       /* a sound page with a knob a lane can take */
+{
+    int tg, p;
+    if (lst.open || ui.ask || home_held() || ui.page == P_SONG || ui.page == P_ARRANGE || ui.page == P_MOD ||
+        steps_page(ui.page))
+        return 0;
+    for (int k = 0; k < 4; k++)
+        if (learn_target(k, &tg, &p))
+            return 1;
+    return 0;
+}
+/* SEQ held, a knob turned: a lane for it, its value left as it is. On the song's MOD row (or the master's and FX's
+ * knobs): a MOD lane, in the pattern of the block at the song's cursor (none: the one Lanes edits); else a lane of the
+ * track's pattern, for Steps' MOD */
+static void seq_learn(int k)
+{
+    int tg, p, l = -1;
+    char nm[28], where[24];
+    ui.btn_used |= 1u << B_SEQ;
+    if (!learn_target(k, &tg, &p)) {
+        say_no("NOT THAT KNOB", "no lane for it");
+        return;
+    }
+    mod_tgt_name(tg, p, nm);
+    if (ui.song_mod || tg >= NTRK) {
+        int from, to, pt = song_at(&pats.song, SONG_MOD, ui.song_bar, &from, &to);
+        if (pt < 0)
+            pt = mod_pat_now();
+        if (pats.song.mod != pt + 1) {
+            pats.song.mod = (uint8_t)(pt + 1);
+            ui.mod_lane = 0;
+        }
+        l = mod_lane_find(pats.lane, pt, tg, p);
+        if (l >= 0) {
+            mod_select_lane(l);
+            say_no("ALREADY A LANE", nm);
+            return;
+        }
+        if (song_at(&pats.song, SONG_MOD, ui.song_bar, &from, &to) == pt)
+            mod_grow(pt, to - from);
+        l = mod_lane_add(pats.lane, pt, tg, p, LS_SMOOTH);
+        if (l == -2)
+            say_no("EIGHT LANES", "the most per pattern");
+        else if (l < 0)
+            say_no("LANES FULL", "96 locks and lanes at most");
+        else {
+            mod_select_lane(l);
+            num_s((uint32_t)pt + 1u, s_cat(where, "added to MD P"));
+            say(nm, where);
+            mark_dirty();
+        }
+        return;
+    }
+    {
+        const int pt = cur_pat(tg);
+        for (int q = 0; q < NQUART; q++)
+            if (lane_find(pats.lane, tg, pt, p, q * PAGE_STEPS) >= 0) {
+                say_no("ALREADY A LANE", nm);
+                return;
+            }
+        undo_pat(tg, pt, UNDO_RUN_MS);
+        if (lane_alloc(pats.lane, tg, pt, p, 0) < 0) {
+            say_no("LANES FULL", "96 locks and lanes at most");
+            return;
+        }
+        num_s((uint32_t)pt + 1u, s_cat(where, "added to P"));
+        say(nm, where);
+        mark_dirty();
+    }
+}
 static void knob(int k, int32_t e)               /* a knob turned by hand: what it changes goes out as its CC */
 {
     uint8_t was = cc_hand;
     int tg, p = seq.mod_own && !home_held() && !(ui.btn >> B_SEL & 1u) ? knob_target(k, &tg) : -1, v;
+    int rg = -1, rp = ui.take && !home_held() && !(ui.btn >> B_SEL & 1u) ? knob_target(k, &rg) : -1;
+    if (rp >= 0)
+        take_orig(rg, rp);                       /* (a MOD take: before anything moves it) */
     if (p >= 0 && (v = seq_mod_value(&seq, tg, p)) >= 0) {   /* a MOD lane holds it: the knob takes over from the
                                                   * value playing (its own value, turned, what MOD gives back to) */
         if (tg == MODT_MST)
@@ -3402,6 +3883,8 @@ static void knob(int k, int32_t e)               /* a knob turned by hand: what 
     cc_hand = 1;
     knob_do(k, e);
     cc_hand = was;
+    if (rp >= 0)
+        take_set(rg, rp, mod_val(rg, rp));
 }
 static void kit_turn(int d);                      /* (below, with the kits) */
 static void presets(int32_t e)
@@ -3466,7 +3949,7 @@ static void presets(int32_t e)
                                                   * ease out, smooth) */
         const int l = mod_lane_now();
         if (l < 0)
-            say_no("NO LANE", mod_none() ? "turn KNOB 1 for a pattern" : "press SEL to add one");
+            say_no("NO LANE", "press SEL to add one");
         else
             mod_set_shape(l, (lane_shape(&pats.lane[l]) + (d < 0 ? NLS - 1 : 1)) % NLS);
         break;
@@ -3700,6 +4183,12 @@ static void list_change_do(int32_t e)
             break;
         case A_SCALE: {
             tpat_t *tp = tpat(sel_trk());
+            if (ui.page == P_MOD) {          /* (Lanes: the MOD pattern's) */
+                modpat_t *mp = &pats.mod[mod_pat_now()];
+                mp->scale = (uint8_t)clampi(mp->scale + d, TS_1, NTS - 1);
+                mod_edited();
+                break;
+            }
             undo_keep();
             tp->scale = (uint8_t)clampi(tp->scale + d, 0, NTS - 1);
             mark_dirty();
@@ -3710,19 +4199,6 @@ static void list_change_do(int32_t e)
         case A_AT_END:                       /* the song's end: round again, or stop */
             undo_arr();
             pats.song.flags = (uint8_t)(d > 0 ? pats.song.flags | SG_STOP : pats.song.flags & ~SG_STOP);
-            mark_dirty();
-            break;
-        case A_COUNT_IN:
-            proj.rsv[0] = (uint8_t)clampi(count_in() + d, 0, NCIN - 1);
-            mark_dirty();
-            break;
-        case A_CLICK:
-            proj.metronome = (uint8_t)clampi(proj.metronome + d, 0, 2);
-            engine_metronome(proj.metronome);
-            mark_dirty();
-            break;
-        case A_REC_MODE:
-            rec_mode_set(clampi(rec_mode() + d, 0, 3));
             mark_dirty();
             break;
         case A_THEME:
@@ -4747,12 +5223,11 @@ static void action_run(int a)
     }
     case A_GO_FX1: case A_GO_FX2:                /* Sends: FX I's or FX II's page, GLO's */
         lst.open = 0;
-        ui.page = ui.glo_pg = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
+        ui.page = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
         ui.touched = -1;
         break;
-    case A_MOD_LEARN: case A_MOD_TLEARN:          /* the next knob turned by hand: a new lane's target, or the
-                                                  * lane picked's */
-        ui.mod_learn = a == A_MOD_LEARN ? 1 : 2;
+    case A_MOD_TLEARN:                           /* the next knob turned by hand: the lane picked's target */
+        ui.mod_learn = 2;
         say("LEARN", "turn a knob on any page");
         break;
     case A_CLEAR_NOTES:
@@ -4860,9 +5335,9 @@ static void action_run(int a)
         mark_dirty();
         say("RESET", EG_NAME[proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE]);
         break;
-    case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
+    case A_USB_AUDIO: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE: case A_FX_HP: case A_FX_LP:
     case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_AT_END: case A_GROOVE_TYPE:
-    case A_SCALE: case A_AUTOSAVE: case A_CLICK: case A_REC_MODE:
+    case A_SCALE: case A_AUTOSAVE:
     case A_MIDI_OUT: case A_MIDI_CH: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
@@ -5007,6 +5482,7 @@ static void held_page_turn(int b, int d)
     ui.lockpg = 0;
     ui.chordmode = 0;
 }
+#define LEARN_REST_MS 400u
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = tk_keys, ch, i;   /* (the keys as the tick saw them: app_tick) */
@@ -5122,21 +5598,30 @@ static void input(void)
         ui.act_t = plat_ms();
     if (ui.ask)
         return;
-    if ((e = ev[EN_SELECT]) != 0) {              /* 2026-12-07: SELECT steps the tracks (the pages: their buttons); on
-                                                  * the piano roll, its rows (a turn right: down, as down a list) */
+    if ((e = ev[EN_SELECT]) != 0) {              /* SELECT steps the tracks (the pages: their buttons), on every page;
+                                                  * SEQ held on the piano roll: its rows (a turn right: down, as down a
+                                                  * list), on the song: MOD's row and back */
         if (home_held())
             set_tempo_x10((int)proj.tempo_x10 + accel(EN_SELECT, e) * 10);
         else if (lst.open)
             list_move(e);
-        else if (roll_page())
-            roll_row((int)e);
+        else if (roll_page() || (ui.page == P_MOD && mod_sel())) {
+            if (!(ui.btn >> B_SEQ & 1u))
+                editor_track((int)e);
+            else if (roll_page())
+                roll_row((int)e);
+        }
         else if (ui.page == P_SONG) {
-            if (!song_busy())
-                song_row((int)e);
+            if (!song_busy()) {
+                if (!(ui.btn >> B_SEQ & 1u))     /* (MOD's row: KNOB 1) */
+                    song_row((int)e);
+            }
         }
         else
             track_step((int)e);
     }
+    if (ev[EN_ALGO])
+        ui.val_gone = 0;                         /* (the cursor moved: an overshoot is that step's no more) */
     if ((e = ev[EN_ALGO]) != 0) {                /* ALGORITHM, by context. The song: the cursor a bar (SEQ held: four);
                                                   * SEQ held on the piano roll: the playhead a bar; another page button
                                                   * held: nothing (a hand on it never changes an engine or a value) */
@@ -5147,10 +5632,14 @@ static void input(void)
         }
         else if (hb == B_SEQ && roll_page() && !lst.open && !ui.roll_keys)
             roll_jump((int)e);
+        else if (hb == B_SEQ && ui.page == P_MOD && mod_sel() && !lst.open)
+            cursor_move((int)e, 1);
         else if (hb >= 0 && !(hb == B_SEQ && ui.roll_keys))
             ;
         else if (lst.open)
             list_change(e);
+        else if (ui.page == P_MOD && mod_sel())
+            cursor_move((int)e, 0);
         else if (ui.page == P_ENGINE && !is_aux(sel_trk())) {   /* (no EDIT hold: the Engine page's own knob) */
             ui.pick_engine = (uint8_t)eg_step(proj.trk[sel_trk()].par[TP_ENGINE], e > 0 ? 1 : -1);
             if (ui.pick_engine != proj.trk[sel_trk()].par[TP_ENGINE])
@@ -5173,7 +5662,26 @@ static void input(void)
         if ((e = ev[EN_K1 + i]) != 0) {
             if (lst.open)
                 continue;
+            if (ui.knob_mute == i + 1u) {        /* LEARN's knob, still turning: the Lanes page it went to has its own
+                                                  * knob there (PATTERN, LENGTH ...) */
+                if (plat_ms() - ui.knob_mute_t < LEARN_REST_MS) {
+                    ui.knob_mute_t = plat_ms();
+                    continue;
+                }
+                ui.knob_mute = 0;
+            }
+            if ((ui.btn >> B_SEQ & 1u) && learn_page()) {   /* SEQ held on a sound page: a lane for this knob */
+                seq_learn((int)i);
+                ui.knob_mute = (uint8_t)(i + 1u);
+                ui.knob_mute_t = plat_ms();
+                continue;
+            }
+            const int armed = ui.mod_learn;
             knob((int)i, e);
+            if (armed && !ui.mod_learn) {
+                ui.knob_mute = (uint8_t)(i + 1u);
+                ui.knob_mute_t = plat_ms();
+            }
         }
 }
 
@@ -5221,16 +5729,6 @@ static void leds(void)
             }
             if (is_drum(trk))
                 k |= 1u << BLACK_K[ui.dsound % 11];
-            k |= ui.keys;
-        } else if (ui.page == P_MOD) {           /* the MOD page: the steps the lane picked has a value on, the playhead */
-            const int l = mod_lane_now(), pt = mod_pat_now(), len = md_len(&pats.mod[pt]);
-            for (i = 0; i < 16; i++) {
-                int st = ui.bar * 16 + (int)i;
-                if (l >= 0 && st < len && mod_val_at(pats.lane, l, st) != LOCK_NONE)
-                    mid |= 1u << WHITE_K[i];
-                if (playing() && seq.mod_pat == pt && st == seq.mod_pos)
-                    k |= 1u << WHITE_K[i];
-            }
             k |= ui.keys;
         } else if (ui.page == P_GLFO) {          /* the shared LFO: the tracks it moves, the kit sound (12: all) */
             int ks = proj.trk[AUX_GLFO].par[TP_P1];
@@ -5332,20 +5830,38 @@ void ui_frame(void)
             if (!ui.roll_free)                   /* (the piano roll's view as it was before PLAY, unless the cursor */
                 ui.roll_first = ui.roll_kept;    /* was moved meanwhile) */
             ui.roll_free = 0;
+            ui.lane_free = 0;
             ui.song_first = ui.song_kept;
         } else {
             ui.roll_kept = ui.roll_first;
             ui.roll_free = 0;
+            ui.lane_free = 0;
             ui.song_kept = ui.song_first;
         }
+    }
+    take_tick();
+    if (mod_sel() && steps_page(ui.page)) {      /* (no pattern editor on MOD: a project saved on its row) */
+        ui.page = P_SONG;
+        ui.song_mod = 1;
     }
     cc_out_mutes();
     mix_send();
     kits_check();
-    if (ui.page == P_SONG)
+    if (ui.page == P_SONG || mod_sel())
         ui.rec_armed = 0;                        /* (REC there records a block at once: nothing waits armed) */
     if (steps_page(ui.page) && !ui.last_roll && !playing())
         roll_from_song();                        /* (just here from the song) */
+    else if (roll_page() && ui.roll_trk != sel_trk() && !playing())
+        roll_track_in();
+    if (roll_page())
+        ui.roll_trk = (uint8_t)sel_trk();
+    {                                            /* (each button's page: page_button_go) */
+        int g = page_group(ui.page);
+        if (ui.page == P_MOD)
+            g = 1;                               /* (Lanes: SEQ's) */
+        if (g < 8)
+            ui.last_pg[g] = ui.page;
+    }
     if (ui.page == P_SONG || steps_page(ui.page))
         ui.last_roll = ui.page != P_SONG;
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
@@ -5375,9 +5891,29 @@ void ui_frame(void)
     seq.rec_extend = (uint8_t)(rec_mode() == 3);
     if (roll_page())
         roll_follow();                           /* (the grid after the playhead) */
+    if (ui.mm_par && !mm_on())                   /* (another page, track or pattern, the lane gone: MOD off) */
+        ui.mm_par = 0;
+    if (ui.page == P_MOD)                        /* (Lanes' view after its cursor, playing after the playhead) */
+        ui.lane_first = (uint8_t)view_follow(ui.lane_first, playing() && !ui.lane_free && seq.mod_pat == mod_pat_now()
+                                             ? seq.mod_pos : lane_at(), lane_vis(), mod_len_now());
+    if ((ui.btn >> B_SEQ & 1u) && learn_page() && plat_ms() - ui.btn_t[B_SEQ] >= SEQ_ALT_MS) {
+        ui.btn_used |= 1u << B_SEQ;              /* (held: letting go turns no page) */
+        if (!ui.learn_said || plat_ms() >= ui.msg_until) {   /* (at once, over an older message; again after
+                                                              * a lane's own) */
+            say(LEARN_MSG, 0);
+            ui.learn_said = 1;
+        }
+    } else if (!(ui.btn >> B_SEQ & 1u)) {
+        ui.learn_said = 0;
+        if (ui.msg_until > plat_ms() && s_eq(ui.msg[0], LEARN_MSG))
+            ui.msg_until = 0;
+    }
     if (ui.page == P_SONG)
-        ui.song_first = (uint8_t)view_follow(ui.song_first, playing() && song_len(&pats.song) ? seq.bar : ui.song_bar,
-                                             SG_BARS, NBARS);
+        ui.song_first = (uint8_t)view_follow(ui.song_first, playing() && (song_len(&pats.song) || seq.block_sub) ? seq.bar :
+                                             ui.song_bar, SG_BARS, NBARS);
+    if (ui.page == P_SONG && !mod_sel() && sel_trk() < NTRK)   /* the rows scroll only as the cursor would leave them */
+        ui.song_top = (uint8_t)clampi(ui.song_top, sel_trk() - SG_ROWS + 1 > 0 ? sel_trk() - SG_ROWS + 1 : 0,
+                                      sel_trk() < NTRK - SG_ROWS ? sel_trk() : NTRK - SG_ROWS);
     if (seq_alt())
         ui.btn_used |= 1u << B_SEQ;              /* (the other knobs seen: letting go turns no page) */
     ink_follow();

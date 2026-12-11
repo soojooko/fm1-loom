@@ -182,7 +182,7 @@ int song_at(const song_t *sg, int row, int bar, int *from, int *to)
 int song_len(const song_t *sg)
 {
     int n = 0;
-    for (int row = 0; row < NTRK; row++)
+    for (int row = 0; row < NROWS && (row != SONG_MOD || n); row++)
         for (int bar = NBARS - 1; bar >= n; bar--)
             if (bar_get(sg, row, bar)) {
                 n = bar + 1;

@@ -42,15 +42,15 @@ expect playing 0
 expect page Song
 cursor 2
 press SEQ
-turn K1 1
+turn K3 1
 expect startsong 3
 expect loopfrom 1
 expect loopto 1
-turn K2 -1
+turn K4 -1
 expect loopfrom 2
 expect loopto 2
 cursor 3
-turn K2 1
+turn K4 1
 expect loopto 3
 release SEQ
 expect page Song
@@ -66,7 +66,7 @@ expect songpos 2
 shot looping.png
 tap PLAY
 press SEQ
-turn K1 -1
+turn K3 -1
 release SEQ
 expect startsong 2
 tap SEL
@@ -127,6 +127,14 @@ turn ALGO 1
 rowval SCALE = 2
 turn ALGO -1
 norow MOVE
+norow MOD
+rowval PATTERN = 1
+row LENGTH
+turn ALGO 1
+rowval LENGTH = 17
+turn ALGO -1
+rowval LENGTH = 16
+row SCALE
 norow GROOVE
 rowval QUANT = 100
 rowval SHAPE = 0

@@ -1,14 +1,14 @@
-# recording on the first note: COUNT-IN (SEL's list) "first note": REC + PLAY waits, nothing moves, until a key;
+# recording on the first note: COUNT-IN (REC held, KNOB 2) "first note": REC + PLAY waits, nothing moves, until a key;
 # that note lands on step 1 and the transport runs from there
 wait 300
 track 2
 expect trk 2
-tap SEL
-row COUNT-IN
-turn ALGO 3
+press REC
+wait 600
+turn K2 3
 wait 60
 shot count_in_list.png
-tap HOME
+release REC
 press REC
 tap PLAY
 release REC
