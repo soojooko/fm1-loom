@@ -124,7 +124,7 @@ To put a knob back to its default, hold **HOME** and turn it on a sound, effect 
 
 <img src="img/screen-beat.png" width="240" alt="The piano roll stopped: the header, the grid, the line above the knobs and the four knobs" title="The piano roll">
 
-- **The header** shows the track's number in its color (MD, F1 or F2 for the others), the page, such as SEQ / SONG / BAR 1, and the tempo, which turns red while you record. At the right, five blocks show the battery. A small gray square beside them means there are changes you haven't saved.
+- **The header** shows the track's number in its color (MD, F1 or F2 for the others), the page in bold, then the pattern and the bar, such as STEPS / P 1 / BAR 1-2 (the bar shown, then how many bars there are), and the tempo, which turns red while you record. At the right, five blocks show the battery. A small gray square beside them means there are changes you haven't saved.
 - **The middle** is the page itself.
 - **The line above the knobs** has one part for each page of the button you are on. The bright one is where you are.
 - **The knobs** show their names and values.

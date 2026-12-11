@@ -1,4 +1,4 @@
-# The header (2026-12-08): the track's number, SECTION / PAGE / BAR, the tempo, five battery blocks.
+# The header (2026-12-08): the track's number, PAGE / P n / BAR n-m, the tempo, five battery blocks.
 wait 300
 track 2
 tap SEQ

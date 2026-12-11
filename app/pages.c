@@ -1264,31 +1264,36 @@ static void s_upper(char *d, const char *s, uint32_t size)
         d[n] = (char)(s[n] >= 'a' && s[n] <= 'z' ? s[n] - 32 : s[n]);
     d[n] = 0;
 }
-/* the header's title, room px from x: SECTION in bold, / PAGE grey, and on SEQ's pages / BAR n (OF m); the same word
- * twice only once (HOME, LFO); the bar too long: without "BAR", then not at all */
-static void hdr_title(int32_t x, int32_t room, int bar)
+/* the header's title, room px from x: the PAGE in bold, / P n, / BAR n-m (the bar shown, of how many). info = the bar shown
+ * | the bars | the pattern, each + 1 (0: none): bit 0-7 bar, 8-15 bars, 16-23 pattern. A part too long for the room: "BAR"
+ * goes, then the bar, then the pattern */
+static void hdr_title(int32_t x, int32_t room, int info)
 {
     const int32_t y = cap_y(0, HDR_H, &LFONT_B), end = x + room, gap = 3, sl = text_w(&LFONT_S, "/") + 2 * gap;
-    const char *sec = BTN_LABEL[PAGE_BTN[page_group(ui.page)].btn];
-    char name[24], b[20];
+    char name[24], pb[8], bb[24];
+    const char *pt = 0, *br = 0;
     s_upper(name, lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices")
                                      : page_name_of(ui.page, sel_trk()), sizeof name);
-    x = cv_text(x, y, &LFONT_B, sec, K_TEXT);
-    if (!s_eq(sec, name)) {
-        cv_text(x + gap, y, &LFONT_S, "/", K_DIM);
-        x = text_fit(x + sl, y, &LFONT_S, name, end - x - sl, K_DIM);
+    x = text_fit(x, y, &LFONT_B, name, room, K_TEXT);
+    if ((info >> 16) & 255)
+        { num_s((uint32_t)(info >> 16) & 255u, s_cat(pb, "P ")); pt = pb; }
+    if (info & 255) {
+        char *e = num_s((uint32_t)info & 255u, s_cat(bb, "BAR "));
+        if ((info >> 8) & 255)
+            num_s((uint32_t)(info >> 8) & 255u, s_cat(e, "-"));
+        br = bb;
+        if (pt && x + 2 * sl + text_w(&LFONT_S, pt) + text_w(&LFONT_S, br) > end)
+            br += 4;                                 /* (without "BAR ") */
+        if (pt && x + 2 * sl + text_w(&LFONT_S, pt) + text_w(&LFONT_S, br) > end)
+            br = 0;
     }
-    if (bar) {
-        char *e = num_s((uint32_t)bar & 255u, s_cat(b, "BAR "));
-        const char *s = b;
-        if (bar >> 8)
-            num_s((uint32_t)bar >> 8, s_cat(e, " OF "));
-        if (x + sl + text_w(&LFONT_S, s) > end)
-            s += 4;
-        if (x + sl + text_w(&LFONT_S, s) <= end) {
-            cv_text(x + gap, y, &LFONT_S, "/", K_DIM);
-            cv_text(x + sl, y, &LFONT_S, s, K_DIM);
-        }
+    if (pt && x + sl + text_w(&LFONT_S, pt) <= end) {
+        cv_text(x + gap, y, &LFONT_S, "/", K_DIM);
+        x = cv_text(x + sl, y, &LFONT_S, pt, K_DIM);
+    }
+    if (br && x + sl + text_w(&LFONT_S, br) <= end) {
+        cv_text(x + gap, y, &LFONT_S, "/", K_DIM);
+        cv_text(x + sl, y, &LFONT_S, br, K_DIM);
     }
 }
 #ifdef PLAT_HOST
@@ -1365,13 +1370,16 @@ static void draw_header(void)
     meters_take();
     int bar = 0;                                     /* the piano roll: the bar shown and how many, + 1 each (0: not it) */
     if (roll_page() && !LARGE && !lst.open)
-        bar = (roll_view_at(sel_trk()) / 16 + 1) | (tp_len(tpat(sel_trk())) + 15) / 16 << 8;
-    else if (ui.page == P_SONG && !lst.open)
-        bar = (playing() && (song_len(&pats.song) || seq.block_sub) ? seq.bar : ui.song_bar) + 1;   /* (the song screen: the bar
-                                                  * playing, stopped the cursor's) */
+        bar = (roll_view_at(sel_trk()) / 16 + 1) | (tp_len(tpat(sel_trk())) + 15) / 16 << 8 | (cur_pat(sel_trk()) + 1) << 16;
+    else if (ui.page == P_SONG && !lst.open) {      /* (the song screen: the bar playing, stopped the cursor's; the pattern of the
+                                                     * block there; of the song's bars) */
+        const int at = playing() && (song_len(&pats.song) || seq.block_sub) ? seq.bar : ui.song_bar;
+        const int pt = song_cur_row() >= 0 ? song_at(&pats.song, song_cur_row(), at, 0, 0) : -1;
+        bar = (at + 1) | (song_len(&pats.song) & 255) << 8 | (pt >= 0 ? pt + 1 : 0) << 16;
+    }
     else if (ui.page == P_MOD && !lst.open)          /* (the cursor's; playing, the playhead's until it is moved) */
         bar = ((playing() && !ui.lane_free && seq.mod_pat == mod_pat_now() ? seq.mod_pos : lane_at()) / 16 + 1) |
-              (mod_len_now() + 15) / 16 << 8;
+              (mod_len_now() + 15) / 16 << 8 | (mod_pat_now() + 1) << 16;
     h = hash_u(h, (uint32_t)bar);
     if (h == ui.sig[0])
         return;

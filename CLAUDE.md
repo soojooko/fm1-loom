@@ -4,14 +4,20 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (2026-12-11; read this first, it overrides older notes below)
 
-- **Latest version: 0.29 (Song and Steps share a knob layout; MOD on the Song page; Lanes' MOD names the lane), identity FM-1_10002900, build id 938F045A; installer `app/build/site`, way back `app/build/site-0.28`.** The user used it ("its working better now I think"). **0.24 to 0.29 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
-- **Next version: 0.30.** Copy `app/build/site` to `app/build/site-0.29` before packaging it.
-- **The docs describe 0.29** (2026-12-11): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
+- **Latest version: 0.30 (the header: PAGE / P n / BAR n-m), identity FM-1_10003000; installer `app/build/site`, way back `app/build/site-0.29`.** The user looked at it and is happy ("looks good"). **0.24 to 0.30 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
+- **Next version: 0.31.** Copy `app/build/site` to `app/build/site-0.30` before packaging it.
+- **The docs describe 0.30** (2026-12-11): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected.
-- Sizes on 0.29: image 547,332 of 597,948 B (**50,616 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
+- Sizes on 0.30: image 547,512 of 597,948 B (**50,436 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected). Export `AC79_SDK` first or the update-loader test fails.
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them.
+
+## 0.30: the header (the user, 2026-12-11)
+
+- **The user's spec:** drop the SECTION word (the lit button already says it); the PAGE in bold (as the section was); then the pattern, `P 1`, so Steps shows which pattern is edited now that PATTERN sits under SEQ held; then the bar as `BAR n-m` (the bar shown, then the bars in all). Mock-ups in `app/build/mock_header2/` (`compare.png`); the user chose **capitals** (`BAR 1-2`) over `Bar 1-2`.
+- **Claude's choices:** on the Song page `P n` is the block at the cursor (the playhead's bar while playing) and is left out on an empty spot, and m is the song's length (`song_len`; with no song only `BAR n`); Lanes (MOD) got the same format with the pattern edited; the SECTION is gone on every page (`EDIT / ENGINE` is just `ENGINE`). A part too long for the room: `BAR` goes, then the bar, then the pattern.
+- **How:** `hdr_title` and the `bar` word built in `draw_header` (`app/pages.c`): bits 0-7 the bar, 8-15 the bars, 16-23 the pattern, each + 1 (0: none). The manual's header line and `header.xy`'s comment were updated; no test checks the header's text (the battery is what `header.xy` tests).
 
 ## 0.29: one knob layout (the user, 2026-12-11)
 
