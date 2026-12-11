@@ -4,14 +4,21 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (2026-12-11; read this first, it overrides older notes below)
 
-- **Latest version: 0.30 (the header: PAGE / P n / BAR n-m), identity FM-1_10003000; installer `app/build/site`, way back `app/build/site-0.29`.** The user looked at it and is happy ("looks good"). **0.24 to 0.30 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
-- **Next version: 0.31.** Copy `app/build/site` to `app/build/site-0.30` before packaging it.
-- **The docs describe 0.30** (2026-12-11): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
+- **Latest version: 0.31 (CONTROL: SELECT / ALGO swap, see below), identity FM-1_10003100, build id BB9561C3; installer `app/build/site`, way back `app/build/site-0.30`; built, all tests pass, flashed: the user says "working great" and is living with it for a while before deciding whether to keep X-Y (the option stays either way, Y-X the default). NOT committed (waiting for the user's say-so).** 0.30 (the header: PAGE / P n / BAR n-m) the user looked at and was happy with. **0.24 to 0.30 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
+- **Next version: 0.32.** Copy `app/build/site` to `app/build/site-0.31` before packaging it.
+- **The docs describe 0.31** (2026-12-11): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected.
 - Sizes on 0.30: image 547,512 of 597,948 B (**50,436 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected). Export `AC79_SDK` first or the update-loader test fails.
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them.
+
+## 0.31: CONTROL, SELECT and ALGO swapped (the user, 2026-12-11)
+
+- **The user's spec:** they kept using SELECT to go left / right; they want to try both. Setup's SEL list, **last row** (after ALL NOTES OFF): **CONTROL**, "Y-X" (as before: SELECT rows / tracks, ALGO along) or "X-Y" (swapped **completely**, alt functions too: SEQ held, HOME held tempo, the SEL lists' rows and values, the Engine page's engine). Agreed defaults: swap everything, no exceptions; toast on change.
+- **How:** `CTRL_XY` = `proj.rsv[3]` bit 16 (`project.c`; it joins `DEV_BITS3`, so it is **the FM-1's own setting like the theme / CPU, not per project**: loads and new projects keep it; saved with the next save / autosave, not at once). `ctrl_xy()` (`pages.c`); the swap is two lines after the encoder read in `ui_poll` (`app/ui.c`: `ev[EN_SELECT]` and `ev[EN_ALGO]` traded, so every handler and `accel` role stays untouched); `A_CONTROL` (`pages.c` list_setup, `ui.c` list_change_do, pick_sets); the "has no steps. Turn SELECT / ALGO" line. `project_apply` now clears only rsv[3] bit 8 (the old LACE bit; 16 was LACE's too). Host: `expect ctrl`. Test `control.xy`. Manual: control table and Setup.
+- Because the swap is at once, in the list the knob that set X-Y is then the row knob: turn the other one to set Y-X back (the manual says so). Image +264 B (547,776 of 597,948; 50,172 free), RAM free 38,104 B unchanged.
+- All older tests and notes assume Y-X (the default); notes that say SELECT / ALGO describe Y-X.
 
 ## 0.30: the header (the user, 2026-12-11)
 

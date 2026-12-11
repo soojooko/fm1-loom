@@ -27,7 +27,7 @@
  *                                model_peak (the last meter's, %), tempo, trk, user / userbytes / rateN (the user bank's
  *                                samples, its data's bytes, user N's rate), parT.P (P a number or a name: par2.x1, par1.d3.decay), mst.NAME (a
  *                                master value, the mst command's names), pump (the
- *                                pump's duck now, tenths of a dB), modview (MOD VIEW shows), modcut / envdot (the
+ *                                pump's duck now, tenths of a dB), modview (MOD VIEW shows), ctrl (CONTROL: 1 X-Y), modcut / envdot (the
  *                                Filter curve's cutoff and the Envelope dot as last drawn: x, -1 none), modticks (the
  *                                knobs with MOD VIEW's tick, a bit each), roomT.Q / fxroomK / mstroom (track T's slot Q,
  *                                FX K, Master FX has its memory in the effects' pool); and with more words: step T VALUE, page NAME, slen T S VALUE (prints
@@ -557,6 +557,8 @@ int app_expect(const char *what, int *got)
         *got = !wt_missing(0);
     else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
         *got = mod_view();
+    else if (!strcmp(what, "ctrl"))                 /* Setup's CONTROL: 0 Y-X, 1 X-Y (SELECT and ALGO swapped) */
+        *got = ctrl_xy();
     else if (!strcmp(what, "modcut"))               /* the Filter page's curve: its cutoff's x as last drawn */
         *got = mv_fc;
     else if (!strcmp(what, "envdot"))               /* the Envelope page's dot: its x as last drawn, -1 none */

@@ -404,8 +404,10 @@ void project_random_sounds(uint32_t seed)
                                                         * bt.c BT_AUDIO_ON, BT_MIDI_OFF */
 #define CPU_396 4u                                     /* rsv[3]: the CPU at 396 MHz from the next start (Setup's CPU:
                                                         * app_cpu_396 below; 360 by default) */
-#define DEV_BITS3 (1u | 2u | CPU_396)                  /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396 (8, 16:
-                                                        * free; LACE MODES had them for an evening: cleared at a load) */
+#define CTRL_XY 16u                                    /* rsv[3]: Setup's CONTROL "X-Y": SELECT and ALGORITHM swapped (ui.c
+                                                        * ui_poll; Y-X, the default: SELECT the rows, ALGORITHM along) */
+#define DEV_BITS3 (1u | 2u | CPU_396 | CTRL_XY)        /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, CTRL_XY (8:
+                                                        * free; LACE MODES had it, and 16, for an evening: cleared at a load) */
 static struct { uint8_t theme, bits, bits3, lights, clock, notes, usb; } dev;
 void project_device_get(void)
 {
@@ -1457,7 +1459,8 @@ void project_apply(void)
         engine_set_all(t);
     for (k = 0; k < NMS; k++)
         engine_master(k, proj.master[k]);
-    proj.rsv[3] &= (uint8_t)~(3u << 3);                   /* (LACE MODES's bits, an evening's experiment) */
+    proj.rsv[3] &= (uint8_t)~(1u << 3);                   /* (LACE MODES's bit, an evening's experiment; its other, 16, is
+                                                           * CTRL_XY now, a device setting a load takes from the device) */
     seq.bpm = (float)proj.tempo_x10 * 0.1f;               /* at once (a save right after reads it back) */
     engine_tempo(proj.tempo_x10);
     engine_groove();

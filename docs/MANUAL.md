@@ -111,7 +111,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one. Every button comes back to the page you were last on (forgotten at power-off). |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On a drum track's piano roll, they go back or on a bar. |
-| **SELECT** | Chooses the track. On the piano roll and Lanes, MD comes after T8. On Mix, FX I and FX II do. In a list, it moves up and down. |
+| **SELECT** | Chooses the track. On the piano roll and Lanes, MD comes after T8. On Mix, FX I and FX II do. In a list, it moves up and down. (With CONTROL set to X-Y, **SELECT** and **ALGORITHM** swap jobs: see CONTROL under Setup.) |
 | **ALGORITHM** | On the song, moves the cursor a bar (**SEQ** held: four). On the piano roll and Lanes, moves a step (**SEQ** held: a bar). On the Engine page, changes the engine. In a list, changes the value. |
 | **PRESETS** | With a page button held, moves through that button's pages. Otherwise picks the preset of what the page shows: a sound, a kit, a drum key, an effect, a filter type, a lane's shape. |
 | **KNOB 1–4** | Set the four values at the bottom of the screen. |
@@ -892,7 +892,9 @@ On Setup, use the knobs to set the lights, the MIDI clock, whether LOOM-8 sends 
 
 - Bluetooth: BT MIDI, MIDI DEVICE, BT AUDIO and AUDIO DEVICE.
 - USB and MIDI: the USB audio level, CLOCK, NOTES, CC IN and CC OUT.
-- LOOM-8: LIGHTS, THEME, AUTOSAVE, MOD VIEW (see [The synth pages](#the-synth-pages)) and CPU, then ALL NOTES OFF.
+- LOOM-8: LIGHTS, THEME, AUTOSAVE, MOD VIEW (see [The synth pages](#the-synth-pages)) and CPU, then ALL NOTES OFF and CONTROL.
+
+CONTROL is the last row. It is "Y-X" to start with: **SELECT** goes up and down (tracks, rows) and **ALGORITHM** goes along (bars, steps). Set it to "X-Y" and the two knobs swap jobs everywhere, including with a page button held (**SEQ** + **SELECT** then moves a bar, **SEQ** + **ALGORITHM** a row), the tempo on **HOME** + **ALGORITHM**, and the **SEL** lists (**ALGORITHM** moves between rows, **SELECT** changes the value). The rest of this manual describes Y-X. Since the swap applies at once, turn the other knob to set it back. Like the other settings here, it belongs to the FM-1.
 
 Use CPU to set the FM-1's processor speed. It comes set to 360 MHz, and 396 MHz gives about 10 % more room for voices and effects. The new speed starts the next time you turn the FM-1 on, and "(restart)" shows until then. 396 MHz is the top speed the chip's maker gives, but they don't use it for mass production, so it's off to start with. It uses a little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360 instead.
 

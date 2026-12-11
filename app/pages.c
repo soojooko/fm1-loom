@@ -62,6 +62,7 @@ static const theme_t *theme = &THEMES[THEME_BW];
 #define REC_OVERDUB 64u                                /* proj.rsv[3]: REC's MODE overdub (none of the three: auto) */
 #define REC_STEP 128u                                 /* proj.rsv[3]: REC's +STEP: the playhead on after a note (0) */
 #define MOD_VIEW_OFF 2u                                /* proj.rsv[3]: no MOD VIEW (on by default, old FM-1s too) */
+static int ctrl_xy(void) { return (proj.rsv[3] & CTRL_XY) != 0; }   /* Setup's CONTROL: X-Y, SELECT and ALGORITHM swapped */
 #define K_BG theme->bg
 #define K_PANEL theme->panel
 #define K_PANEL2 theme->panel2
@@ -343,7 +344,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
-       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, A_GROOVE_AMT, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, A_GROOVE_AMT, A_CONTROL, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
@@ -360,7 +361,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
     "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
-    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT"};
+    "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT", "CONTROL"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -375,7 +376,7 @@ static int pick_sets(int a)
     case A_AT_END: case A_GROOVE_TYPE: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_CC_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
-    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE: case A_GROOVE_AMT:
+    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE: case A_GROOVE_AMT: case A_CONTROL:
         return 1;
     default:
         return 0;
@@ -3465,6 +3466,7 @@ static void list_setup(int g)
     if (group_n(g) > 6)
         list_page_knobs(P_STATUS, 15u);
     list_add(ACTION_NAME[A_PANIC], 0, LK_ACTION, A_PANIC);
+    list_add(ACTION_NAME[A_CONTROL], ctrl_xy() ? "X-Y" : "Y-X", LK_PICK, A_CONTROL);   /* (last: SELECT and ALGORITHM swapped) */
 }
 static int list_is_setup(int p) { return p == P_SETUP || p == P_STATUS; }
 static void list_build(void)
@@ -3972,11 +3974,11 @@ static void draw_steps_as(void)
         h = hash_u(h, ui.rem[i]);
     h = hash_u(h, lane_count(pats.lane));
     if (!is_seqt(trk)) {
-        h = hash_u(h, 0xFEu);
+        h = hash_u(h, 0xFEu + (uint32_t)ctrl_xy());
         if (!begin_main(h))
             return;
         text_c(120, 40, &FONT_B, TRACK_NAME[trk], K_TEXT);
-        text_c(120, 62, &FONT_S, "has no steps. Turn SELECT", K_DIM);
+        text_c(120, 62, &FONT_S, ctrl_xy() ? "has no steps. Turn ALGO" : "has no steps. Turn SELECT", K_DIM);
         main_blit();
         return;
     }

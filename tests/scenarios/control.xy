@@ -1,0 +1,95 @@
+# CONTROL (Setup's last row, 2026-12-11): "Y-X" (SELECT the rows / tracks, ALGO along) or "X-Y" (the two swapped,
+# every job: the pages' tracks and bars, SEQ held, HOME held tempo, the SEL lists' rows and values). The FM-1's own
+# setting (as the theme): a project loaded or a new one keeps it
+wait 300
+expect ctrl 0
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+expect page Setup
+tap SEL
+listen
+row CONTROL
+wait 50
+# Y-X: SELECT moves the rows (CONTROL is the last: it stays) and does not change the value; ALGO changes it
+turn SELECT 1
+wait 100
+expect ctrl 0
+turn ALGO 1
+wait 100
+expect ctrl 1
+# X-Y at once: ALGO is the rows now (it stays on the last), SELECT changes the value (back to Y-X, then on again)
+turn ALGO 1
+wait 100
+expect ctrl 1
+turn SELECT -1
+wait 100
+expect ctrl 0
+turn ALGO 1
+wait 100
+expect ctrl 1
+# ALGO up a row (ALL NOTES OFF: SELECT does nothing there), and back down to CONTROL
+turn ALGO -1
+wait 50
+turn SELECT -1
+wait 100
+expect ctrl 1
+turn ALGO 1
+turn SELECT 1
+wait 100
+expect ctrl 1
+tap HOME
+wait 100
+# X-Y on SEQ: ALGO the track, SELECT along (the playhead), SEQ held: ALGO the row, SELECT the bar
+block 2 1 4 1
+block 3 1 4 2
+track 2
+tap SEQ
+expect page Steps
+expect trk 2
+turn SELECT 4
+expect rollpos 5
+expect rollnote 66
+press SEQ
+turn ALGO -2
+release SEQ
+expect trk 2
+expect rollnote 68
+expect page Steps
+turn ALGO 1
+wait 100
+expect trk 3
+turn ALGO -1
+wait 100
+expect trk 2
+# the song: ALGO the track, SELECT the bar
+tap SEQ
+expect page Song
+turn SELECT 3
+expect cursorbar 4
+turn ALGO 1
+expect trk 3
+turn SELECT -3
+expect cursorbar 1
+# HOME held: the tempo is on ALGO now
+expect tempo 120
+press HOME
+turn ALGO 5
+release HOME
+expect tempo 125
+press HOME
+turn SELECT 5
+release HOME
+expect tempo 125
+# kept over a restart (saved with the project, and taken from the FM-1 by every project loaded or new)
+wait 5000
+expect dirty 0
+reboot
+wait 400
+expect ctrl 1

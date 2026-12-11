@@ -4294,6 +4294,13 @@ static void list_change_do(int32_t e)
             proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] & ~MOD_VIEW_OFF : proj.rsv[3] | MOD_VIEW_OFF);
             mark_dirty();
             break;
+        case A_CONTROL:                          /* (from the next turn on; the knob turned now is the one that set it) */
+            if ((d > 0) != ctrl_xy()) {
+                proj.rsv[3] = (uint8_t)(d > 0 ? proj.rsv[3] | CTRL_XY : proj.rsv[3] & ~CTRL_XY);
+                mark_dirty();
+                say(d > 0 ? "CONTROL X-Y" : "CONTROL Y-X", d > 0 ? "SELECT X, ALGO Y" : "SELECT Y, ALGO X");
+            }
+            break;
         case A_CPU:                              /* (saved at once when stopped: the next start reads it, project.c
                                                   * app_cpu_396) */
             if ((d > 0) != ((proj.rsv[3] & CPU_396) != 0)) {
@@ -5341,7 +5348,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_MIDI_CH: case A_CC_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
-    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_GROOVE_AMT:
+    case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_GROOVE_AMT: case A_CONTROL:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
@@ -5594,6 +5601,12 @@ static void input(void)
         if ((ev[i] = plat_enc((int)i)) != 0) {
             ui.btn_used |= btn;
         }
+    if (ctrl_xy()) {                             /* CONTROL X-Y (Setup): the two knobs trade jobs, every one (the lists,
+                                                  * tempo, a page button held ...); a knob keeps its own speed (accel) */
+        const int32_t sw = ev[EN_SELECT];
+        ev[EN_SELECT] = ev[EN_ALGO];
+        ev[EN_ALGO] = sw;
+    }
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     if (ui.ask)
