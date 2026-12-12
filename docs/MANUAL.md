@@ -71,6 +71,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | move along the steps | Turn **ALGORITHM**. Hold **SEQ** and turn it to move a bar. |
 | see other notes | On the piano roll, turn **SELECT**. |
 | select notes | On the piano roll, hold **HOME** and turn **ALGORITHM** and **SELECT** to draw a box. Tap **HOME** on a note to select just that one, anywhere else to drop the box. |
+| select a bar or the pattern | Tap **HOME** twice quickly for the cursor's bar, three times for the whole pattern. |
 | move notes | Put the cursor in the box, hold **HOME** and turn **ALGORITHM** or **SELECT**. For one note: tap **HOME** on it first. |
 | copy and paste notes | Turn **KNOB 3** to C<>P. With the cursor on a note or in the box, turn **KNOB 4** left. Move the cursor and turn it right. |
 | delete notes | Select them with **HOME**, turn **KNOB 3** to DEL and turn **KNOB 4**. |
@@ -112,7 +113,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | **PLAY** | Starts and stops, from where START says (hold **SEQ**, **KNOB 3**). A message says where it started. Twice quickly starts from the top. With **REC** on, it records. |
 | **REC** | A click turns recording on and off. Hold it for the record settings. |
 | **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob clears its recorded moves. |
-| **HOME** | On the piano roll, draws and drags the [selection](#selecting-notes); a tap drops it. Answers "no" to a question and closes a list. |
+| **HOME** | On the piano roll, draws and drags the [selection](#selecting-notes); a tap drops it, two or three quick taps select a bar or the pattern. Answers "no" to a question and closes a list. |
 | **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs. |
 | **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one. Every button comes back to the page you were last on (forgotten at power-off). |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
@@ -210,12 +211,15 @@ Turn **PRESETS** to change the track's sound, or on a drum track its kit.
 
 ### Selecting notes
 
-- Hold **HOME** and turn **ALGORITHM** and **SELECT**: a box is drawn from the cursor. It stays exactly as you drew it when you let go, with or without notes in it. A note is in the box when it starts in it; those show white. To take a whole bar, draw from its first step to its last.
-- With the cursor in the box, hold **HOME** and turn them again to drag the box and its notes. Notes it passes over are left alone. With the cursor outside, this draws a new box instead.
-- Tap **HOME** with the cursor on a note to select that note alone: this box fits the note, follows its length and goes when the note goes. Tap anywhere else, or in a box, to drop it. Changing track or pattern drops it too.
+- Hold **HOME** and turn **ALGORITHM** and **SELECT**: a box is drawn from the cursor. It stays exactly as you drew it when you let go, with or without notes in it. A note is in the box when it starts in it; those show white.
+- Tap **HOME** twice quickly to select the whole of the cursor's bar, every row of it, or three times for the whole pattern. A message says which. A side of the box is left open where it runs on past the screen.
+- With the cursor in the box, hold **HOME** and turn them again to drag the box and its notes. Notes it passes over are left alone. A selected bar or pattern holds every row, so turning **SELECT** moves its notes up or down inside it, until one reaches the top or bottom. With the cursor outside, this draws a new box instead.
+- Tap **HOME** with the cursor on a note to select that note alone: this box fits the note, follows its length and goes when the note goes. A tap anywhere else, or in a box, drops it. Changing track or pattern drops it too.
 - To draw a new box starting inside one, tap **HOME** first: holding it there drags the old one.
 
 Notes that start on the same step share one length and velocity, four at most. A note dragged or pasted onto a step with other notes takes on theirs.
+
+A box holds 512 notes at most to move, copy, rotate or change in length. DEL has no limit.
 
 ### NOTES and FUNC
 
@@ -239,14 +243,14 @@ Notes that start on the same step share one length and velocity, four at most. A
 
 Press **SEL** for the actions.
 
-<img src="img/screen-list.png" width="240" alt="SEL on the piano roll: the pattern's actions, then the bar's" title="The pattern's list">
+<img src="img/screen-list.png" width="240" alt="SEL on the piano roll: the pattern's actions, then its settings" title="The pattern's list">
 
 - **COPY TO EMPTY** copies the pattern into the track's first empty pattern, with its lanes, and switches to it.
 - **COPY PATTERN** copies it, and **PASTE** (pattern, or locks only) puts it where you want. A kit's steps paste only onto a kit.
-- **CLEAR** clears the notes, the knob moves, or both.
-- **ROTATE** moves every step along the pattern, and **SHIFT NOTES** moves every note up or down. Turn **ALGORITHM** for how far, and press **SEL**.
 - **DOUBLE PATTERN** makes the pattern twice as long, playing itself twice.
-- For the bar shown: **COPY BAR**, **PASTE**, **CLEAR BAR**, **DUPLICATE BAR** (into the next bar) and **DELETE BAR** (the pattern gets a bar shorter).
+- **DELETE BAR** takes out the bar named on its row, and the pattern gets a bar shorter.
+
+For the notes of a bar or of the whole pattern, [select them](#selecting-notes) and use NOTES and FUNC, or drag them. A knob's recorded moves are cleared on its own page (hold **SEL** and turn it).
 
 Further down are PATTERN and LENGTH, then QUANT (how far notes recorded live are pulled onto the steps, and their lengths to whole steps), GATE (the length of notes that have none of their own, as a percentage of a step), SHAPE (see below) and SCALE (how long a step is: 1 to 16 sixteenths, or half of one).
 

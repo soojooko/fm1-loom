@@ -2868,9 +2868,20 @@ static void box_turn(int dr, int dc)
         ui.box_lo = (uint8_t)(v < ui.box_av ? v : ui.box_av);
         ui.box_hi = (uint8_t)(v > ui.box_av ? v : ui.box_av);
     } else if (box_live()) {
+        const int tall = ui.box_lo == 1 && ui.box_hi == rows;   /* (every row: up and down the notes move inside
+                                                                * it, the selection stays) */
+        int low = ui.box_lo, high = ui.box_hi;
+        if (tall && box_ndrag) {
+            low = rows, high = 1;
+            for (int i = 0; i < box_ndrag; i++) {
+                const int n = ui.box_lo + box_drag[i].y;
+                low = n < low ? n : low;
+                high = n > high ? n : high;
+            }
+        }
         const int x = clampi(dc, -ui.box_c0, len - 1 - ui.box_end);
-        const int y = clampi(drum ? dr : -dr, 1 - ui.box_lo, rows - ui.box_hi);
-        const int col = roll_at(trk) + x, v = roll_v() + y;
+        const int y = clampi(drum ? dr : -dr, 1 - low, rows - high), by = tall ? 0 : y;   /* (by: the box's) */
+        const int col = roll_at(trk) + x, v = clampi(roll_v() + y, 1, rows);
         if (!x && !y)
             return;
         if (box_ndrag) {
@@ -2882,7 +2893,11 @@ static void box_turn(int dr, int dc)
             for (int i = 0; i < box_ndrag; i++)
                 if (box_drag[i].own)
                     box_take(ui.box_c0 + box_drag[i].x, ui.box_lo + box_drag[i].y);
-            if (box_place(ui.box_c0 + x, ui.box_lo + y)) {
+            for (int i = 0; tall && i < box_ndrag; i++)
+                box_drag[i].y = (uint8_t)(box_drag[i].y + y);
+            if (box_place(ui.box_c0 + x, ui.box_lo + by)) {
+                for (int i = 0; tall && i < box_ndrag; i++)
+                    box_drag[i].y = (uint8_t)(box_drag[i].y - y);
                 box_place(ui.box_c0, ui.box_lo);
                 say_no("BLOCKED", "4 notes on a step");
                 return;
@@ -2892,8 +2907,8 @@ static void box_turn(int dr, int dc)
         ui.box_c0 = (uint8_t)(ui.box_c0 + x);
         ui.box_c1 = (uint8_t)(ui.box_c1 + x);
         ui.box_end = (uint8_t)(ui.box_end + x);
-        ui.box_lo = (uint8_t)(ui.box_lo + y);
-        ui.box_hi = (uint8_t)(ui.box_hi + y);
+        ui.box_lo = (uint8_t)(ui.box_lo + by);
+        ui.box_hi = (uint8_t)(ui.box_hi + by);
         box_cursor(col, v);
     }
 }
@@ -2928,11 +2943,35 @@ static void box_hug(void)
     ui.box_lo = (uint8_t)lo;
     ui.box_hi = (uint8_t)hi;
 }
-/* HOME tapped on the roll: on a note outside the selection, that note selected (the cursor anywhere on it); else the
- * selection dropped */
+/* every row of the cursor's bar, or (all) of the whole pattern, selected (a drawn selection: it keeps its size) */
+static void box_wide(int all)
+{
+    const int trk = sel_trk(), len = tp_len(tpat(trk)), c0 = all ? 0 : roll_at(trk) / 16 * 16;
+    const int c1 = all || c0 + 15 >= len ? len - 1 : c0 + 15;
+    char t[8];
+    ui.box_on = 1;
+    ui.box_fit = 0;
+    ui.box_trk = (uint8_t)trk;
+    ui.box_pat = (uint8_t)cur_pat(trk);
+    ui.box_c0 = (uint8_t)c0;
+    ui.box_c1 = ui.box_end = (uint8_t)c1;
+    ui.box_lo = 1;
+    ui.box_hi = (uint8_t)(is_drum(trk) ? DL_NSOUND : 127);
+    num_s((uint32_t)c0 / 16u + 1u, s_cat(t, "bar "));
+    say("SELECTED", all ? "pattern" : t);        /* (on screen a bar and a longer pattern can look alike) */
+}
+/* HOME tapped on the roll. Taps in a row widen the selection: the first, on a note outside it, that note (the
+ * cursor anywhere on it), else the selection dropped; the second the cursor's bar; the third the pattern */
 static void box_tap(void)
 {
     const int trk = sel_trk();
+    const uint32_t now = plat_ms();
+    ui.tap_n = (uint8_t)(!ui.tap_n || now - ui.tap_t >= HOLD_MS ? 1 : ui.tap_n < 3 ? ui.tap_n + 1 : 3);
+    ui.tap_t = now;
+    if (ui.tap_n > 1 && roll_page() && !mm_on()) {
+        box_wide(ui.tap_n == 3);
+        return;
+    }
     const int v = roll_page() && !mm_on() && !box_in() ? roll_v() : 0;
     const int s = v ? roll_find(trk, v, roll_at(trk)) : -1;
     if (s < 0) {
@@ -2986,7 +3025,7 @@ static void clip_copy(void)
     }
     box_nclip = (uint16_t)n;
     box_clip_drum = (uint8_t)drum;
-    box_clip_w = (uint8_t)clampi(w, 1, 255);
+    box_clip_w = (uint16_t)clampi(w, 1, NSTEP);
     box_clip_h = (uint8_t)(hi - lo + 1);
     box_clip_ax = (uint8_t)clampi(ax, 0, 255);
     box_clip_ay = (uint8_t)(drum ? roll_v() - lo : hi - roll_v());
@@ -3183,7 +3222,7 @@ static int fn_begin(int live)
     ui.fn_c0 = ui.box_c0;
     ui.fn_d = 0;
     if (live == FL_ROT) {                              /* (held still while the run goes: not hugged) */
-        ui.fn_w = (uint8_t)(ui.box_end - ui.box_c0 + 1);
+        ui.fn_w = (uint16_t)(ui.box_end - ui.box_c0 + 1);
         ui.box_c1 = ui.box_end;
     }
     return 1;
@@ -3239,18 +3278,18 @@ static void fn_click(int dir)                          /* a detent of the run */
 }
 static void func_delete(void)                          /* the selection's notes gone (a drawn box stays) */
 {
-    int n;
+    const int trk = sel_trk(), drum = is_drum(trk);
+    int n = 0;
     if (!box_sel())
         return;
-    n = box_collect(box_drag, ui.box_c0, ui.box_c1, ui.box_lo, ui.box_hi);
-    if (n <= 0) {
-        say_no("TOO MANY NOTES", "select fewer");
-        return;
-    }
     undo.valid = 0;
     undo_keep();
-    for (int i = 0; i < n; i++)
-        box_take(ui.box_c0 + box_drag[i].x, ui.box_lo + box_drag[i].y);
+    for (int s = ui.box_c0; s <= ui.box_c1; s++)       /* (not collected first: more than NBOX go too) */
+        for (int v = ui.box_lo; v <= ui.box_hi; v++)
+            if (!step_empty(pat_st(&pats, tpat(trk), s)) && box_has(pat_st(&pats, tpat(trk), s), drum, v)) {
+                box_take(s, v);
+                n++;
+            }
     mark_dirty();
     box_say("DELETED", n);
 }
@@ -4423,15 +4462,6 @@ static void list_change_do(int32_t e)
     case LK_PICK:
         switch (lst.row[lst.sel].id) {
         case A_ENGINE: ui.pick_engine = (uint8_t)eg_step(ui.pick_engine, d); break;
-        case A_CLEAR: ui.pick_clear = (uint8_t)clampi(ui.pick_clear % 3u + d, 0, 2); break;
-        case A_ROTATE: case A_SHIFT: {           /* how far: never 0 (left / down past 1 goes to -1) */
-            int8_t *v = lst.row[lst.sel].id == A_ROTATE ? &ui.pick_rot : &ui.pick_shift;
-            int m = lst.row[lst.sel].id == A_ROTATE ? 16 : 24, n = pick_amount(*v) + d;
-            if (n == 0)
-                n = d;
-            *v = (int8_t)clampi(n, -m, m);
-            break;
-        }
         case A_PASTE: ui.pick_paste = (uint8_t)(d > 0); break;
         case A_SL_START: ui.sl_start = (uint8_t)clampi(ui.sl_start + d, 0, 3); break;
         case A_MOD_KIND: {                       /* the lane picked: its shape, the next (right) or the one before
@@ -4628,23 +4658,6 @@ static void list_change(int32_t e)               /* a SEL list row changed by ha
     list_change_do(e);                            /* (calls knob() for LK_KNOB rows: its own wrapper leaves cc_hand be) */
     cc_hand = was;
 }
-static void act_clear_notes(void)
-{
-    tpat_t *tp = tpat(sel_trk());
-    undo_keep();
-    pat_free(tp);                                  /* (its steps empty: no pages) */
-    for (int k = 0; k < NLANE; k++)                /* (a kit's steps' notes: their tunes, their sounds' velocities) */
-        if (pats.lane[k].used && pats.lane[k].trk == sel_trk() && pats.lane[k].pat == cur_pat(sel_trk()) &&
-            lane_is_note(pats.lane[k].param))
-            lane_clear(pats.lane, k);
-    mark_dirty();
-}
-static void act_clear_locks(void)
-{
-    undo_keep();
-    pattern_clear_locks(pats.lane, sel_trk(), cur_pat(sel_trk()));
-    mark_dirty();
-}
 /* a track's kind for PASTE: the synth tracks share one, a kit, each aux track its own (each reads a step's notes its way) */
 static int pat_kind(int trk) { return is_drum(trk) ? NSEQT : trk < NTRK ? 0 : trk; }
 /* PASTE: the pattern copied, its steps and its lanes (locks, motion, a kit's tunes) over this one's */
@@ -4717,8 +4730,7 @@ static int paste_steps(int trk, int pt, int at, int from, int n, int locks_only)
             *pat_stw(&pats, dst, at + i) = *pat_st(&pats, src, from + i);
     return ok;
 }
-/* PASTE BAR (onto the bar shown, the pattern made long enough), PASTE STEP (onto each step held), PASTE LOCKS ONLY
- * (what was copied, its locks alone: a pattern's all of them) */
+/* PASTE STEP (onto each step held), PASTE LOCKS ONLY (what was copied, its locks alone: a pattern's all of them) */
 static void act_paste(int locks_only)
 {
     int trk = sel_trk(), pt = cur_pat(trk), ok = 1;
@@ -4733,54 +4745,13 @@ static void act_paste(int locks_only)
             if (ui.held >> i & 1u)
                 ok &= paste_steps(trk, pt, step_shown(i), clip_from, 1, locks_only);
         ui.held_used = 1;
-    } else if (clip_kind == CK_BAR) {
-        tpat_t *tp = tpat(trk);
-        ok = paste_steps(trk, pt, ui.bar * 16, clip_from, 16, locks_only);
-        if (!locks_only && tp_len(tp) < (ui.bar + 1) * 16)
-            tp_len_set(tp, ((ui.bar + 1) * 16));
     } else
         ok = paste_steps(trk, pt, 0, 0, NSTEP, 1);
     mark_dirty();
     if (!ok)
         say_no("PASTED, LOCKS FULL", "some locks left out");
     else
-        say("PASTED", locks_only ? "locks" : clip_kind == CK_BAR ? "bar" : "step");
-}
-static void act_rotate(int d)
-{
-    tpat_t *tp = tpat(sel_trk());
-    int trk = sel_trk(), pt = cur_pat(trk), n = tp_len(tp);
-    step_t keep;
-    if (n < 2)
-        return;
-    undo_keep();
-    if (d > 0) {
-        keep = *pat_st(&pats, tp, n - 1);
-        for (int i = n - 1; i > 0; i--)
-            *pat_stw(&pats, tp, i) = *pat_st(&pats, tp, i - 1);
-        *pat_stw(&pats, tp, 0) = keep;
-    } else {
-        keep = *pat_st(&pats, tp, 0);
-        for (int i = 0; i + 1 < n; i++)
-            *pat_stw(&pats, tp, i) = *pat_st(&pats, tp, i + 1);
-        *pat_stw(&pats, tp, n - 1) = keep;
-    }
-    for (int l = 0; l < NLANE; l++)
-        if (pats.lane[l].used && pats.lane[l].trk == trk && pats.lane[l].pat == pt && !lane_is_pool(pats.lane[l].param)) {
-            uint8_t *v = pats.lane[l].val, k;
-            if (d > 0) {
-                k = v[n - 1];
-                for (int i = n - 1; i > 0; i--)
-                    v[i] = v[i - 1];
-                v[0] = k;
-            } else {
-                k = v[0];
-                for (int i = 0; i + 1 < n; i++)
-                    v[i] = v[i + 1];
-                v[n - 1] = k;
-            }
-        }
-    mark_dirty();
+        say("PASTED", locks_only ? "locks" : "step");
 }
 /* COPY TO EMPTY: the pattern shown, with its locks, motion and loop, into the track's first empty pattern, which the
  * scene then plays (at the next bar while playing, as KNOB 1's pick): a variation to edit, the original kept. The
@@ -4889,23 +4860,6 @@ static void act_paste_key(void)
     engine_set_all(trk);
     mark_dirty();
     say("PASTED", DL_SOUND_NAME[sk]);
-}
-static void act_dup_bar(void)
-{
-    tpat_t *tp = tpat(sel_trk());
-    int b = ui.bar;
-    if (b >= NSTEP / 16 - 1) {
-        say_no("NO ROOM", "16 bars at most");
-        return;
-    }
-    undo_keep();
-    for (int i = 0; i < 16; i++)
-        *pat_stw(&pats, tp, (b + 1) * 16 + i) = *pat_st(&pats, tp, b * 16 + i);
-    if (tp_len(tp) < (b + 2) * 16)
-        tp_len_set(tp, ((b + 2) * 16));
-    ui.bar = (uint8_t)(b + 1);
-    mark_dirty();
-    say("DUPLICATED", "bar");
 }
 /* DELETE BAR: the bar shown taken out, the steps after it (and their locks) moved up a bar, the pattern a bar shorter;
  * from its end, its middle or its start; the last bar left is cleared instead (the user, 2026-12-04) */
@@ -5516,54 +5470,23 @@ static void action_run(int a)
         ui.page = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
         ui.touched = -1;
         break;
-    case A_CLEAR_NOTES:
-        act_clear_notes();
-        say("CLEARED", "notes");
-        break;
-    case A_CLEAR_LOCKS: act_clear_locks(); say("CLEARED", "locks"); break;
-    case A_CLEAR_BOTH: act_clear_notes(); act_clear_locks(); say("CLEARED", "notes and locks"); break;
-    case A_COPY_PAT: case A_COPY_BAR: case A_COPY_STEP:
+    case A_COPY_PAT: case A_COPY_STEP:
         clip_trk = (uint8_t)sel_trk();
         clip_pat = (uint8_t)cur_pat(sel_trk());
-        clip_kind = a == A_COPY_PAT ? CK_PAT : a == A_COPY_BAR ? CK_BAR : CK_STEP;
-        clip_from = (uint8_t)(a == A_COPY_BAR ? ui.bar * 16 : a == A_COPY_STEP ? step_shown(ui.held_first) : 0);
+        clip_kind = a == A_COPY_PAT ? CK_PAT : CK_STEP;
+        clip_from = (uint8_t)(a == A_COPY_STEP ? step_shown(ui.held_first) : 0);
         clip_ok = 1;
         ui.held_used = 1;
-        say("COPIED", a == A_COPY_PAT ? "pattern" : a == A_COPY_BAR ? "bar" : "step");
+        say("COPIED", a == A_COPY_PAT ? "pattern" : "step");
         break;
     case A_PASTE_PAT: act_paste_pat(); break;
     case A_SL_ADD: case A_SL_REMOVE: sl_edit(a == A_SL_ADD ? CE_ADD : CE_REMOVE, 0); break;
     case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
-    case A_PASTE_BAR: case A_PASTE_STEP: case A_PASTE_LOCKS: act_paste(a == A_PASTE_LOCKS); break;
-    case A_ROT_FWD: act_rotate(1); say("ROTATED", "forward"); break;
-    case A_CLEAR:
-        action_run(ui.pick_clear % 3u == 0 ? A_CLEAR_NOTES : ui.pick_clear % 3u == 1 ? A_CLEAR_LOCKS : A_CLEAR_BOTH);
-        return;
-    case A_ROTATE: {                             /* (its steps one undo) */
-        int r = pick_amount(ui.pick_rot);
-        char t[12];
-        undo_pat(sel_trk(), cur_pat(sel_trk()), 0);
-        for (int i = 0; i < (r < 0 ? -r : r); i++)
-            act_rotate(r < 0 ? -1 : 1);
-        num_s((uint32_t)(r < 0 ? -r : r), s_cat(t, r < 0 ? "left " : "right "));
-        say("ROTATED", t);
-        break;
-    }
-    case A_SHIFT: {
-        int v = pick_amount(ui.pick_shift);
-        char t[12];
-        if (pattern_shift(sel_trk(), v, 0)) {
-            num_s((uint32_t)(v < 0 ? -v : v), s_cat(t, v < 0 ? "-" : "+"));
-            say("SHIFTED", t);
-        }
-        break;
-    }
+    case A_PASTE_STEP: case A_PASTE_LOCKS: act_paste(a == A_PASTE_LOCKS); break;
     case A_PASTE:
         if (ui.pick_paste & 1u)
             act_paste(1);
-        else if (clip_kind == CK_BAR)
-            act_paste(0);
         else
             act_paste_pat();
         break;
@@ -5576,9 +5499,6 @@ static void action_run(int a)
         say("COPIED", DL_SOUND_NAME[key_clip_k]);
         break;
     case A_PASTE_KEY: act_paste_key(); break;
-    case A_CLEAR_BAR: act_clear_bar(); break;
-    case A_ROT_BACK: act_rotate(-1); say("ROTATED", "back"); break;
-    case A_DUP_BAR: act_dup_bar(); break;
     case A_DEL_BAR: act_del_bar(); break;
     case A_DOUBLE: act_double(); break;
     case A_ENGINE: {                             /* another engine: its first sound */
@@ -5872,7 +5792,10 @@ static void input(void)
     for (i = 0; i < NE; i++)
         if ((ev[i] = plat_enc((int)i)) != 0) {
             ui.btn_used |= btn;
+            ui.tap_n = 0;                        /* (HOME's taps in a row: nothing between them) */
         }
+    if (keys || (btn & ~(1u << B_HOME)))
+        ui.tap_n = 0;
     if (ctrl_xy()) {                             /* CONTROL X-Y (Setup): the two knobs trade jobs, every one (the lists,
                                                   * tempo, a page button held ...); a knob keeps its own speed (accel) */
         const int32_t sw = ev[EN_SELECT];

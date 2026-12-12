@@ -2,14 +2,13 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (end of the 2026-12-12 session; read this first, it overrides older notes below)
+## Where things stand (end of the 2026-12-12 sessions; read this first, it overrides older notes below)
 
-- **Version 0.42 is packaged** (identity FM-1_10004200, build id 4C8ED7E7; installer `app/build/site`, way back `app/build/site-0.41`; older ones kept down to `site-0.34`). The user flashed and tested the builds up to 0.41 ("working quite well"); 0.42 has not been reported flashed. **Next version: 0.43** (copy `app/build/site` to `app/build/site-0.42` first).
-- **Git: 0.35 to 0.42 are committed on `mod-row` and pushed to `origin`** (2026-12-12, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
-- Sizes on 0.42: image 550,104 of 597,948 B (47,844 B free); RAM free 26,048 B of which 1,656 must stay. All tests passed (158 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.43 is packaged** (identity FM-1_10004300, build id 1E44CC20; installer `app/build/site`, way back `app/build/site-0.42`; older ones kept down to `site-0.34`). The user flashed 0.43 and said "works well" (2026-12-12). **Next version: 0.44** (copy `app/build/site` to `app/build/site-0.43` first).
+- **Git: 0.35 to 0.43 are committed on `mod-row` and pushed to `origin`** (2026-12-12, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
+- Sizes on 0.43: image 548,428 of 597,948 B (49,520 B free); RAM free 26,048 B of which 1,656 must stay. All tests passed (3 skipped: no node / emcc), update-path tests on the package too.
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format.
 - **Open items (none asked for yet; do not start or guess which comes first):**
-  - The piano roll's SEL list: left for the user to go through later. Its bar operations, ROTATE and SHIFT NOTES may now overlap the selection tools.
   - SEL lists not yet gone through: EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. (HOME's list is gone with its page.)
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
   - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
@@ -23,7 +22,7 @@ Notes for Claude about this project and its owner. Read this first in every sess
 The user says "SELECT" / "ALGO" for the knobs as they use them, with CONTROL X-Y; the code works by role (Y-X names), and the swap is made after the encoders are read.
 
 - **Cursor:** on Steps the plain track / row knob moves the ROWS, SEQ held changes TRACKS; the other moves steps (SEQ held: a bar).
-- **HOME has no page**; it is the selection button. Held with the cursor's knobs: draws a box from the cursor (held with the cursor already in a box: drags the box and its notes, passed-over notes untouched). **A drawn box keeps the size drawn, even empty**, until a HOME tap or a track / pattern change. A tap on a note (outside a box) selects that note; this box fits it and follows it (`ui.box_fit`). A note is in a box when it STARTS in it.
+- **HOME has no page**; it is the selection button (0.43: two or three quick taps select a bar or the pattern, see below). Held with the cursor's knobs: draws a box from the cursor (held with the cursor already in a box: drags the box and its notes, passed-over notes untouched). **A drawn box keeps the size drawn, even empty**, until a HOME tap or a track / pattern change. A tap on a note (outside a box) selects that note; this box fits it and follows it (`ui.box_fit`). A note is in a box when it STARTS in it.
 - HOME's old jobs: undo / redo SEL + REC / PLAY, tempo SEL + SELECT; knob reset and RANDOMIZE SOUNDS are gone; HOME still answers "no" and closes a list. One hold time for all buttons: 400 ms (`HOLD_MS`).
 - **Knobs:** 1 MOD, 2 empty, **3 NOTES** (LEN, C<>P, ROT, DEL), **4 FUNC**, labelled by what a turn does. SEQ held: PATTERN, LENGTH (of the pattern), START, LOOP.
 - **What FUNC works on:** the box when the cursor is in it and it holds notes (`box_sel`), else the note under the cursor. ROT and DEL only a box ("-" without).
@@ -36,6 +35,13 @@ The user says "SELECT" / "ALGO" for the knobs as they use them, with CONTROL X-Y
 - A key writes or removes a note on the stopped roll **only with REC on**.
 - **How:** `ui.box_*`, `ui.fn*`; `box_live / box_in / box_sel`, `func_knob`, `func_len`, `seq_knobs`, `draw_roll`, `roll_ghost`, the clipboard (`box_clip*`) in `app/pages.c`; `box_turn`, `box_tap`, `box_hug`, `box_collect / take / put / place`, `clip_copy / paste`, `func_turn`, `fn_*`, `func_delete` in `app/ui.c` (`box_drag` holds a drag's or a run's originals). Tests: `homesel.xy` (selection), `funcknob.xy` (NOTES and FUNC).
 - **In test scripts:** a big `turn` of the cursor knobs accelerates, so reach step 1 with `press SEQ` / `turn ALGO -4` / `release SEQ`; `tapkey k` is note 53 + k; `notes T PAT S LEN VEL N..` takes LEN in steps (length code 4 a step); `expect slen T S CODE`.
+
+## 0.43: HOME taps, and the Steps list cut down (the user, 2026-12-12)
+
+- **The user's design:** a double tap of HOME selects the cursor's bar, a triple tap the whole pattern, so those rows can leave SEL; DELETE BAR stays.
+- **Claude's choices (told to the user):** the taps work wherever the cursor is (note, then bar, then pattern), each within 400 ms of the last (`HOLD_MS`), nothing between (`ui.tap_n`, `ui.tap_t`; `box_tap`, `box_wide` in `app/ui.c`); a toast "SELECTED bar 1 / pattern"; a bar or pattern box holds every row (1..127, a kit 1..11), and a drag up or down of an every-row box moves the notes inside it (`box_turn`, `tall`); a box's side edge is not drawn where it runs on past the screen; DELETE BAR names its bar on the row (the list is now too short for the section heads); DEL is not limited to NBOX (512), the other jobs are.
+- **Steps list now:** COPY TO EMPTY, COPY PATTERN, PASTE (when a pattern is copied), DOUBLE PATTERN, DELETE BAR, then the settings. Gone: CLEAR (notes / locks / both), ROTATE, SHIFT NOTES, COPY BAR, PASTE bar, CLEAR BAR, DUPLICATE BAR (actions and `act_clear_notes / locks / rotate / dup_bar`; `CK_BAR`). Knob moves are cleared by SEL + the knob on its page (no per-bar way any more, and a bar copy no longer carries them).
+- `ui.fn_w` and `box_clip_w` are 16-bit (a whole 16-bar pattern is 256 columns). Tests: `hometaps.xy`; `copyempty`, `edits`, `undotip` converted; cutsweep now drops the undo stage before each action (its first action changes nothing and was undoing an earlier line). `docs/img/screen-list.png` redone.
 
 ## To build, test and package (the routine used this session)
 

@@ -1,0 +1,190 @@
+# HOME tapped in a row on the piano roll (2026-12-12): twice selects the cursor's bar (every row), three times the whole
+# pattern. Up and down, a drag of one moves the notes inside it; NOTES / FUNC work on it
+wait 300
+expect page Steps
+track 3
+pat 3 1 32
+notes 3 1 1 1 100 45
+notes 3 1 5 1 100 48
+notes 3 1 17 1 100 50
+notes 3 1 32 1 100 60
+wait 60
+# (the cursor on step 3, a row with nothing)
+turn ALGO 2
+expect rollpos 3
+expect rollnote 66
+# NOTES to DEL; two quick taps: bar 1
+turn K3 3
+listen
+tap HOME
+tap HOME
+said SELECTED bar 1
+wait 200
+shot bar.png
+turn K4 1
+expect note 3 1 1 0
+expect note 3 1 5 0
+expect note 3 1 17 50
+expect note 3 1 32 60
+press SEL
+tap REC
+release SEL
+expect note 3 1 1 45
+expect note 3 1 5 48
+wait 500
+# three: the whole pattern (the first tap drops the box that was there)
+listen
+tap HOME
+tap HOME
+tap HOME
+said SELECTED pattern
+wait 200
+shot pattern.png
+turn K4 1
+expect note 3 1 1 0
+expect note 3 1 17 0
+expect note 3 1 32 0
+press SEL
+tap REC
+release SEL
+expect note 3 1 1 45
+expect note 3 1 32 60
+wait 500
+# slow taps select nothing
+tap HOME
+wait 500
+tap HOME
+wait 500
+turn K4 1
+expect note 3 1 1 45
+# nor two with a turn between them
+tap HOME
+turn ALGO 1
+tap HOME
+turn K4 1
+expect note 3 1 1 45
+expect rollpos 4
+wait 500
+# the bar's notes up two semitones, the rows staying selected: bar 2's stay
+tap HOME
+tap HOME
+press HOME
+turn SELECT -2
+release HOME
+expect note 3 1 1 47
+expect note 3 1 5 50
+expect note 3 1 17 50
+expect note 3 1 32 60
+expect rollnote 68
+# and down again, one drag after another; one undo each
+press HOME
+turn SELECT 1
+turn SELECT 1
+release HOME
+expect note 3 1 1 45
+expect note 3 1 5 48
+# the whole pattern up three
+wait 500
+tap HOME
+tap HOME
+tap HOME
+press HOME
+turn SELECT -3
+release HOME
+expect note 3 1 1 48
+expect note 3 1 17 53
+expect note 3 1 32 63
+press SEL
+tap REC
+release SEL
+expect note 3 1 1 45
+expect note 3 1 17 50
+expect note 3 1 32 60
+# a bar's notes stop at the top row
+wait 500
+notes 3 1 9 1 100 126
+wait 60
+tap HOME
+tap HOME
+press HOME
+turn SELECT -5
+release HOME
+expect note 3 1 9 127
+expect note 3 1 1 46
+press HOME
+turn SELECT 1
+release HOME
+expect note 3 1 9 126
+expect note 3 1 1 45
+# ROTATE the whole pattern a step: the last note round to the start
+wait 500
+turn K3 -1
+tap HOME
+tap HOME
+tap HOME
+turn K4 1
+expect note 3 1 2 45
+expect note 3 1 18 50
+expect note 3 1 1 60
+turn K4 -1
+expect note 3 1 1 45
+expect note 3 1 32 60
+# a bar copied, and pasted a bar on (SEQ held: a bar), the cursor's place kept
+wait 500
+turn K3 -1
+tap HOME
+tap HOME
+turn K4 -1
+press SEQ
+turn ALGO 1
+release SEQ
+# (added to what is there: step 17 keeps its 50 first)
+turn K4 1
+expect note 3 1 17 50
+expect note 3 1 21 48
+expect note 3 1 25 126
+# a tap on a note selects it; the second takes its bar
+wait 500
+press SEQ
+turn ALGO -2
+release SEQ
+expect rollpos 1
+turn K3 2
+tap HOME
+tap HOME
+turn K4 1
+expect note 3 1 1 0
+expect note 3 1 5 0
+expect note 3 1 9 0
+expect note 3 1 17 50
+# a 16 bar pattern rotates whole (256 columns)
+wait 500
+track 4
+pat 4 1 256
+notes 4 1 1 1 100 50
+notes 4 1 256 1 100 57
+wait 60
+turn K3 -1
+tap HOME
+tap HOME
+tap HOME
+turn K4 1
+expect note 4 1 1 57
+expect note 4 1 2 50
+# a kit: every sound of the bar, then of the pattern
+wait 500
+track 1
+pat 1 1 32
+hits 1 1 1 x.......x.......
+hits 1 1 2 x...............
+wait 60
+turn K3 1
+tap HOME
+tap HOME
+turn K4 1
+expect note 1 1 1 0
+expect note 1 1 9 0
+# SEL on Steps: the pattern's rows, DELETE BAR
+tap SEL
+wait 200
+shot list.png

@@ -1,6 +1,6 @@
 # the Steps list (2026-10-26): COPY TO EMPTY (the pattern with its locks into the track's first empty pattern, which
-# the track then plays; the one it was copied from keeps the original), CLEAR BAR (undone), CLEAR's choices, ROTATE
-# leaving the list up, each list opening on the row used last; the theme the FM-1's, kept when a project loads
+# the track then plays; the one it was copied from keeps the original), DELETE BAR (undone), each list
+# opening on the row used last; the theme the FM-1's, kept when a project loads
 # (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
 grid 1
 wait 300
@@ -29,77 +29,29 @@ expect lane 2 2 e1 1
 tap SEL
 wait 200
 tap HOME
-# CLEAR BAR on the copy's bar 2: its note goes, bar 1 stays, the original keeps both; undone
+# DELETE BAR on the copy's bar 2: it goes, bar 1 stays, the original keeps both; undone
 tap OCT+
 tap SEL
-row CLEAR BAR
+row DELETE BAR
 wait 200
 tap SEL
 wait 50
-expect note 2 2 17 0
+expect listopen 0
+expect plen2 16
 expect note 2 2 1 60
 expect note 2 1 17 64
 press SEL
 tap REC
 release SEL
+expect plen2 32
 expect note 2 2 17 64
-tap OCT-
-# opens on CLEAR BAR again
-tap SEL
-wait 200
-# ROTATE: R1 to start with; the list closes, and opens on ROTATE again
-row ROTATE
-tap SEL
-wait 50
-expect listopen 0
-expect note 2 2 2 60
+# opens on DELETE BAR again
+tap OCT+
 tap SEL
 wait 200
 tap SEL
 wait 50
-expect note 2 2 3 60
-# how far: ALGORITHM sets it (never 0), L2 moves two steps left
-tap SEL
-turn ALGO -2
-wait 200
-tap SEL
-wait 50
-expect note 2 2 1 60
-# SHIFT NOTES: +4 semitones, again (+8), then down 12; each its own undo
-tap SEL
-row SHIFT NOTES
-turn ALGO 3
-wait 200
-tap SEL
-wait 50
-expect listopen 0
-expect note 2 2 1 64
-tap SEL
-tap SEL
-wait 50
-expect note 2 2 1 68
-tap SEL
-turn ALGO -15
-wait 200
-tap SEL
-wait 50
-expect note 2 2 1 56
-expect note 2 2 17 60
-press SEL
-tap REC
-release SEL
-expect note 2 2 1 68
-tap SEL
-# CLEAR, its choice "locks": the notes stay
-row CLEAR
-turn ALGO -2
-turn ALGO 1
-wait 200
-tap SEL
-wait 50
-expect listopen 0
-expect lane 2 2 e1 0
-expect note 2 2 1 68
+expect plen2 16
 # the FM-1's settings (the theme, Setup's list: NOTES here): set on Setup's list, kept when project 1 loads (and over
 # a restart: the load writes them into the slot), and by a new project
 projsave 1

@@ -793,7 +793,7 @@ static void cuts_sweep(void)
                 skip |= NOT[k] == a;
             if (skip)
                 continue;
-            clip_ok = 1, clip_trk = (uint8_t)trk, clip_pat = (uint8_t)((pt + 1) % NPATT), clip_kind = (uint8_t)(a % 3), clip_from = 2;
+            clip_ok = 1, clip_trk = (uint8_t)trk, clip_pat = (uint8_t)((pt + 1) % NPATT), clip_kind = (uint8_t)(a % 2), clip_from = 2;
             for (int p = 2; p < NPATT && is_seqt(trk); p++) {   /* (the others empty: COPY TO EMPTY's) */
                 pattern_init(&pats.pat[trk][(pt + p) % NPATT]);
                 pattern_clear_locks(pats.lane, trk, (pt + p) % NPATT);
@@ -808,6 +808,8 @@ static void cuts_sweep(void)
                 }
                 ui.held = lap ? 4u : 0u;
             }
+            undo.valid = 0;                          /* (the undo below is this action's own, or nothing: not an
+                                                      * earlier script line's) */
             action_run(a);
             run_ms(2);
             if (!cuts_kept(c, ACTION_NAME[a], a))

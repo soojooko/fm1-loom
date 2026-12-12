@@ -273,10 +273,7 @@ static struct {
     uint8_t pick_engine, pick_slot, pick_save;   /* (pick_save: SAVE TO's slot) */
     uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user) and SAVE KIT */
     uint8_t pick_bt;                                 /* Bluetooth audio's FORGET: the remembered device */
-    uint8_t pick_clear, pick_paste;
-    int8_t pick_shift, pick_rot;                     /* SHIFT NOTES' semitones (-24..24) and ROTATE's steps (-16 left ..
-                                                      * 16 right), never 0 (0: the first's, 1) */        /* Steps' CLEAR (notes, locks, both), ROTATE (forward, back),
-                                                      * PASTE (the copy, its locks only): kept from list to list */
+    uint8_t pick_paste;
     uint8_t song_bar, song_first, song_kept;         /* the song screen: the cursor's bar, the first shown, and as it
                                                       * was when PLAY was pressed */
     uint8_t last_roll;                               /* SEQ's page last shown: 1 the pattern editor, 0 the song */
@@ -329,45 +326,46 @@ static struct {
     /* the roll's NOTES (KNOB 3) and FUNC (KNOB 4): fn what FUNC does; fn_live a run of LENGTH or ROTATE turns (FL_*),
      * on fn_trk's pattern fn_pat, fn_d clicks from how the notes were, fn_box: the selection's, fn_w: the columns a
      * rotation wraps in; fn_mute: FUNC ignored till it rests (after ADD, DELETE); paste_t: just pasted */
-    uint8_t fn, fn_live, fn_trk, fn_pat, fn_box, fn_w, fn_mute, pasted;
+    uint8_t fn, fn_live, fn_trk, fn_pat, fn_box, fn_mute, pasted;
+    uint16_t fn_w;                                   /* (256 in a whole pattern of 16 bars) */
     int16_t fn_d;
+    uint8_t tap_n;               /* HOME taps in a row (1..3; 0: none): each widens the selection */
+    uint32_t tap_t;              /* the last one's time */
     uint32_t fn_t, paste_t;
 } ui;
 
 /* SEL: the screen as a list: the page's knobs, then its actions */
 enum { LK_KNOB, LK_MORE, LK_ACTION, LK_PICK, LK_NOTE, LK_HEAD };   /* LK_NOTE: a line that says what to do; LK_HEAD:
                                                                     * a section's name (neither ever picked) */
-enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_ROT_FWD, A_ROT_BACK, A_DUP_BAR,
+enum { A_COPY_PAT, A_PASTE_PAT,
        A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_AT_END, A_CLEAR_SONG,
        A_NEW_PROJ, A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
        A_PLAYMODE, A_FTYPE, A_FX_HP, A_FX_LP, A_FX_SEND, A_THEME, A_PUMP_BY, A_PUMP_REL,
-       A_PUMP_ACC, A_LEVEL, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT, A_COPY_BAR,
-       A_COPY_STEP, A_PASTE_BAR, A_PASTE_STEP, A_PASTE_LOCKS, A_DOUBLE, A_CLEAR_STEP_LOCKS, A_CC_OUT, A_GROOVE_TYPE,
+       A_PUMP_ACC, A_LEVEL, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT,
+       A_COPY_STEP, A_PASTE_STEP, A_PASTE_LOCKS, A_DOUBLE, A_CLEAR_STEP_LOCKS, A_CC_OUT, A_GROOVE_TYPE,
        A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
-       A_BT_FORGET, A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
+       A_BT_FORGET, A_BT_DISCONNECT, A_PASTE, A_COPY_EMPTY,
        A_COPY_SOUND, A_PASTE_SOUND, A_COPY_KEY, A_PASTE_KEY, A_KIT_FILTER,
-       A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
+       A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
        A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_KIND, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, A_GROOVE_AMT, A_CONTROL, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
-    "CLEAR NOTES", "CLEAR LOCKS", "CLEAR NOTES AND LOCKS", "COPY PATTERN", "PASTE PATTERN", "ROTATE FORWARD",
-    "ROTATE BACK", "DUPLICATE BAR", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND",
+    "COPY PATTERN", "PASTE PATTERN", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND",
     "AT END", "CLEAR SONG", "NEW PROJECT", "USB AUDIO",
     "ALL NOTES OFF", "EFFECT", "REMOVE", "PLAY MODE", "FILTER TYPE", "HIGH-PASS", "LOW-PASS",
     "SEND TO FX II", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
-    "RANDOMIZE SOUNDS", "MIDI OUT", "COPY BAR", "COPY STEP", "PASTE BAR", "PASTE STEP",
+    "RANDOMIZE SOUNDS", "MIDI OUT", "COPY STEP", "PASTE STEP",
     "PASTE LOCKS ONLY", "DOUBLE PATTERN", "CLEAR LOCKS", "CC OUT", "GROOVE TYPE", "KIT", "SAVE KIT", "KNOB CC",
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
-    "CLEAR", "ROTATE", "PASTE", "COPY TO EMPTY", "CLEAR BAR", "COPY SOUND", "PASTE SOUND", "COPY DRUM", "PASTE DRUM",
-    "KIT FILTER", "SHIFT NOTES", "LARGE TYPE", "CC IN",
+    "PASTE", "COPY TO EMPTY", "COPY SOUND", "PASTE SOUND", "COPY DRUM", "PASTE DRUM",
+    "KIT FILTER", "LARGE TYPE", "CC IN",
     "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "REMOVE LANE", "CLEAR LANE", "SHAPE", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT", "CONTROL"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
-static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
 static int pick_sets(int a)
 {
@@ -418,9 +416,9 @@ static struct {
         struct { song_t song; } a;
     } u;
 } undo LOOM_CR;
-enum { CK_PAT, CK_BAR, CK_STEP };
-static uint8_t clip_ok, clip_trk, clip_pat, clip_kind, clip_from;   /* COPY PATTERN / BAR / STEP: which (CK_*: the
-                                                 * bar's or the step's first step), read at PASTE (no copy kept: the
+enum { CK_PAT, CK_STEP };
+static uint8_t clip_ok, clip_trk, clip_pat, clip_kind, clip_from;   /* COPY PATTERN / STEP: which (CK_*: the
+                                                 * step copied), read at PASTE (no copy kept: the
                                                  * pool is short) */
 static uint8_t snd_clip, key_clip, key_clip_k;   /* COPY SOUND (the track + 1), COPY DRUM (the kit track + 1, its key):
                                                  * read at PASTE, as above */
@@ -854,7 +852,8 @@ typedef struct {
 } bnote_t;
 static bnote_t box_clip[NBOX];                       /* the clipboard: its notes, */
 static uint16_t box_nclip;                           /* how many (0: nothing copied), */
-static uint8_t box_clip_drum, box_clip_w, box_clip_h;   /* a kit's?, its steps and rows as copied, */
+static uint8_t box_clip_drum, box_clip_h;            /* a kit's?, its rows as copied, */
+static uint16_t box_clip_w;                          /* its steps, */
 static uint8_t box_clip_ax, box_clip_ay;             /* the cursor in it then (steps from the left, rows from the top): */
                                                      /* a paste puts that spot on the cursor */
 static uint8_t box_clip_gen;                         /* (changed: the paste preview drawn anew) */
@@ -3195,7 +3194,6 @@ static void list_page_section(int p)              /* a page's knobs under its na
     if (lst.n == n + 1)
         lst.n = (uint8_t)n;
 }
-static int pick_amount(int v) { return v ? v : 1; }   /* SHIFT NOTES', ROTATE's amount (never 0) */
 static void list_slot_row(const uint8_t *par, int pr, char *nm, char *vt, int act);
 static const uint8_t ME_ROW[3] = {ME_TGT, ME_S, ME_LOOP};   /* a mod envelope's SEL rows (A_ME_TGT1 ..: three each) */
 static void list_menv(int e)                     /* mod envelope e's rows: TARGET, SUSTAIN, LOOP */
@@ -3223,10 +3221,11 @@ static void list_mod(void)
     list_head("pattern");
     list_add(ACTION_NAME[A_SCALE], TS_NAME[pats.mod[mod_pat_now()].scale % NTS], LK_PICK, A_SCALE);
 }
-/* Steps and Bar: the pattern's actions, then the bar's */
+/* Steps: the pattern's actions, then DELETE BAR. A bar's or the pattern's notes are cleared, copied, turned and
+ * moved on the grid (HOME tapped twice or three times selects them; NOTES and FUNC) */
 static void list_steps(int trk)
 {
-    static char empty_t[16], bar_t[8], rot_t[8], sh_t[8];
+    static char empty_t[16], bar_t[8];
     int to = pat_first_empty(trk), paste = clip_ok && clip_kind != CK_STEP;   /* (a step pastes onto steps held) */
     list_head("pattern");
     if (to >= 0)
@@ -3237,26 +3236,9 @@ static void list_steps(int trk)
     list_add(ACTION_NAME[A_COPY_PAT], 0, LK_ACTION, A_COPY_PAT);
     if (paste && clip_kind == CK_PAT)
         list_add(ACTION_NAME[A_PASTE], ui.pick_paste & 1u ? "locks only" : "pattern", LK_PICK, A_PASTE);
-    list_add(ACTION_NAME[A_CLEAR], CLEAR_WHAT[ui.pick_clear % 3u], LK_PICK, A_CLEAR);
-    {
-        int r = pick_amount(ui.pick_rot);
-        num_s((uint32_t)(r < 0 ? -r : r), s_cat(rot_t, r < 0 ? "L" : "R"));
-        list_add(ACTION_NAME[A_ROTATE], rot_t, LK_PICK, A_ROTATE);
-    }
-    if (!is_drum(trk)) {                             /* (a kit's notes are its sounds) */
-        int v = pick_amount(ui.pick_shift);
-        num_s((uint32_t)(v < 0 ? -v : v), s_cat(sh_t, v < 0 ? "-" : "+"));
-        list_add(ACTION_NAME[A_SHIFT], sh_t, LK_PICK, A_SHIFT);
-    }
     list_add(ACTION_NAME[A_DOUBLE], 0, LK_ACTION, A_DOUBLE);
     num_s((uint32_t)ui.bar + 1u, s_cat(bar_t, "bar "));
-    list_head(bar_t);
-    list_add(ACTION_NAME[A_COPY_BAR], 0, LK_ACTION, A_COPY_BAR);
-    if (paste && clip_kind == CK_BAR)
-        list_add(ACTION_NAME[A_PASTE], ui.pick_paste & 1u ? "locks only" : "bar", LK_PICK, A_PASTE);
-    list_add(ACTION_NAME[A_CLEAR_BAR], 0, LK_ACTION, A_CLEAR_BAR);
-    list_add(ACTION_NAME[A_DUP_BAR], 0, LK_ACTION, A_DUP_BAR);
-    list_add(ACTION_NAME[A_DEL_BAR], 0, LK_ACTION, A_DEL_BAR);
+    list_add(ACTION_NAME[A_DEL_BAR], bar_t, LK_ACTION, A_DEL_BAR);   /* (the bar shown, named on the row) */
 }
 /* the project's tempo (the song's list and Setup's) */
 static void list_tempo(void)
@@ -4450,8 +4432,10 @@ static void draw_roll(void)
             }
             cv_rect(x, y, w, 2, K_TEXT);
             cv_rect(x, y + hh - 2, w, 2, K_TEXT);
-            cv_rect(x, y, 2, hh, K_TEXT);
-            cv_rect(x + w - 2, y, 2, hh, K_TEXT);
+            if (ui.box_c0 >= first)                  /* (no side where it runs on past the screen) */
+                cv_rect(x, y, 2, hh, K_TEXT);
+            if (ui.box_end < first + 16)
+                cv_rect(x + w - 2, y, 2, hh, K_TEXT);
         }
     }
     for (int c = 0; c < 2; c++) {                    /* the playhead's column (stopped: the cursor's); playing, the
