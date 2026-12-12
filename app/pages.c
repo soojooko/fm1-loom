@@ -307,10 +307,6 @@ static struct {
     uint8_t learn_said;                              /* SEQ held: LEARN_MSG shown for this hold */
     uint16_t val_gone;                               /* a value turned off past its lowest: lane and step (val_key):
                                                       * a click up there puts the lowest back (0: none) */
-    uint8_t mod_learn;                               /* LEARN armed: the next knob turned by hand is a new lane's
-                                                      * target (1), the lane picked's new one (2) */
-    uint8_t mpick_t, mpick_p, mpick_k;               /* its SEL list's ADD LANE: the track (T1-T8, FX I, FX II, the
-                                                      * master), its page (of mod_pages), its knob */
     uint8_t last_pg[8];                              /* each page button's page last on screen (PAGE_BTN's first 8; SEQ's
                                                       * may be Lanes): pressed from elsewhere it opens that one (0: none) */
     uint8_t roll_trk;                                /* the piano roll's track when last on screen */
@@ -333,7 +329,7 @@ enum { LK_KNOB, LK_MORE, LK_ACTION, LK_PICK, LK_NOTE, LK_HEAD };   /* LK_NOTE: a
                                                                     * a section's name (neither ever picked) */
 enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_ROT_FWD, A_ROT_BACK, A_DUP_BAR,
        A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_AT_END, A_CLEAR_SONG,
-       A_PLAY_SONG, A_NEW_PROJ, A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
+       A_NEW_PROJ, A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
        A_PLAYMODE, A_FTYPE, A_FX_HP, A_FX_LP, A_FX_SEND, A_THEME, A_PUMP_BY, A_PUMP_REL,
        A_PUMP_ACC, A_LEVEL, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT, A_COPY_BAR,
        A_COPY_STEP, A_PASTE_BAR, A_PASTE_STEP, A_PASTE_LOCKS, A_DOUBLE, A_CLEAR_STEP_LOCKS, A_CC_OUT, A_GROOVE_TYPE,
@@ -341,8 +337,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_BT_FORGET, A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
        A_COPY_SOUND, A_PASTE_SOUND, A_COPY_KEY, A_PASTE_KEY, A_KIT_FILTER,
        A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
-       A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
-       A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
+       A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_KIND, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, A_GROOVE_AMT, A_CONTROL, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
                                                      * set as A_SLOT_X* are) */   /* (A_SLOT_X*: a slot page's
@@ -350,7 +345,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
 static const char *const ACTION_NAME[NACTIONS] = {
     "CLEAR NOTES", "CLEAR LOCKS", "CLEAR NOTES AND LOCKS", "COPY PATTERN", "PASTE PATTERN", "ROTATE FORWARD",
     "ROTATE BACK", "DUPLICATE BAR", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND",
-    "AT END", "CLEAR SONG", "PLAY FROM TOP", "NEW PROJECT", "USB AUDIO",
+    "AT END", "CLEAR SONG", "NEW PROJECT", "USB AUDIO",
     "ALL NOTES OFF", "EFFECT", "REMOVE", "PLAY MODE", "FILTER TYPE", "HIGH-PASS", "LOW-PASS",
     "SEND TO FX II", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
     "RANDOMIZE SOUNDS", "MIDI OUT", "COPY BAR", "COPY STEP", "PASTE BAR", "PASTE STEP",
@@ -358,8 +353,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
     "CLEAR", "ROTATE", "PASTE", "COPY TO EMPTY", "CLEAR BAR", "COPY SOUND", "PASTE SOUND", "COPY DRUM", "PASTE DRUM",
     "KIT FILTER", "SHIFT NOTES", "LARGE TYPE", "CC IN",
-    "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "LANE", "REMOVE LANE", "CLEAR LANE", "TRACK", "PAGE", "KNOB",
-    "ADD LANE", "LEARN", "SHAPE", "TARGET TRACK", "TARGET PAGE", "TARGET KNOB", "LEARN TARGET", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
+    "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "REMOVE LANE", "CLEAR LANE", "SHAPE", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT", "CONTROL"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
@@ -375,7 +369,7 @@ static int pick_sets(int a)
     case A_FX_HP: case A_FX_LP: case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL:
     case A_AT_END: case A_GROOVE_TYPE: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_CC_OUT: case A_MIDI_CC:
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
-    case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
+    case A_MOD_KIND:
     case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE: case A_GROOVE_AMT: case A_CONTROL:
         return 1;
     default:
@@ -1811,8 +1805,7 @@ static void mod_tgt_name(int tgt, int p, char *t)
         e = s_cat(s_cat(e, DL_SOUND_NAME[(tp_is_dkey(p) ? (p - TP_DRUM0) / DP_N : (p - TP_DRUMX0) / DPX_N) % DL_NSOUND]), " ");
     s_cat(e, k.name ? k.name : "?");
 }
-/* the pages a lane's target is picked from (the SEL list's ADD LANE): a track's sound pages (EDIT's, ENV's, Insert 1
- * and 2, Sends, LFO's), an FX track's two, the master's four; each with a knob a lane can take */
+/* knob k of page pg of target tgt (a track, or MODT_MST: the master's four pages): its parameter */
 static int mod_page_param(int tgt, int pg, int k)
 {
     uint8_t keep = proj.trk_sel;
@@ -1877,71 +1870,6 @@ static const uint8_t *mod_shown(int trk, const uint8_t *par, uint8_t *buf, int n
         buf[p] = (uint8_t)v;
     }
     return any ? buf : par;
-}
-static int mod_pages(int tgt, uint8_t *out)
-{
-    static const uint8_t BT[4] = {B_EDIT, B_ENV, B_FX, B_LFO}, MP[4] = {P_MASTER, P_MASTER2, P_MFILT, P_MASTER3};
-    uint8_t keep = proj.trk_sel, all[24];
-    int n = 0, m = 0;
-    if (tgt == MODT_MST)
-        for (int i = 0; i < 4; i++)
-            all[n++] = MP[i];
-    else if (tgt == AUX_FX1 || tgt == AUX_FX2) {
-        all[n++] = P_ENGINE;
-        all[n++] = P_PLAY;
-    } else {
-        proj.trk_sel = (uint8_t)tgt;
-        for (uint32_t b = 0; b < 4; b++)
-            for (uint32_t g = 0; g < NPAGE_BTN; g++)
-                if (PAGE_BTN[g].btn == BT[b] && PAGE_BTN[g].first != P_MOD)
-                    for (int i = 0; i < group_n((int)g) && n < 24; i++) {
-                        int pg = grp_page((int)g, i);
-                        if (pg != P_FX1 && pg != P_FX2)
-                            all[n++] = (uint8_t)pg;
-                    }
-        proj.trk_sel = keep;
-    }
-    for (int i = 0; i < n; i++) {
-        int any = 0;
-        for (int k = 0; k < 4; k++)
-            any |= mod_target_ok(tgt, mod_page_param(tgt, all[i], k));
-        if (any)
-            out[m++] = all[i];
-    }
-    return m;
-}
-static int mod_tgt_at(int i)                         /* a target's place in TRACK's choices: T1-T8, FX I, FX II, the
-                                                      * master */
-{
-    i %= NTRK + 3;
-    return i < NTRK ? i : i == NTRK ? AUX_FX1 : i == NTRK + 1 ? AUX_FX2 : MODT_MST;
-}
-static int mod_tgt_place(int tgt) { return tgt == MODT_MST ? NTRK + 2 : tgt == AUX_FX1 ? NTRK : tgt == AUX_FX2 ? NTRK + 1 : tgt; }
-static int mod_pick_tgt(void) { return mod_tgt_at(ui.mpick_t); }   /* ADD LANE's track */
-/* target (tgt, p)'s page (its place among mod_pages, *pg the page) and knob (0..3), -1 none of them shows it */
-static int mod_locate(int tgt, int p, int *pi, int *pg)
-{
-    uint8_t pl[24];
-    const int n = mod_pages(tgt, pl);
-    for (int i = 0; i < n; i++)
-        for (int k = 0; k < 4; k++)
-            if (mod_page_param(tgt, pl[i], k) == p) {
-                *pi = i;
-                *pg = pl[i];
-                return k;
-            }
-    return -1;
-}
-/* ADD LANE's target as picked: its parameter, -1 none (*pg: its page) */
-static int mod_pick_param(int *pg)
-{
-    uint8_t pl[24];
-    int tgt = mod_pick_tgt(), n = mod_pages(tgt, pl), p;
-    *pg = n ? pl[ui.mpick_p % n] : -1;
-    if (!n)
-        return -1;
-    p = mod_page_param(tgt, *pg, ui.mpick_k & 3);
-    return mod_target_ok(tgt, p) ? p : -1;
 }
 
 /* a length in steps, from quarter steps: "1/2", "1", "1 1/2", "8"; 0: the pattern's note length, "1/2 auto" */
@@ -2244,7 +2172,7 @@ static void aux_engine_knobs(knob_t *k, int trk)
     (void)par;
     slot_knobs(k, fx_pg(trk));
 }
-/* the MOD page's knobs: KNOB 1 MOD (the lane), 2 its shape, 3 the zoom, 4 its value at the cursor ("-" none; a take: the
+/* the MOD page's knobs: KNOB 1 MOD (the lane), 2 none, 3 the zoom, 4 its value at the cursor ("-" none; a take: the
  * knob itself, its value playing). SEQ held: 1 the MOD pattern edited, 2 its length */
 static int seq_alt(void);
 static void mod_knobs(knob_t *k)
@@ -2274,7 +2202,6 @@ static void mod_knobs(knob_t *k)
             kv(&k[3], "VALUE", "-", 0, 0);
         else
             k[3].name = "VALUE";
-        kname(&k[1], "SHAPE", LANE_SHAPE_NAME, lane_shape(L), NLS);
         mod_tgt_name(tg, L->param, ln);
         kv(&k[0], "MOD", ln, at + 1, n);             /* (too wide: two lines, the track over the knob) */
     }
@@ -3174,42 +3101,12 @@ static void list_menv(int e)                     /* mod envelope e's rows: TARGE
     for (int r = 0; r < 3; r++)
         list_slot_row(proj.trk[sel_trk()].par, TP_ME(e, ME_ROW[r]), nm[e][r], vt[e][r], A_ME_TGT1 + e * 3 + r);
 }
-/* the MOD page's list, in sections: "lanes" (each its target, glide or step; SEL picks it), "this lane: N, target"
- * (GLIDE / STEP; its target: TRACK, PAGE and KNOB, ALGORITHM moves the lane there at once, its steps and values kept;
- * LEARN: the next knob turned by hand; REMOVE, CLEAR), "new lane" (TRACK, PAGE and KNOB: ALGORITHM; ADD LANE; LEARN:
- * the next knob turned by hand). The scene's MOD pattern "-": a note */
-static const char *const MOD_ROW[NMODL] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8"};
-static void list_mod_target(int tg, int p, int ida)   /* TRACK, PAGE, KNOB of target (tg, p): ids ida, + 1, + 2 */
-{
-    char t[24];
-    int pg = -1, pi;
-    if (p >= 0 && ida == A_MOD_TTRK)
-        mod_locate(tg, p, &pi, &pg);
-    else if (ida == A_MOD_TRK)
-        p = mod_pick_param(&pg);
-    list_add(ACTION_NAME[ida], tg == MODT_MST ? "master" : TRACK_NAME[tg], LK_PICK, ida);
-    list_add(ACTION_NAME[ida + 1], pg < 0 ? "-" : page_name_of(pg, tg == MODT_MST ? 0 : tg), LK_PICK, ida + 1);
-    t[0] = 0;
-    if (p >= 0)
-        mod_tgt_name(tg, p, t);
-    list_add(ACTION_NAME[ida + 2], p >= 0 ? t + s_len(tg == MODT_MST ? "master " : TRACK_NAME[tg]) + (tg != MODT_MST)
-                                          : "-", LK_PICK, ida + 2);
-}
+/* the MOD page's list (Lanes): the lane picked's SHAPE, CLEAR LANE and REMOVE LANE (under its name), then the pattern's
+ * SCALE. Picking a lane, its target and adding one are the page's own (KNOB 1; SEQ held on a sound page) */
 static void list_mod(void)
 {
     static char th[40];
-    uint8_t ix[NMODL];
-    char t[24], at[24];
-    const int n = mod_lanes_now(ix), l = mod_lane_now();
-    int pg, p;
-    list_head("lanes");
-    if (!n)
-        list_add("NO LANES YET", "add one below", LK_NOTE, 0);
-    for (int i = 0; i < n; i++) {                    /* "T2 cutoff, glide" */
-        mod_tgt_name(lane_mod_tgt(&pats.lane[ix[i]]), pats.lane[ix[i]].param, t);
-        s_cat(s_cat(t + s_len(t), ", "), LANE_SHAPE_NAME[lane_shape(&pats.lane[ix[i]])]);
-        list_add(MOD_ROW[i], t, LK_ACTION, A_MOD_LANE);
-    }
+    const int l = mod_lane_now();
     if (l >= 0) {                                    /* "this lane: 2, T2 cutoff" (the heads' face has no middle dot) */
         const lane_t *L = &pats.lane[l];
         th[0] = 0;
@@ -3217,18 +3114,9 @@ static void list_mod(void)
                      s_cat(num_s((uint32_t)ui.mod_lane % NMODL + 1u, s_cat(th, "lane ")), ", "));
         list_head(th);
         list_add(ACTION_NAME[A_MOD_KIND], LANE_SHAPE_NAME[lane_shape(L)], LK_PICK, A_MOD_KIND);
-        list_mod_target(lane_mod_tgt(L), L->param, A_MOD_TTRK);
-        list_add(ACTION_NAME[A_MOD_TLEARN], ui.mod_learn == 2 ? "turn a knob" : "from a knob", LK_ACTION, A_MOD_TLEARN);
-        list_add(ACTION_NAME[A_MOD_REMOVE], 0, LK_ACTION, A_MOD_REMOVE);
         list_add(ACTION_NAME[A_MOD_CLEAR], 0, LK_ACTION, A_MOD_CLEAR);
+        list_add(ACTION_NAME[A_MOD_REMOVE], 0, LK_ACTION, A_MOD_REMOVE);
     }
-    list_head("new lane");
-    list_mod_target(mod_pick_tgt(), -1, A_MOD_TRK);
-    p = mod_pick_param(&pg);
-    at[0] = 0;
-    if (p >= 0)
-        mod_tgt_name(mod_pick_tgt(), p, at);
-    list_add(ACTION_NAME[A_MOD_ADD], p < 0 ? "none on that knob" : n >= NMODL ? "all eight used" : at, LK_ACTION, A_MOD_ADD);
     list_head("pattern");
     list_add(ACTION_NAME[A_SCALE], TS_NAME[pats.mod[mod_pat_now()].scale % NTS], LK_PICK, A_SCALE);
 }
@@ -3275,14 +3163,13 @@ static void list_tempo(void)
     s_cat(s_cat(s_cat(num_i((int32_t)(proj.tempo_x10 / 10u), tt), "."), tenth), " BPM");
     list_add(ACTION_NAME[A_TEMPO], tt, LK_PICK, A_TEMPO);
 }
-/* HOME and the song screen: the song's own (there), then RANDOMIZE PRESETS and ALL NOTES OFF
+/* HOME and the song screen: the song's own (there), then ALL NOTES OFF, and on HOME RANDOMIZE SOUNDS first
  * (the projects moved to GLO's list) */
 static void list_home(int keep)
 {
     if (keep == P_SONG) {
         const song_t *sg = &pats.song;
         list_head("song");
-        list_add(ACTION_NAME[A_PLAY_SONG], 0, LK_ACTION, A_PLAY_SONG);
         list_add(ACTION_NAME[A_AT_END], sg->flags & SG_STOP ? "stop" : "loop", LK_PICK, A_AT_END);
         list_tempo();
         list_add(ACTION_NAME[A_GROOVE_TYPE], GR_NAME[proj.groove % NGROOVE], LK_PICK, A_GROOVE_TYPE);
@@ -3292,7 +3179,8 @@ static void list_home(int keep)
         list_add(ACTION_NAME[A_CLEAR_SONG], 0, LK_ACTION, A_CLEAR_SONG);
     }
     list_head("other");
-    list_add(ACTION_NAME[A_RANDOM_SOUNDS], 0, LK_ACTION, A_RANDOM_SOUNDS);
+    if (keep != P_SONG)
+        list_add(ACTION_NAME[A_RANDOM_SOUNDS], 0, LK_ACTION, A_RANDOM_SOUNDS);
     list_add(ACTION_NAME[A_PANIC], 0, LK_ACTION, A_PANIC);
 }
 /* EDIT: the sound's actions (EDIT only: the other buttons' lists are their knobs) */
@@ -7061,7 +6949,7 @@ static void draw_mod(void)
     for (int i = 0; i < MOD_STEPS; i++)
         mv[i] = L ? (uint8_t)mod_val_at(pats.lane, l, i) : LOCK_NONE;
     h = hash_u(h, (uint32_t)at | (uint32_t)vis << 10 | (uint32_t)first << 20);
-    h = hash_u(h, (uint32_t)n | (uint32_t)v0 << 8 | (uint32_t)mp->scale << 16 | (uint32_t)ui.mod_learn << 24);
+    h = hash_u(h, (uint32_t)n | (uint32_t)v0 << 8 | (uint32_t)mp->scale << 16);
     h = hash_u(h, (uint32_t)pats.song.mod | (uint32_t)(L ? L->pat : 0) << 8 | (uint32_t)ui.mod_lane << 16);
     h = hash_u(h, L ? (uint32_t)L->param | (uint32_t)L->trk << 16 : 0u);
     for (int i = 0; L && i < MOD_STEPS; i += 4)

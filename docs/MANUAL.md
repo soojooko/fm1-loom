@@ -162,7 +162,7 @@ With **SEQ** held, the knobs are:
 
 The keys play the selected track. A track with no block at a bar is silent there. While the song has no blocks at all, every track plays its chosen pattern round and round, so you can write patterns first and arrange them later.
 
-The **SEL** list has PLAY FROM TOP, AT END (loop the song or stop), TEMPO, GROOVE TYPE, GROOVE AMOUNT, CLEAR SONG, RANDOMIZE SOUNDS and ALL NOTES OFF. RANDOMIZE SOUNDS gives T2 to T8 each a random preset for their part, and keeps your patterns, the kit and the mix.
+The **SEL** list has AT END (loop the song or stop), TEMPO, GROOVE TYPE, GROOVE AMOUNT, CLEAR SONG and ALL NOTES OFF. To play from the start, put the cursor on bar 1 (START on "bar") or set START to "song".
 
 ## The piano roll
 
@@ -247,19 +247,19 @@ REC MODE works on a take like this. **auto**, **overdub** and **extend** only wr
 
 With the cursor on MD, press **SEQ**. Press it again to go back to the song. **PLAY** there loops the block. The page draws one lane: its values as dots and what plays as a line, in its track's color (white for the master, FX I and FX II). The pale column is the cursor.
 
-<img src="img/screen-mod.png" width="240" alt="Lanes: T2 cutoff over a bar, a smooth line through dots, the cursor column, the knobs MOD, SHAPE, ZOOM and VALUE" title="The Lanes page">
+<img src="img/screen-mod.png" width="240" alt="Lanes: T2 cutoff over a bar, a smooth line through dots, the cursor column, the knobs MOD, ZOOM and VALUE" title="The Lanes page">
 
 - **ALGORITHM** moves a step, and with **SEQ** held a bar.
 - **KNOB 1** (MOD) chooses the lane.
-- **KNOB 2** (SHAPE): **step** jumps at each value, **ramp** moves in an even line, **slow start** goes slow and then fast, **slow end** the opposite, and **smooth** is slow at both ends. **PRESETS** does the same.
+- **PRESETS** chooses the lane's shape: **step** jumps at each value, **ramp** moves in an even line, **slow start** goes slow and then fast, **slow end** the opposite, and **smooth** is slow at both ends. The **SEL** list has it too.
 - **KNOB 3** (ZOOM): 1 bar, 2 bars or the whole pattern.
 - **KNOB 4** (VALUE): the value at the cursor. Turn it past the lowest, or hold **SEL** while you turn it, to take the value off.
 - With **SEQ** held, **KNOB 1** chooses which MOD pattern you edit (it never changes the song) and **KNOB 2** its length, up to 256 steps.
 - The keys play the lane's track, so you can play along. **OCT−** and **OCT+** change their octave (on a drum lane, they move a bar).
 
-**Adding a lane.** With the song's cursor on MD, go to the knob's page, hold **SEQ** and turn the knob. Or press **SEL** on Lanes and use "new lane": choose the TRACK (T1 to T8, FX I, FX II or master), the PAGE and the KNOB with **ALGORITHM**, then ADD LANE. Any knob of a sound, a kit's keys, FX I, FX II and the master can have a lane. Knobs that choose something, such as an engine or an effect, can't.
+**Adding a lane.** With the song's cursor on MD, go to the knob's page, hold **SEQ** and turn the knob. Any knob of a sound, a kit's keys, FX I, FX II and the master can have a lane. Knobs that choose something, such as an engine or an effect, can't. A lane keeps its knob: to move it to another, remove the lane and add one there.
 
-The **SEL** list also has, for the lane picked, its SHAPE, its target (TARGET TRACK, PAGE, KNOB, or LEARN TARGET: turn the knob you mean), REMOVE LANE and CLEAR LANE, and the pattern's SCALE, from a sixteenth a step up to a bar.
+The **SEL** list has, for the lane picked, its SHAPE, CLEAR LANE (its values) and REMOVE LANE, and the pattern's SCALE, from a sixteenth a step up to a bar.
 
 ### What wins
 
@@ -1075,7 +1075,7 @@ These pages are the original's and have not been tested with this fork. From a t
 | SEQ | Piano roll | MOD | move | | | play; REC: write |
 | SEQ held | Piano roll | pattern | length | start | loop | play without writing |
 | SEQ | Piano roll, MOD on | MOD | shape | | value | play |
-| SEQ (MD) | Lanes | MOD (the lane) | shape | zoom | value | the lane's track |
+| SEQ (MD) | Lanes | MOD (the lane) | | zoom | value | the lane's track |
 | SEQ held | Lanes | MOD pattern | length | | | |
 | REC held | song, piano roll, Lanes | click | count-in | rec mode | +step (piano roll) | |
 | EDIT | Engine | the engine's four | | | | play |

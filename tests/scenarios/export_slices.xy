@@ -37,9 +37,7 @@ projsave 1
 backup out:export.bkp
 wav export_ref.wav
 tap SEQ
-tap SEL
-row PLAY FROM TOP
-tap SEL
+tap PLAY
 expect playing 1
 bars 2
 wait 200

@@ -194,7 +194,6 @@ static void sound_reset(uint8_t *par, int engine)   /* the engine's defaults; MI
     sound_default(par, engine);
     par[TP_CHAN] = (uint8_t)out;
 }
-static void mod_learned(int tg, int p);
 static int lane_trk(void);
 static void cursor_move(int d, int bars);
 static void mod_from_song(void);
@@ -205,8 +204,6 @@ static void set_tp(int trk, int p, int v)
     int was_rand;
     if (p < 0 || p >= NTP)
         return;
-    if (ui.mod_learn && cc_hand)                 /* the MOD track's LEARN: this knob */
-        mod_learned(trk, p);
     if (!is_aux(trk)) {
         const tp_info_t *in = tp_info_par(p, par);
         v = clampi(v, in->lo, in->hi);
@@ -2454,7 +2451,6 @@ static void save_user_preset(int slot);
 static void page_turn(int d);
 static void page_button_go(int b)
 {
-    const int from_seq = ui.page == P_SONG || steps_page(ui.page) || ui.page == P_MOD;
     if (mod_sel() && b == B_SEQ && (ui.page == P_SONG || ui.page == P_MOD)) {   /* the MOD row: song, Lanes, song */
         if (ui.page == P_SONG) {
             mod_from_song();
@@ -2478,11 +2474,7 @@ static void page_button_go(int b)
             }
             break;
         }
-    if (b == B_SEQ && !from_seq && ui.mod_learn) {   /* LEARN armed and back to SEQ with nothing learnt: off */
-        ui.mod_learn = 0;
-        say("LEARN OFF", 0);
-    }
-    if (mod_sel() && b != B_SEQ)                 /* (the track played last; LEARN stays armed) */
+    if (mod_sel() && b != B_SEQ)                 /* (the track played last) */
         track_select(ui.last_inst);
     if (b != B_GLO && is_fx(sel_trk()) && !mod_sel())   /* (FX I and FX II are Mix's strips: elsewhere the instrument
                                                        * again) */
@@ -3062,8 +3054,6 @@ static void glfo_knob(int k, int32_t e)          /* the shared LFO's knobs (synt
 /* a master value set by hand: its undo step, the engine, its CC (fx.h MS_*) */
 static void master_to(int m, int v)
 {
-    if (ui.mod_learn && cc_hand)                 /* the MOD track's LEARN: this knob */
-        mod_learned(MODT_MST, m);
     if (v == proj.master[m])
         return;                                  /* (a knob past its end: no undo step, no CC) */
     undo_master();
@@ -3259,13 +3249,6 @@ static void aux_knob(int trk, int k, int32_t e)
     set_tp(trk, p, clampi(par[p] + e, 0, hi));
 }
 /* ---------------------------------------------------------- the MOD track --- */
-static int mod_row_lane(void)                    /* the SEL list's row picked: which of the pattern's lanes */
-{
-    int i = 0;
-    for (int r = 0; r < lst.sel; r++)
-        i += lst.row[r].id == A_MOD_LANE;
-    return i;
-}
 static void mod_edited(void)                     /* a lane's values or kind, the pattern's length or scale changed */
 {
     seq.mod_edit = 1;                            /* (the engine plans the lanes again from where they are) */
@@ -3281,68 +3264,6 @@ static void mod_set_shape(int l, int sh)         /* lane l (a pool index): its s
     mod_tgt_name(lane_mod_tgt(&pats.lane[l]), pats.lane[l].param, t);
     say(SAY[sh], t);
     mod_edited();
-}
-/* lane l (a pool index) to target (tg, p): its steps and values kept, clamped to the target's range; the old target
- * let go (its knob's value back). 0: the pattern has a lane on it already */
-static int mod_retarget(int l, int tg, int p)
-{
-    char t[24];
-    const int lo = mod_lo(tg, p), hi = mod_hi(tg, p);
-    if (mod_lane_retarget(pats.lane, l, tg, p) < 0)
-        return 0;
-    for (int q = 0; q < NQUART; q++) {           /* (every page's lane of it) */
-        const int j = mod_lane_pg(pats.lane, l, q * PAGE_STEPS);
-        for (int i = 0; j >= 0 && i < PAGE_STEPS; i++)
-            if (pats.lane[j].val[i] != LOCK_NONE)
-                pats.lane[j].val[i] = (uint8_t)clampi(pats.lane[j].val[i], lo, hi);
-    }
-    mod_edited();
-    mod_tgt_name(tg, p, t);
-    say("TARGET", t);
-    return 1;
-}
-/* target tg's first knob on its pages [from, from + np) (of pl) a lane can take that no lane of the pattern has: its
- * parameter, -1 none */
-static int mod_free_knob(int tg, const uint8_t *pl, int from, int np)
-{
-    for (int q = from; q < from + np; q++)
-        for (int k = 0; k < 4; k++) {
-            const int p = mod_page_param(tg, pl[q], k);
-            if (mod_target_ok(tg, p) && mod_lane_find(pats.lane, mod_pat_now(), tg, p) < 0)
-                return p;
-        }
-    return -1;
-}
-/* the lane picked's TRACK, PAGE or KNOB (A_MOD_TTRK ..) moved d (+-1): the next track (its first page's first knob
- * free), page (its first knob free) or knob on the page there, skipping what has no knob a lane can take or a lane
- * already */
-static void mod_retarget_step(int a, int d)
-{
-    const int l = mod_lane_now();
-    uint8_t pl[24];
-    int tg, pi = 0, pg, k, n, p = -1;
-    if (l < 0)
-        return;
-    tg = lane_mod_tgt(&pats.lane[l]);
-    k = mod_locate(tg, pats.lane[l].param, &pi, &pg);
-    n = mod_pages(tg, pl);
-    if (a == A_MOD_TTRK) {
-        const int at = mod_tgt_place(tg);
-        for (int j = 1; j < NTRK + 3 && p < 0; j++) {
-            tg = mod_tgt_at((at + j * d + 2 * (NTRK + 3)) % (NTRK + 3));
-            p = mod_free_knob(tg, pl, 0, mod_pages(tg, pl));
-        }
-    } else if (a == A_MOD_TPG) {
-        for (int j = 1; j < n && p < 0; j++)
-            p = mod_free_knob(tg, pl, (pi + j * d + 2 * n) % n, 1);
-    } else if (k >= 0)
-        for (int j = 1; j < 4 && p < 0; j++) {
-            const int q = mod_page_param(tg, pl[pi], (k + j * d + 8) & 3);
-            if (mod_target_ok(tg, q) && mod_lane_find(pats.lane, mod_pat_now(), tg, q) < 0)
-                p = q;
-        }
-    if (p >= 0)
-        mod_retarget(l, tg, p);
 }
 /* a lane's target set by hand (KNOB 4 on its page): the knob's own value (its CC, its undo), the MOD lane letting go
  * until its next value (the engine's seq_mod_hand); REC held while playing: written on the step playing */
@@ -3396,12 +3317,10 @@ static void mod_knob(int k, int32_t e)
         ui.lane_zoom = (uint8_t)clampi(ui.lane_zoom + d, 0, 2);
         return;
     }
+    if (k == 1)                                  /* (KNOB 2: none) */
+        return;
     if (l < 0) {
         say_no("NO LANE", "hold SEQ, turn a knob");
-        return;
-    }
-    if (k == 1) {
-        mod_set_shape(l, clampi(lane_shape(&pats.lane[l]) + d, 0, NLS - 1));
         return;
     }
     if (k == 3) {
@@ -3466,7 +3385,7 @@ static void mod_select_lane(int l)               /* lane l (a pool index) the on
         if (ix[i] == l)
             ui.mod_lane = (uint8_t)i;
 }
-/* a lane on the pattern edited for target (tg, p): ADD LANE's, or LEARN's; 1 = added */
+/* a lane on the pattern edited for target (tg, p): SEQ held and a knob turned (seq_learn); 1 = added */
 static int mod_add(int tg, int p)
 {
     const int l = mod_lane_add(pats.lane, mod_pat_now(), tg, p, LS_SMOOTH);   /* (a new lane: smooth) */
@@ -3484,22 +3403,6 @@ static int mod_add(int tg, int p)
     say("LANE ADDED", t);
     mark_dirty();
     return 1;
-}
-static int mod_retarget(int l, int tg, int p);
-static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned by hand: its target a lane (or the lane
-                                                  * picked's), the MOD page */
-{
-    const int l = mod_lane_now();
-    ui.mod_learn = 0;
-    if (!mod_target_ok(tg, p))
-        return;
-    if (l >= 0 && (mod_retarget(l, tg, p) || (say_no("ALREADY A LANE", "on that knob"), 0))) {   /* (back to the Lanes page, the lane picked) */
-        uint8_t keep = ui.mod_lane;
-        track_select(AUX_MOD);
-        ui.page = P_MOD;
-        ui.held = 0;
-        ui.mod_lane = keep;
-    }
 }
 /* SEL held, a knob turned: that knob's automation (its motion and locks) cleared, from the pattern, or from the steps
  * held (the lock editor's knob) */
@@ -3949,7 +3852,7 @@ static void presets(int32_t e)
                                                   * ease out, smooth) */
         const int l = mod_lane_now();
         if (l < 0)
-            say_no("NO LANE", "press SEL to add one");
+            say_no("NO LANE", "hold SEQ, turn a knob");
         else
             mod_set_shape(l, (lane_shape(&pats.lane[l]) + (d < 0 ? NLS - 1 : 1)) % NLS);
         break;
@@ -4111,31 +4014,6 @@ static void list_change_do(int32_t e)
             const int l = mod_lane_now();
             if (l >= 0)
                 mod_set_shape(l, clampi(lane_shape(&pats.lane[l]) + (d > 0 ? 1 : -1), 0, NLS - 1));
-            break;
-        }
-        case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:   /* the lane picked to another target */
-            mod_retarget_step(lst.row[lst.sel].id, d > 0 ? 1 : -1);
-            break;
-        case A_MOD_TRK: case A_MOD_PG: {          /* another track (its first page), another page: its first knob a
-                                                  * lane can take */
-            uint8_t pl[24];
-            int n, pg;
-            if (lst.row[lst.sel].id == A_MOD_TRK) {
-                ui.mpick_t = (uint8_t)((ui.mpick_t + d + NTRK + 3) % (NTRK + 3));
-                ui.mpick_p = 0;
-            } else if ((n = mod_pages(mod_pick_tgt(), pl)) > 0)
-                ui.mpick_p = (uint8_t)((ui.mpick_p % n + d + n) % n);
-            for (ui.mpick_k = 0; ui.mpick_k < 3 && mod_pick_param(&pg) < 0; ui.mpick_k++)
-                ;
-            break;
-        }
-        case A_MOD_KNOB: {                       /* the page's next knob a lane can take */
-            int pg;
-            for (int i = 0; i < 4; i++) {
-                ui.mpick_k = (uint8_t)((ui.mpick_k + d + 4) & 3);
-                if (mod_pick_param(&pg) >= 0)
-                    break;
-            }
             break;
         }
         case A_PRESET: ui.pick_preset = (uint16_t)((ui.pick_preset + d + NPRESETS) % (NPRESETS ? NPRESETS : 1)); break;
@@ -5208,34 +5086,10 @@ static void action_run(int a)
         say(a == A_MOD_REMOVE ? "REMOVED" : "CLEARED", t);
         break;
     }
-    case A_MOD_LANE: {                           /* SEL on a lane's row: that lane picked (its REMOVE and CLEAR) */
-        uint8_t ix[NMODL];
-        char t[24], w[8];
-        const int i = mod_row_lane(), n = mod_lanes_now(ix);
-        if (i >= n)
-            break;
-        ui.mod_lane = (uint8_t)i;
-        mod_tgt_name(lane_mod_tgt(&pats.lane[ix[i]]), pats.lane[ix[i]].param, t);
-        num_s((uint32_t)i + 1u, s_cat(w, "LANE "));
-        say(w, t);
-        return;                                  /* (the list stays: this lane's actions under its name) */
-    }
-    case A_MOD_ADD: {
-        int pg, p = mod_pick_param(&pg);
-        if (p < 0)
-            say_no("NO KNOB", "choose a page and a knob");
-        else
-            mod_add(mod_pick_tgt(), p);
-        break;
-    }
     case A_GO_FX1: case A_GO_FX2:                /* Sends: FX I's or FX II's page, GLO's */
         lst.open = 0;
         ui.page = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
         ui.touched = -1;
-        break;
-    case A_MOD_TLEARN:                           /* the next knob turned by hand: the lane picked's target */
-        ui.mod_learn = 2;
-        say("LEARN", "turn a knob on any page");
         break;
     case A_CLEAR_NOTES:
         act_clear_notes();
@@ -5354,13 +5208,6 @@ static void action_run(int a)
                                                                                     * leaves the list) */
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
     case A_CLEAR_SONG: ask("CLEAR THE SONG?", do_clear_song); return;
-    case A_PLAY_SONG:                            /* (from the top: bar 1) */
-        ui.page = P_SONG;
-        ui.song_bar = 0;
-        if (playing())
-            engine_transport(0);
-        play_press();
-        break;
     case A_PROJ1: case A_PROJ2: case A_PROJ3: act_project(a - A_PROJ1); return;
     case A_NEW_PROJ: ask("NEW PROJECT?", do_new_proj); return;
     case A_RANDOM_SOUNDS: ask("NEW SOUNDS ON T2 TO T8?", do_random_sounds); return;
@@ -5689,12 +5536,7 @@ static void input(void)
                 ui.knob_mute_t = plat_ms();
                 continue;
             }
-            const int armed = ui.mod_learn;
             knob((int)i, e);
-            if (armed && !ui.mod_learn) {
-                ui.knob_mute = (uint8_t)(i + 1u);
-                ui.knob_mute_t = plat_ms();
-            }
         }
 }
 

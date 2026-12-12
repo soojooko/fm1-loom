@@ -1,4 +1,4 @@
-# Lanes (2026-12-11): ALGORITHM the step cursor (SEQ held: a bar), KNOB 1 the lane, 2 SHAPE, 3 ZOOM, 4 the value there;
+# Lanes (2026-12-11): ALGORITHM the step cursor (SEQ held: a bar), KNOB 1 the lane, 2 none, 3 ZOOM, 4 the value there (the shape: PRESETS);
 # SEQ held: PATTERN, LENGTH; the keys play the lane's track; SEQ + knob on a sound page (from the MOD row) adds a lane
 wait 300
 block 2 1 4 1
@@ -56,11 +56,14 @@ shot bar3.png
 press SEQ
 turn ALGO -9
 release SEQ
-# SHAPE
-turn K2 -9
+# SHAPE: PRESETS (KNOB 2 does nothing)
+turn K2 5
+expect modshape 1 1 4
+turn PRESET 1
+expect modshape 1 1 0
 wait 100
 shot stepshape.png
-turn K2 9
+turn PRESET -1
 wait 100
 shot smooth.png
 # SEL + KNOB 1: gone, no list

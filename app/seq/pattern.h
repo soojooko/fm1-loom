@@ -298,10 +298,6 @@ static inline int mod_val_at(const lane_t *L, int k, int step)   /* lane k's val
 void mod_lane_drop(lane_t *L, int k, int wipe);   /* lane k and its pages' lanes gone (wipe: their values cleared, kept) */
 /* a lane for target (tgt, param) on MOD pattern pat, of shape LS_*: -1 the pool full, -2 the pattern has NMODL already */
 int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape);
-/* MOD lane k to another target (its pattern, kind, steps and values kept: the caller clamps them), in its place: the
- * interrupt sees the slot go and come back as a new generation (the old target let go, as a lane removed). -1: its
- * pattern already has a lane on that target */
-int mod_lane_retarget(lane_t *L, int k, int tgt, int param);
 
 void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, note length half a step */
 void patterns_init(patterns_t *P);    /* everything empty: no blocks, pattern 1 chosen on every track */

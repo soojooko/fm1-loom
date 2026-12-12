@@ -1,9 +1,8 @@
 # (2026-12-11: values at ALGORITHM's cursor on KNOB 1, the lane on KNOB 4, SCALE in SEL's list, SEQ + a knob a new lane)
-# the MOD track (docs/superpowers/specs/2026-11-26-mod-track-design.md): its Lanes page (reached from the song: modrow.xy). A lane added from SEL's pickers (T2, Filter, cutoff) and one learned from a knob turned
-# elsewhere (the master filter's mix); values tapped on (the target's now) and set with a step held and KNOB 4; the shape
-# or step in SEL's "this lane" (SEL on a lane's row picks it) and by PRESETS on the page; the lane picked moved to
-# another target (TARGET TRACK, PAGE, KNOB; LEARN TARGET), its values kept; the list in sections (lanes, this lane,
-# new lane); a scene with none ("-"): the page and the list say so, KNOB 1 picks one;
+# the MOD track (docs/superpowers/specs/2026-11-26-mod-track-design.md): its Lanes page (reached from the song: modrow.xy). A lane learned from a knob turned
+# with SEQ held (T2's cutoff, the master filter's mix); values tapped on (the target's now) and set with a step held and KNOB 4; the shape
+# in SEL's "this lane" and by PRESETS on the page; the list (2026-12-11: this lane's SHAPE, CLEAR LANE, REMOVE LANE, then
+# the pattern's SCALE: no lanes, no pickers, no retarget); a scene with none ("-"): the page and the list say so, KNOB 1 picks one;
 # ALGORITHM through the lanes, then on to the tracks; the knob a lane holds shows the value playing (MOD VIEW) and takes
 # over from it; REC held while playing writes the knob's moves; Arrange's KNOB 4 (the scene's MOD pattern) and black
 # key 11 (its mute); the grid by the scale; the reader's words; saved and loaded
@@ -15,6 +14,7 @@ pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
 listen
+track 2
 track 12
 wait 600
 expect trk 12
@@ -24,7 +24,11 @@ expect modchosen 0
 expect modsel 0
 tap SEL
 wait 100
-rowval NO LANES YET = add one below
+norow NO LANES YET
+norow SHAPE
+norow CLEAR LANE
+norow REMOVE LANE
+norow ADD LANE
 shot mod_none_list.png
 tap HOME
 wait 100
@@ -37,21 +41,25 @@ release SEQ
 expect page Lanes
 wait 100
 shot mod_empty.png
-# SEL: ADD LANE from the pickers (the "new lane" section)
-tap SEL
-wait 100
-rowval NO LANES YET = add one below
-row TRACK
-spin ALGO 1
-expect rowval TRACK T2
-row PAGE
-turn ALGO 4
-expect rowval PAGE Filter
-expect rowval KNOB cutoff
-wait 100
-shot mod_picker.png
-row ADD LANE
-tap SEL
+# T2's cutoff (ENV, the song's cursor on MD): SEQ held and the knob turned, the page staying; SEQ back to Lanes
+tap SEQ
+expect page Song
+turn K1 -1
+expect trk 2
+turn K1 1
+expect trk 12
+tap ENV
+tap ENV
+expect page Filter
+press SEQ
+wait 400
+turn K1 1
+release SEQ
+expect page Filter
+tap SEQ
+expect page Song
+tap SEQ
+expect page Lanes
 wait 100
 expect modlanes 1 1
 expect modglide 1 1 1
@@ -121,36 +129,36 @@ tap SEQ
 expect page Lanes
 expect modlanes 1 2
 expect modglide 1 2 1
-# the list in sections: lanes, this lane (the learned one, picked), new lane
+# the list: this lane (the learned one, picked), then the pattern; nothing to pick a lane, a target or a new lane with
 tap SEL
 wait 100
-expect rowval LANE_2 master_mix,_smooth
-rowval lanes = 
+norow LANE 1
+norow LANE 2
+norow TARGET TRACK
+norow TARGET PAGE
+norow TARGET KNOB
+norow LEARN TARGET
+norow ADD LANE
 rowval lane 2, master mix = 
-rowval new lane = 
+rowval SHAPE = smooth
+rowval pattern = 
 shot mod_lanes.png
-# SEL on lane 1's row picks it (the list stays, its section renamed); ALGORITHM on lane 2's row changes nothing (the
-# lanes section only lists them): lane 1 stays picked, lane 2 as it was
-row LANE 1
+# KNOB 1 picks lane 1 (the section is renamed), and lane 2 again
+tap HOME
+wait 100
+turn K1 -1
+expect modsel 1
 tap SEL
 wait 100
-expect listopen 1
-expect modsel 1
 rowval lane 1, T2 cutoff = 
 rowval SHAPE = smooth
-rowval TARGET TRACK = T2
-rowval TARGET PAGE = Filter
-rowval TARGET KNOB = cutoff
-row LANE 2
-spin ALGO -1
-expect modglide 1 2 1
-expect modsel 1
-rowval lane 1, T2 cutoff = 
 shot mod_sections.png
-row LANE 2
+tap HOME
+wait 100
+turn K1 1
+expect modsel 2
 tap SEL
 wait 100
-expect modsel 2
 # this lane's SHAPE: ALGORITHM left a shape at a time (smooth, ease out, ease in, linear, step), stopping at step
 row SHAPE
 spin ALGO -1
@@ -161,54 +169,7 @@ spin ALGO -1
 spin ALGO -1
 expect modshape 1 2 0
 expect modglide 1 2 0
-# its target: TARGET KNOB left, the master's melodic filter (its steps and values kept), right, the mix's again;
-# TARGET TRACK right from the master: T1 (its first page's first knob a lane can take); left: the master again
-row TARGET KNOB
-spin ALGO -1
-expect modlanes 1 2
-expect modval 1 mst melf 1 255
-rowval lane 2, master melodic = 
-spin ALGO 1
-rowval TARGET PAGE = Master filter
-row TARGET TRACK
-spin ALGO 1
-rowval TARGET TRACK = T1
-expect modlanes 1 2
-spin ALGO -1
-rowval TARGET TRACK = master
-row TARGET PAGE
-rowval TARGET PAGE = Master EQ
-spin ALGO 1
-spin ALGO 1
-rowval TARGET PAGE = Master filter
-row TARGET KNOB
-spin ALGO 1
-spin ALGO 1
-rowval TARGET KNOB = mix
-rowval lane 2, master mix = 
-expect modglide 1 2 0
-# LEARN TARGET: the next knob turned by hand is the lane's new target (GLO's Master filter: the melodic), the Lanes
-# page back; then the mix again the same way
-row LEARN TARGET
-tap SEL
-wait 100
-expect page Lanes
-tap GLO
-wait 100
-expect page Master_filter
-spin K2 -10
-wait 100
-expect page Lanes
-expect modlanes 1 2
-expect modsel 2
-tap SEL
-wait 100
-row LEARN TARGET
-tap SEL
-wait 100
-tap GLO
-wait 100
-spin K3 1
+tap HOME
 wait 100
 expect page Lanes
 # PRESETS on the page: the lane picked's next shape, round (step, linear, ease in, ease out, smooth, step)

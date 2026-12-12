@@ -8,9 +8,7 @@ block 1 1 2 1
 songend stop
 expect drumhits 0
 tap SEQ
-tap SEL
-row PLAY FROM TOP
-tap SEL
+tap PLAY
 expect playing 1
 bars 2
 wait 200
@@ -20,9 +18,7 @@ wait 500
 expect drumhits 8
 # looped: round again past its end, then stopped by hand
 songend loop
-tap SEL
-row PLAY FROM TOP
-tap SEL
+tap PLAY
 expect playing 1
 bars 3
 expect playing 1

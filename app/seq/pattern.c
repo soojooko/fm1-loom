@@ -315,34 +315,6 @@ int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape)
     return lane_alloc(L, (int)LANE_MOD + tgt, pat | lane_shape_bits(shape), param, 0);
 }
 
-int mod_lane_retarget(lane_t *L, int k, int tgt, int param)
-{
-    const int o = mod_lane_find(L, lane_mod_pat(&L[k]), tgt, param);
-    if (o >= 0)
-        return o == k ? k : -1;
-    for (int q = 1; q < NQUART; q++) {           /* its later pages' lanes first, while they still match it */
-        int j = mod_lane_pg(L, k, q * PAGE_STEPS);
-        if (j >= 0) {
-            L[j].used = 0;
-            lane_epoch++;
-            L[j].trk = (uint8_t)((int)LANE_MOD + tgt);
-            L[j].param = (uint16_t)param;
-            L[j].gen++;
-            L[j].used = (uint8_t)(1 + q);
-        }
-    }
-    L[k].used = 0;                    /* (gone for the interrupt while it changes) */
-    lane_epoch++;
-    __asm__ volatile("" ::: "memory");
-    L[k].trk = (uint8_t)((int)LANE_MOD + tgt);
-    L[k].param = (uint16_t)param;
-    L[k].gen++;
-    __asm__ volatile("" ::: "memory");
-    L[k].used = 1;                    /* (a MOD lane: the first page's) */
-    lane_epoch++;
-    return k;
-}
-
 /* ----------------------------------------------------------------- lanes --- */
 int lane_find(const lane_t *L, int trk, int pat, int param, int step)
 {

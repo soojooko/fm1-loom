@@ -2,16 +2,37 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-11; read this first, it overrides older notes below)
+## Where things stand (2026-12-12; read this first, it overrides older notes below)
 
-- **Latest version: 0.31 (CONTROL: SELECT / ALGO swap, see below), identity FM-1_10003100, build id BB9561C3; installer `app/build/site`, way back `app/build/site-0.30`; built, all tests pass, flashed: the user says "working great" and is living with it for a while before deciding whether to keep X-Y (the option stays either way, Y-X the default). Committed on `mod-row` (ebb85e6) and pushed to `origin`.** 0.30 (the header: PAGE / P n / BAR n-m) the user looked at and was happy with. **0.24 to 0.30 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
-- **Next version: 0.32.** Copy `app/build/site` to `app/build/site-0.31` before packaging it.
-- **The docs describe 0.31** (2026-12-11): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
+- **Newest: 0.33 (the SEL-list cleanup, rounds 1 and 2: Lanes and Song; see "SEL lists cleanup" below): identity FM-1_10003300, build id 63671461; installer `app/build/site`, way back `app/build/site-0.32`; built, all tests pass, update-path tests also on the package; image 543,952 of 597,948 B, RAM free 38,104 B; PACKAGED, NOT YET FLASHED; COMMITTED on `mod-row` (2026-12-12, at the user's request; not pushed: pushing still needs their say-so).** **0.32 (Lanes list only) was flashed: the user says "working well"; 0.33 contains it.** 0.31 (CONTROL: SELECT / ALGO swap, see below; identity FM-1_10003100) was flashed earlier ("working great"; the user is deciding whether to keep X-Y; the option stays either way, Y-X the default) and is committed on `mod-row` (ebb85e6) and pushed to `origin`. 0.30 (the header: PAGE / P n / BAR n-m) the user looked at and was happy with. **0.24 to 0.30 are committed on `mod-row` and pushed to `origin`** (2026-12-11, at the user's request; further pushes still need their say-so). Nothing is merged into `main`: start new work from `mod-row`.
+- **Next version: 0.34.** Copy `app/build/site` to `app/build/site-0.33` before packaging it.
+- **The docs describe 0.33** (2026-12-12): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected.
-- Sizes on 0.30: image 547,512 of 597,948 B (**50,436 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
+- Sizes on 0.33: image 543,952 of 597,948 B (**53,996 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected). Export `AC79_SDK` first or the update-loader test fails.
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them.
+
+## SEL lists cleanup (the user's principle, 2026-12-11/12): SEL is for extras the main UI cannot do
+
+- **Status of the pages, in the order the user is going through them:** Lanes (round 1, 0.32) and Song (round 2, 0.33) are DONE. **The piano roll's list is deliberately left alone: the user will deal with it later as part of a broader task.** **HOME's list is next-ish, not asked yet:** it still has RANDOMIZE SOUNDS (the user called it "rubbish" for the Song list, so it probably goes) and ALL NOTES OFF. The other SEL lists (EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup) have not been gone through.
+
+### Round 1: the Lanes list (version 0.32: flashed, "working well"; committed with 0.33)
+
+- **Packaged as 0.32:** identity FM-1_10003200, build id 5789800D; installer `app/build/site`, way back `app/build/site-0.31`; image 543,896 of 597,948 B, RAM free 38,104 B; update-path tests also run on the package. **Next version: 0.33** (copy `app/build/site` to `app/build/site-0.32` first). The one build warning (`keep_t` unused in `list_build`) was there before.
+
+- **The user's principle:** SEL is for extras the main UI cannot do; what the page's own controls can do leaves the list. This is the first of the SEL lists they want to go through (the song's and the piano roll's lists may be next).
+- **The Lanes list is now:** "lane N, T2 cutoff" head: **SHAPE, CLEAR LANE, REMOVE LANE** (that order; only with a lane picked), then "pattern": SCALE (kept: Claude's call, the user agreed). Gone: the lanes section (KNOB 1 picks), TARGET TRACK / PAGE / KNOB, LEARN TARGET (**a lane can no longer be retargeted: remove it and add one**), the whole "new lane" section (ADD LANE; a lane is added with SEQ held on a sound page + a knob, or by recording a take).
+- **KNOB 2 on Lanes is empty** (the user's choice: SHAPE knob removed; MOD, -, ZOOM, VALUE). The shape is PRESETS on the page and SHAPE in the list. PRESETS with no lane now says "NO LANE / hold SEQ, turn a knob".
+- **Code removed** (`app/pages.c`, `app/ui.c`): `A_MOD_LANE / TRK / PG / KNOB / ADD / LEARN / TTRK / TPG / TKNOB / TLEARN` and their ACTION_NAME strings, `ui.mod_learn`, `ui.mpick_*`, `mod_pages`, `mod_tgt_at / place`, `mod_pick_*`, `mod_locate`, `mod_row_lane`, `mod_retarget`, `mod_retarget_step`, `mod_free_knob`, `mod_learned`, the "LEARN OFF" on pressing SEQ, `mod_lane_retarget` (`app/seq/pattern.c / .h`). `mod_page_param` stays (`knob_target` uses it). No format change. Image 543,888 B (3.9 KB less than 0.31), RAM free 38,104 B unchanged.
+- **Tests:** `modtrack.xy` (a lane learned from T2's cutoff: the song's cursor must really be on MD, so `turn K1 -1` then `turn K1 1` on the song; the host's `track 12` does not set it), `lanes.xy` (shape by PRESETS, KNOB 2 does nothing), `pagememory.xy` (the LEARN TARGET lines gone). All tests pass (158 ok, 3 skipped lines: no node / emcc). Manual: Lanes text, control table and `docs/img/screen-mod.png` (regenerated from `tools/manual_screens.xy`) updated.
+
+### Round 2: the Song list (version 0.33: packaged, not yet flashed; committed)
+
+- Done after the user said 0.32 "is working well".
+- **Song list now:** AT END, TEMPO, GROOVE TYPE, GROOVE AMOUNT, CLEAR SONG, then "other": ALL NOTES OFF. **PLAY FROM TOP gone** (`A_PLAY_SONG` and its case in `app/ui.c` deleted; tests `songend`, `export_fixture`, `export_midi`, `export_slices` now `tap SEQ` + `tap PLAY`, the cursor on bar 1). **RANDOMIZE SOUNDS** is off the Song list only: `list_home` is shared with HOME, whose list still has it (and ALL NOTES OFF); the user said it "sounds rubbish", so it probably goes from HOME too when that list is gone through (`do_random_sounds` is also used by the host's cutsweep test; NEW PROJECT's own random band, `project_random_sounds`, is separate and stays).
+- **ALL NOTES OFF (A_PANIC): the user asked what it is; explained (silences all voices, drum sounds, held keys and sends MIDI note-offs; leaves the transport and patterns alone; also on Setup's list and run by NEW PROJECT). The user decided to KEEP it on the Song list (2026-12-12).**
+- Manual: the song's SEL sentence updated.
 
 ## 0.31: CONTROL, SELECT and ALGO swapped (the user, 2026-12-11)
 

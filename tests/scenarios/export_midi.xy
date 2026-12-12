@@ -81,9 +81,7 @@ projsave 1
 backup out:export.bkp
 expect sendnotes 1
 tap SEQ
-tap SEL
-row PLAY FROM TOP
-tap SEL
+tap PLAY
 expect playing 1
 bars 8
 wait 1500

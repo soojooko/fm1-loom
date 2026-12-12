@@ -21,12 +21,10 @@ songend stop
 projsave 1
 expect slot 1 1200 4
 backup out:export.bkp
-# the song from the top (the song list's PLAY FROM TOP), recorded to its end and the tails after it
+# the song from the top (PLAY on the song, the cursor on bar 1), recorded to its end and the tails after it
 wav export_ref.wav
 tap SEQ
-tap SEL
-row PLAY FROM TOP
-tap SEL
+tap PLAY
 expect playing 1
 bars 4
 # ("bars" returns at the last sixteenth's start; the song's end stops the transport at the bar line after it, before
