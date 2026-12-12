@@ -36,7 +36,9 @@ expect page Steps
 wait 100
 expect cur3 2
 # Lanes: left from it, SEQ comes back to it, MD again, whatever the track is by then
+press SEQ
 turn SELECT 6
+release SEQ
 expect trk 12
 expect page Lanes
 tap ENV

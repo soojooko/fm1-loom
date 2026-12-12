@@ -30,6 +30,7 @@ expect projslot 1
 expect tempo 122
 # unsaved changes
 tap HOME
+tap EDIT
 bpm 100
 wait 50
 expect dirty 1
@@ -53,10 +54,3 @@ tap SEL
 wait 200
 expect projslot 3
 expect dirty 1
-# HOME's list: no project rows now
-tap HOME
-tap SEL
-norow LOAD PROJECT
-norow NEW PROJECT
-norow SAVE TO
-row RANDOMIZE SOUNDS

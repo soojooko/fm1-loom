@@ -1,0 +1,301 @@
+# the piano roll's NOTES (KNOB 3) and FUNC (KNOB 4), 2026-12-12: LEN (a length, or a note added), C<>P, ROT, DEL; on
+# the selection with the cursor in it, else on the note under the cursor (ROT and DEL: the selection only)
+wait 300
+expect page Steps
+track 2
+pat 2 1 16
+notes 2 1 1 1 100 45
+notes 2 1 5 1 100 48
+notes 2 1 9 1 100 52
+wait 60
+turn SELECT 21
+expect rollnote 45
+expect rollpos 1
+# ---- LEN on one note: right longer, left shorter; its own length back exactly
+expect slen 2 1 4
+turn K4 1
+expect slen 2 1 8
+turn K4 2
+expect slen 2 1 16
+turn K4 -3
+expect slen 2 1 4
+# at the first step there is no room to the left, and the click is not counted
+turn K4 -1
+expect slen 2 1 4
+turn K4 1
+expect slen 2 1 8
+# the whole run is one undo
+press SEL
+tap REC
+release SEL
+expect slen 2 1 4
+# past one step, left: it starts earlier and still ends where it began
+turn ALGO 4
+turn SELECT -3
+expect rollnote 48
+turn K4 -1
+expect note 2 1 4 48
+expect note 2 1 5 0
+expect slen 2 4 8
+expect rollpos 5
+turn K4 -1
+expect note 2 1 3 48
+expect slen 2 3 12
+turn K4 2
+expect note 2 1 5 48
+expect note 2 1 3 0
+expect slen 2 5 4
+# onto a step that has a note: they share one length; back again, that one has its own
+turn K4 -9
+expect noteat 2 1 1 1 45
+expect noteat 2 1 1 2 48
+expect slen 2 1 20
+expect note 2 1 5 0
+turn K4 4
+expect note 2 1 5 48
+expect slen 2 1 4
+expect noteat 2 1 1 2 0
+# right: it stops at the next note on its row
+turn ALGO 1
+turn ALGO -1
+notes 2 1 8 1 100 48
+wait 60
+turn K4 9
+expect slen 2 5 12
+turn K4 -2
+expect slen 2 5 4
+# ---- LEN on a selection: each a step a click
+turn ALGO -4
+turn SELECT 3
+expect rollnote 45
+press HOME
+turn ALGO 8
+turn SELECT -7
+release HOME
+wait 100
+expect rollpos 9
+expect rollnote 52
+turn K4 1
+expect slen 2 1 8
+expect slen 2 5 8
+expect slen 2 8 8
+expect slen 2 9 8
+turn K4 5
+expect slen 2 1 28
+expect slen 2 5 12
+expect slen 2 8 28
+wait 200
+shot len_differ.png
+turn K4 -6
+expect slen 2 1 4
+expect slen 2 5 4
+expect slen 2 9 4
+turn K4 -1
+expect note 2 1 1 45
+expect note 2 1 4 48
+expect note 2 1 7 48
+expect note 2 1 8 52
+turn K4 1
+expect note 2 1 5 48
+expect note 2 1 8 48
+expect note 2 1 9 52
+wait 200
+shot len_same.png
+# ---- ROT: round the selection's width (steps 1-9), and back
+turn K3 2
+wait 100
+shot rot.png
+turn K4 1
+expect note 2 1 2 45
+expect note 2 1 6 48
+expect note 2 1 9 48
+expect note 2 1 1 52
+turn K4 -1
+expect note 2 1 1 45
+expect note 2 1 5 48
+expect note 2 1 8 48
+expect note 2 1 9 52
+turn K4 9
+expect note 2 1 1 45
+expect note 2 1 9 52
+turn K4 -1
+expect note 2 1 9 45
+expect note 2 1 4 48
+expect note 2 1 7 48
+expect note 2 1 8 52
+turn K4 1
+expect note 2 1 1 45
+expect note 2 1 9 52
+# ---- DEL: the selection's notes gone; NOTES stays on DEL, so more turns do nothing
+turn K3 1
+wait 100
+shot del.png
+turn K4 1
+expect note 2 1 1 0
+expect note 2 1 5 0
+expect note 2 1 8 0
+expect note 2 1 9 0
+turn K4 1
+turn K4 -1
+expect note 2 1 9 0
+wait 100
+shot del_after.png
+# (the drawn box stays, empty: a tap drops it)
+tap HOME
+turn K3 -1
+turn K3 -1
+turn K3 -1
+wait 100
+shot add.png
+# ---- LEN on an empty step: ADD, one click one note; the same twist goes no further
+turn K4 -1
+expect note 2 1 9 52
+expect slen 2 9 0
+turn K4 -1
+expect slen 2 9 0
+wait 600
+turn K4 1
+expect slen 2 9 8
+press SEL
+tap REC
+release SEL
+expect slen 2 9 0
+# DEL and ROT need a selection
+turn K3 3
+turn K4 1
+expect note 2 1 9 52
+wait 100
+shot del_none.png
+turn K3 -1
+turn K4 1
+expect note 2 1 9 52
+# ---- C<>P: the note under the cursor, no HOME needed
+turn K3 -1
+wait 100
+shot clip_empty.png
+turn K4 -1
+wait 100
+shot clip_full.png
+turn ALGO 4
+expect rollpos 13
+turn K4 1
+expect note 2 1 13 52
+wait 100
+shot clip_pasted.png
+wait 700
+shot clip_after.png
+# an empty step: copy clears, and there is nothing to paste
+turn ALGO 2
+turn K4 -1
+turn K4 1
+expect note 2 1 15 0
+# ---- a kit's hit takes a length too
+turn K3 -1
+track 1
+expect page Steps
+turn ALGO -14
+expect rollpos 1
+turn K4 1
+expect note 1 1 1 1
+wait 600
+turn K4 1
+expect slen 1 1 8
+# ---- a drawn box keeps its size: a whole bar rotated, and copied to the next with its timing
+track 3
+tap SEQ
+tap SEQ
+expect page Steps
+pat 3 1 32
+notes 3 1 3 1 100 50
+notes 3 1 11 1 100 50
+wait 100
+tap HOME
+press SEQ
+turn ALGO -4
+release SEQ
+expect rollpos 1
+turn SELECT 2
+expect rollnote 50
+press HOME
+turn ALGO 15
+release HOME
+wait 100
+expect rollpos 16
+turn K3 2
+turn K4 -3
+expect note 3 1 16 50
+expect note 3 1 8 50
+expect note 3 1 3 0
+wait 100
+shot bar_rot.png
+turn K4 3
+expect note 3 1 3 50
+expect note 3 1 11 50
+expect note 3 1 16 0
+turn K3 -1
+turn K4 -1
+# (copied with the cursor on its last step: a bar on, the same place in the next)
+turn ALGO 16
+expect rollpos 32
+wait 100
+shot bar_ghost.png
+turn K4 1
+expect note 3 1 19 50
+expect note 3 1 27 50
+wait 800
+shot bar_pasted.png
+# ---- LENGTH stretches a drawn box left to keep a note that grows out of it, and back
+tap HOME
+notes 3 1 24 1 100 50
+wait 100
+turn ALGO -9
+expect rollpos 23
+press HOME
+turn ALGO 3
+release HOME
+turn K3 -1
+turn K4 -3
+expect note 3 1 21 50
+expect slen 3 21 16
+expect note 3 1 24 0
+wait 100
+shot stretch.png
+turn K4 3
+expect note 3 1 24 50
+expect slen 3 24 4
+wait 100
+shot stretch_back.png
+# ---- a tapped note's box fits it, and goes with it
+tap HOME
+turn ALGO -2
+expect rollpos 24
+tap HOME
+turn K3 1
+turn K3 1
+turn K3 1
+turn K4 1
+expect note 3 1 24 0
+wait 100
+shot fit_gone.png
+# ---- a paste partly before the pattern's start: what is there goes in, the rest dropped
+tap HOME
+press SEQ
+turn ALGO -4
+release SEQ
+press HOME
+turn ALGO 11
+release HOME
+expect rollpos 12
+turn K3 -1
+turn K3 -1
+turn K3 -1
+turn K3 1
+turn K4 -1
+press SEQ
+turn ALGO -4
+release SEQ
+expect rollpos 1
+wait 900
+shot before_start.png
+turn K4 1
+expect note 3 1 3 50

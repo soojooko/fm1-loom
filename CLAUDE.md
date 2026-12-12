@@ -2,22 +2,58 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-12; read this first, it overrides older notes below)
+## Where things stand (end of the 2026-12-12 session; read this first, it overrides older notes below)
 
-- **Open items for the next session (none started, none asked yet):** (1) the user flashes 0.34 and looks at the new SEL list headers on the device (check the b/w theme and, not yet looked at, blueprint and tape deck; the two known edge cases are under "The look of every SEL list"). (2) More SEL lists to go through one at a time in the same spirit (SEL is for extras the main UI cannot do): **HOME's list is next** (it still has RANDOMIZE SOUNDS, which the user called rubbish, and ALL NOTES OFF), then EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. **The piano roll's list is deliberately left for later: the user will do it as part of a broader task.** (3) The user is still deciding whether to keep CONTROL X-Y (0.31). Ask before starting any of these; do not guess which they want first.
-
-- **Newest: 0.34 (the SEL look: bold capital headers on a lighter grey band, see "The look of every SEL list" below): identity FM-1_10003400, build id CDB6CA31; installer `app/build/site`, way back `app/build/site-0.33`; built, all tests pass, update-path tests also on the package; image 544,088 of 597,948 B, RAM free 38,104 B; PACKAGED, NOT YET FLASHED; COMMITTED on `mod-row` and PUSHED to `origin` (2026-12-12, at the user's request; further pushes still need their say-so).** 0.33 (Lanes and Song lists; 90dda97, notes de3ae62) is in it; 0.32's Lanes list was flashed ("working well"), 0.33 was never flashed on its own. 0.31 (CONTROL: SELECT / ALGO swap, see below; identity FM-1_10003100) was flashed earlier ("working great"; the user is deciding whether to keep X-Y; the option stays either way, Y-X the default).
-- **Next version: 0.35.** Copy `app/build/site` to `app/build/site-0.34` before packaging it.
-- **The docs describe 0.34** (2026-12-12): `docs/MANUAL.md` was rewritten for the fork (keep it up to date with each change); its screenshots come from `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, with the carriage returns stripped from the script first). `README.md` and the site's front page (`tools/make_pages.py`) describe the fork too. Older notes that call the manual stale are out of date.
-- **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected.
-- Sizes on 0.34: image 544,088 of 597,948 B (**53,860 B free**); RAM free 38,104 B of which 1,656 must stay. Resource region 81,892 B. Tests: all passed, 3 skipped lines (no node / emcc); run on the package too.
+- **Version 0.42 is packaged** (identity FM-1_10004200, build id 4C8ED7E7; installer `app/build/site`, way back `app/build/site-0.41`; older ones kept down to `site-0.34`). The user flashed and tested the builds up to 0.41 ("working quite well"); 0.42 has not been reported flashed. **Next version: 0.43** (copy `app/build/site` to `app/build/site-0.42` first).
+- **Git: 0.35 to 0.42 are committed on `mod-row` and pushed to `origin`** (2026-12-12, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
+- Sizes on 0.42: image 550,104 of 597,948 B (47,844 B free); RAM free 26,048 B of which 1,656 must stay. All tests passed (158 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format.
+- **Open items (none asked for yet; do not start or guess which comes first):**
+  - The piano roll's SEL list: left for the user to go through later. Its bar operations, ROTATE and SHIFT NOTES may now overlap the selection tools.
+  - SEL lists not yet gone through: EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. (HOME's list is gone with its page.)
+  - KNOB 2 on the piano roll is free. NOTES can take more jobs.
+  - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
+  - Still deciding whether to keep CONTROL X-Y (0.31).
+  - About fifteen of the manual's screenshots are older than the app (not the piano roll's two, redone at 0.42).
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
-- To package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected). Export `AC79_SDK` first or the update-loader test fails.
-- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them.
+- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it.
+
+## The piano roll now (as of 0.42; the user's design, built 0.35 to 0.42)
+
+The user says "SELECT" / "ALGO" for the knobs as they use them, with CONTROL X-Y; the code works by role (Y-X names), and the swap is made after the encoders are read.
+
+- **Cursor:** on Steps the plain track / row knob moves the ROWS, SEQ held changes TRACKS; the other moves steps (SEQ held: a bar).
+- **HOME has no page**; it is the selection button. Held with the cursor's knobs: draws a box from the cursor (held with the cursor already in a box: drags the box and its notes, passed-over notes untouched). **A drawn box keeps the size drawn, even empty**, until a HOME tap or a track / pattern change. A tap on a note (outside a box) selects that note; this box fits it and follows it (`ui.box_fit`). A note is in a box when it STARTS in it.
+- HOME's old jobs: undo / redo SEL + REC / PLAY, tempo SEL + SELECT; knob reset and RANDOMIZE SOUNDS are gone; HOME still answers "no" and closes a list. One hold time for all buttons: 400 ms (`HOLD_MS`).
+- **Knobs:** 1 MOD, 2 empty, **3 NOTES** (LEN, C<>P, ROT, DEL), **4 FUNC**, labelled by what a turn does. SEQ held: PATTERN, LENGTH (of the pattern), START, LOOP.
+- **What FUNC works on:** the box when the cursor is in it and it holds notes (`box_sel`), else the note under the cursor. ROT and DEL only a box ("-" without).
+  - LEN: LENGTH (steps, or "<>" when they differ). Right moves the end later; left pulls it to one step, then the note starts earlier, ending where it began. A step a click for every note; stops at the next note on its row. A drawn box stretches LEFT to keep a note that grows out that way; **it does not stretch right: the user was asked and chose to keep that** (the box's width is what ROT and copy use).
+  - LEN on an empty step: ADD (one click, one note; the rest of the twist ignored until the knob rests 400 ms).
+  - C<>P: CLIP (" <> ", "O<>" once copied, "O<>O" 600 ms after a paste). Left copies, right pastes (adds to what is there). Copy on an empty step empties the clipboard. **The paste keeps the cursor where it was in the copied box** (0.42). While something is copied, a dashed preview with faint notes shows where it lands.
+  - ROT: ROTATE, round the box's width. DEL: DELETE; NOTES stays on DEL (the user), a drawn box stays.
+  - A run of LENGTH or ROTATE turns is worked from the notes as they were (turning back restores), ends at any other control, and is one undo.
+- **Data limit the user knows:** notes on one step share one length and velocity (4 at most), so a chord's length changes together.
+- A key writes or removes a note on the stopped roll **only with REC on**.
+- **How:** `ui.box_*`, `ui.fn*`; `box_live / box_in / box_sel`, `func_knob`, `func_len`, `seq_knobs`, `draw_roll`, `roll_ghost`, the clipboard (`box_clip*`) in `app/pages.c`; `box_turn`, `box_tap`, `box_hug`, `box_collect / take / put / place`, `clip_copy / paste`, `func_turn`, `fn_*`, `func_delete` in `app/ui.c` (`box_drag` holds a drag's or a run's originals). Tests: `homesel.xy` (selection), `funcknob.xy` (NOTES and FUNC).
+- **In test scripts:** a big `turn` of the cursor knobs accelerates, so reach step 1 with `press SEQ` / `turn ALGO -4` / `release SEQ`; `tapkey k` is note 53 + k; `notes T PAT S LEN VEL N..` takes LEN in steps (length code 4 a step); `expect slen T S CODE`.
+
+## To build, test and package (the routine used this session)
+
+- Simulator and tests: see "How to build and test" below; `sh tests/run_tests.sh` takes about 6 min.
+- Package: `sh ./build.sh --release X.Y`, then `python3 tools/make_pages.py app/build/loom-X.Y.fwsc X.Y app/build/site` (it ends with "no app/build/emu/app.wasm": expected). Export `AC79_SDK` first or the update-loader test fails.
+- Then the update-path tests on the package itself (in WSL): `gcc -w -o app/build/tests/ota_test base/tests/ota_test.c && app/build/tests/ota_test app/build/loom-X.Y.fwsc`; then `head -c 200000 app/build/loom.bin > app/build/tests/old_app.bin && python3 base/tools/fm1pkg_make.py app/build/tests/old_app.bin app/build/loader/ota.bin app/build/tests/old.fwsc && gcc -w -o app/build/tests/ldr_test base/tests/ldr_test.c && app/build/tests/ldr_test app/build/tests/old.fwsc app/build/loom-X.Y.fwsc`.
+- The user's flash command, for their Ubuntu terminal (give it in a `text` block): `python3 -m http.server 8000 --directory /mnt/c/work/AI/FM1/fm1-loomy/app/build/site` (the way back: the same with `site-X.Y`).
+- `docs/MANUAL.md` is kept up to date with each change. Its screenshots: `tools/manual_screens.xy` through `sh tools/gen_screens.sh` (in WSL, carriage returns stripped from the script first); it rewrites every image, so to redo only some, run the simulator on the script into `app/build/` and copy those (twice the size, nearest neighbour).
+
+## Version history of the 2026-12-12 session and before (short; details in git and the sections below)
+
+- 0.34: the SEL look (bold capital headers). Committed and pushed.
+- 0.35: the roll's track / row knob flipped. 0.36: HOME becomes the selection button, CLIP and ERASE knobs. 0.37: paste leaves the box; box hugs its notes. 0.38: one hold time, 400 ms. 0.39: hugging always; HOME tap selects a note; MOVE knob gone from the roll (the song keeps MOVE).
+- 0.40: NOTES / FUNC knobs replace ERASE and CLIP. 0.41: DEL stays on DEL; drawn boxes keep their size; paste preview. 0.42: the paste keeps the cursor's place from the copy.
 
 ## SEL lists cleanup (the user's principle, 2026-12-11/12): SEL is for extras the main UI cannot do
 
-- **Status of the pages, in the order the user is going through them:** Lanes (round 1, 0.32) and Song (round 2, 0.33) are DONE. **The piano roll's list is deliberately left alone: the user will deal with it later as part of a broader task.** **HOME's list is next-ish, not asked yet:** it still has RANDOMIZE SOUNDS (the user called it "rubbish" for the Song list, so it probably goes) and ALL NOTES OFF. The other SEL lists (EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup) have not been gone through.
+- **Status of the pages:** Lanes (round 1, 0.32) and Song (round 2, 0.33) are DONE. The piano roll's list is left for later (the user). HOME's list is gone: HOME has had no page since 0.36. The other SEL lists (EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup) have not been gone through.
 
 ### The look of every SEL list (the user, 2026-12-12; version 0.34: built, tested, packaged, not flashed; committed and pushed)
 

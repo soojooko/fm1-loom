@@ -48,10 +48,10 @@ shot bass_done.png
 tap PLAY
 wait 2500
 tap PLAY
-press HOME
+press SEL
 tap REC
-release HOME
-press HOME
+release SEL
+press SEL
 tap PLAY
-release HOME
+release SEL
 expect playing 0

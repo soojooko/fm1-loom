@@ -16,9 +16,9 @@ tap OCT-
 tap OCT-
 release SEQ
 expect note 2 1 1 36
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect note 2 1 1 48
 # a kit: nothing moves
 track 1

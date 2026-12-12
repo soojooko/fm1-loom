@@ -3,7 +3,6 @@
 # put back: the first tempo, also after a restart. Refused while playing (STOP FIRST) and when the file is damaged.
 wait 300
 tap HOME
-expect page Home
 bpm 140
 wait 40
 expect tempo 140

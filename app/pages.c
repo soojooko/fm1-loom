@@ -279,9 +279,6 @@ static struct {
                                                       * PASTE (the copy, its locks only): kept from list to list */
     uint8_t song_bar, song_first, song_kept;         /* the song screen: the cursor's bar, the first shown, and as it
                                                       * was when PLAY was pressed */
-    step_t mv;                                       /* MOVE: the note's own length, velocity .. while it passes
-                                                      * through a step it shares (mv_at: that step + 1) */
-    uint16_t mv_key, mv_at;                          /* (mv's track, pattern and note) */
     uint8_t last_roll;                               /* SEQ's page last shown: 1 the pattern editor, 0 the song */
     uint8_t playing;
     uint32_t sig[6];
@@ -322,6 +319,19 @@ static struct {
     uint8_t sl_on, sl_fixed;                         /* the page was there the last time; slice 1's "fixed" said */
     uint8_t cat_k, cat_n;                            /* the centre catch: the knob holding at the centre + 1, the
                                                       * detents it still holds for (centre_catch) */
+    /* the piano roll's selection (HOME held and the cursor's knobs): steps c0..c1, rows lo..hi (notes; a kit: sounds
+     * 1..), of that track and pattern, box_end the last step it covers (past c1: a long note's tail, which selects
+     * nothing more); the corner it was drawn from; what this hold of HOME does (0 nothing yet, 1
+     * draws, 2 drags) */
+    uint8_t box_on, box_trk, box_pat, box_c0, box_c1, box_end, box_lo, box_hi, box_ac, box_av, box_mode;
+    uint8_t box_fit;             /* the selection is a tapped note's: it fits it (a drawn one keeps its size) */
+    uint8_t fn_c0;               /* a drawn selection's left edge when a LENGTH run began (it stretches, and back) */
+    /* the roll's NOTES (KNOB 3) and FUNC (KNOB 4): fn what FUNC does; fn_live a run of LENGTH or ROTATE turns (FL_*),
+     * on fn_trk's pattern fn_pat, fn_d clicks from how the notes were, fn_box: the selection's, fn_w: the columns a
+     * rotation wraps in; fn_mute: FUNC ignored till it rests (after ADD, DELETE); paste_t: just pasted */
+    uint8_t fn, fn_live, fn_trk, fn_pat, fn_box, fn_w, fn_mute, pasted;
+    int16_t fn_d;
+    uint32_t fn_t, paste_t;
 } ui;
 
 /* SEL: the screen as a list: the page's knobs, then its actions */
@@ -821,6 +831,33 @@ static int roll_find(int trk, int v, int at)
     }
     return -1;
 }
+static int note_cells(const step_t *st) { return st->len ? (step_len_q(st->len) + 3) / 4 : 1; }   /* its steps */
+static int box_has(const step_t *st, int drum, int v)   /* step st holds note v (a kit: sound v) */
+{
+    if (drum)
+        return kit_has(st, v);
+    for (int k = 0; k < SN; k++)
+        if (st->note[k] == v)
+            return 1;
+    return 0;
+}
+enum { FN_LEN, FN_CLIP, FN_ROT, FN_DEL, NFN };       /* NOTES' choices (ui.fn) */
+enum { FL_NONE, FL_LEN, FL_ROT };                    /* (ui.fn_live) */
+#define PASTED_MS 600u                               /* CLIP shows "O<>O" this long after a paste */
+/* a selected or copied note */
+#define NBOX 512                                     /* the most notes a selection or the clipboard holds */
+typedef struct {
+    uint8_t x, y;                                    /* steps from the left, rows from the lowest (the clipboard: the top) */
+    uint8_t vel, len, nudge, cond;                   /* its step's */
+    uint8_t hv, hh, ht;                              /* a kit hit's own lanes: velocity, settings, pitch */
+    uint8_t own;                                     /* dragged: it put the note there (0: one was there already) */
+} bnote_t;
+static bnote_t box_clip[NBOX];                       /* the clipboard: its notes, */
+static uint16_t box_nclip;                           /* how many (0: nothing copied), */
+static uint8_t box_clip_drum, box_clip_w, box_clip_h;   /* a kit's?, its steps and rows as copied, */
+static uint8_t box_clip_ax, box_clip_ay;             /* the cursor in it then (steps from the left, rows from the top): */
+                                                     /* a paste puts that spot on the cursor */
+static uint8_t box_clip_gen;                         /* (changed: the paste preview drawn anew) */
 #define NCIN 4                                       /* the count-in's choices (proj.rsv[0]): off, 1 bar, 2 bars, on note */
 #define CIN_NOTE 3
 static int recording(void) { return seq.rec || seq.rec_wait || seq.rec_pend || ui.rec_armed; }
@@ -859,7 +896,7 @@ static void rec_mode_set(int m)
  * playing, the page's own, recorded as they turn (a punch-in of motion, as the keys punch in notes) */
 static int rec_settings(void)
 {
-    return (ui.btn >> B_REC & 1u) && !home_held() &&
+    return (ui.btn >> B_REC & 1u) && !(ui.btn >> B_SEL & 1u) &&
            (!playing() || steps_page(ui.page) || ui.page == P_SONG || (ui.page == P_MOD && mod_sel()));
 }
 /* START (SEQ held, knob 1 on the song and on the piano roll): where PLAY and REC begin, one setting for each page.
@@ -1704,6 +1741,68 @@ static int pat_knobs(int trk, int pt, uint16_t *out)
     }
     return n;
 }
+static int mm_on(void);
+static int box_live(void)                            /* a selection, on the roll as it is shown */
+{
+    return ui.box_on && roll_page() && !mm_on() && ui.box_trk == sel_trk() && ui.box_pat == cur_pat(sel_trk()) &&
+           ui.box_end < tp_len(tpat(sel_trk()));
+}
+static int box_in(void)                              /* and the cursor in it */
+{
+    const int at = box_live() ? roll_at(sel_trk()) : 0, v = box_live() ? roll_v() : 0;
+    return box_live() && at >= ui.box_c0 && at <= ui.box_end && v >= ui.box_lo && v <= ui.box_hi;
+}
+/* the cursor in a selection that has notes: what the knobs work on (else the note under the cursor) */
+static int box_sel(void)
+{
+    if (!box_in())
+        return 0;
+    const int trk = sel_trk(), drum = is_drum(trk);
+    for (int s = ui.box_c0; s <= ui.box_c1; s++) {
+        const step_t *st = pat_st(&pats, tpat(trk), s);
+        for (int v = ui.box_lo; !step_empty(st) && v <= ui.box_hi; v++)
+            if (box_has(st, drum, v))
+                return 1;
+    }
+    return 0;
+}
+/* the length, in steps, of what LENGTH would change: the selection's notes (the cursor in it), else the note under the
+ * cursor. 0: they differ; -1: no note there (FUNC adds one) */
+static int func_len(void)
+{
+    const int trk = sel_trk(), drum = is_drum(trk);
+    int n = -1;
+    if (!box_sel()) {
+        const int s = roll_find(trk, roll_v(), roll_at(trk));
+        return s < 0 ? -1 : note_cells(pat_st(&pats, tpat(trk), s));
+    }
+    for (int s = ui.box_c0; s <= ui.box_c1; s++) {
+        const step_t *st = pat_st(&pats, tpat(trk), s);
+        for (int v = ui.box_lo; !step_empty(st) && v <= ui.box_hi; v++)
+            if (box_has(st, drum, v)) {
+                if (n >= 0 && n != note_cells(st))
+                    return 0;
+                n = note_cells(st);
+            }
+    }
+    return n;
+}
+/* the roll's KNOB 4: named for what a turn of it does */
+static void func_knob(knob_t *k)
+{
+    static char t[8];
+    if (ui.fn == FN_CLIP) {
+        const int just = ui.pasted && plat_ms() - ui.paste_t < PASTED_MS;
+        kv(k, "CLIP", just ? "O<>O" : box_nclip ? "O<>   " : " <> ", 0, 0);
+    } else if (ui.fn == FN_ROT || ui.fn == FN_DEL)
+        kv(k, ui.fn == FN_ROT ? "ROTATE" : "DELETE", box_sel() ? "<>" : "-", 0, 0);
+    else {
+        const int n = func_len();
+        if (n > 0)
+            num_s((uint32_t)n, t);
+        kv(k, n < 0 ? "ADD" : "LENGTH", n > 0 ? t : "<>", 0, 0);
+    }
+}
 static int mm_on(void)                               /* mod mode: on Steps, that track and pattern, the lane there */
 {
     uint16_t pl[NPKN];
@@ -2243,12 +2342,14 @@ static void sl_knobs(knob_t *k)
 /* SEQ held on its pages: no knobs, on the song and the pattern editor alike (kept free for editing features;
  * QUANT, GATE and SHAPE are rows of the editor's SEL list, QUANT on REC held too). They go after a moment, so a tap
  * does not flash it, or at once when the hold is used */
-#define SEQ_ALT_MS 300u
+/* a button held this long is a hold, not a click: one time for every button (2026-12-12; before: 900, REC 400, SEQ's
+ * knobs 300). Its release then does nothing, REC is not a tap, SEQ's held knobs show */
+#define HOLD_MS 400u
 static int seq_alt(void)
 {
     return (ui.btn >> B_SEQ & 1u) && !lst.open && !ui.ask && !ui.held && !ui.lockpg &&
            (ui.page == P_SONG || steps_page(ui.page) || (ui.page == P_MOD && mod_sel())) &&
-           ((ui.btn_used >> B_SEQ & 1u) || plat_ms() - ui.btn_t[B_SEQ] >= SEQ_ALT_MS);
+           ((ui.btn_used >> B_SEQ & 1u) || plat_ms() - ui.btn_t[B_SEQ] >= HOLD_MS);
 }
 static void par_name(int trk, int p, char *o)         /* a parameter's knob name */
 {
@@ -2288,7 +2389,13 @@ static void seq_knobs(knob_t *k, int song)
         for (int i = 0; i < 4; i++)
             k[i].live = -1;
         kv(&k[0], "MOD", song && mod_sel() ? "on" : "off", song && mod_sel(), 1);
-        k[1] = move;
+        if (song)
+            k[1] = move;
+        else {                                       /* the roll: what FUNC does, FUNC */
+            static const char *const FN_NAME[NFN] = {"LEN", "C<>P", "ROT", "DEL"};
+            kv(&k[2], "NOTES", FN_NAME[ui.fn % NFN], 0, 0);
+            func_knob(&k[3]);
+        }
         return;
     }
     const int v = song ? start_song() : start_steps();
@@ -2379,11 +2486,6 @@ static void page_knobs(knob_t *k)
             kn(&k[0], "PATTERN", cur_pat(trk) + 1, NPATT);
         kn(&k[1], "LENGTH", tp_len(tp), NSTEP);
         if (roll_page()) {                           /* (the piano roll: SCALE in SEL's) */
-            static char mn[4];
-            const int s = roll_find(trk, roll_v(), roll_at(trk));
-            if (s >= 0)
-                num_s((uint32_t)s + 1u, mn);         /* (the step the note starts on) */
-            kv(&k[2], "MOVE", s >= 0 ? mn : "-", 0, 0);   /* (SCALE: the SEL list's) */
             seq_knobs(k, 0);
         } else {
             kname(&k[2], "SCALE", TS_NAME, tp->scale, NTS);
@@ -4074,6 +4176,41 @@ static void roll_block(int32_t x0, int32_t x1, int32_t y, int32_t h, uint16_t in
     if (x1 - x0 > 2)
         cv_round(x0 + 1, y + 1, x1 - x0 - 1, h - 2, 3, ink);
 }
+/* where CLIP's paste would go, its top left at column col, row row of the grid (either may be off it): the copied
+ * notes faint, a dashed line round what was copied. end: the pattern's end, in columns (a paste drops what is past it) */
+static void roll_ghost(int col, int row, int rows, int rh, int end, uint16_t ink)
+{
+    const int cols = end < 16 ? end : 16;
+    const int32_t gx = RL_X + cols * RL_CW, gy = RL_Y + rows * rh;
+    for (int i = 0; i < box_nclip; i++) {
+        const bnote_t *b = &box_clip[i];
+        const int c = col + b->x, r = row + b->y;
+        const int q = b->len && step_len_q(b->len) > 4 ? step_len_q(b->len) : 4;
+        if (c < 0 || c >= cols || r < 0 || r >= rows)
+            continue;
+        const int32_t x0 = RL_X + c * RL_CW + 2;
+        const int32_t x1 = RL_X + c * RL_CW + q * RL_CW / 4;
+        for (int32_t y = RL_Y + r * rh + 2; y < RL_Y + (r + 1) * rh - 2; y++)
+            for (int32_t x = x0; x < x1 && x < gx; x++)
+                cv_blend(x, y, ink, 130u);
+    }
+    const int32_t x0 = RL_X + col * RL_CW, x1 = x0 + box_clip_w * RL_CW;
+    const int32_t y0 = RL_Y + row * rh, y1 = y0 + box_clip_h * rh - 1;
+    for (int32_t x = x0 < RL_X ? RL_X : x0; x <= x1 && x <= gx && x < 240; x++)
+        if ((x - x0) % 6 < 3) {
+            if (y0 >= RL_Y && y0 < gy)
+                cv_blend(x, y0, K_TEXT, 170u);
+            if (y1 >= RL_Y && y1 < gy)
+                cv_blend(x, y1, K_TEXT, 170u);
+        }
+    for (int32_t y = y0 < RL_Y ? RL_Y : y0; y <= y1 && y < gy; y++)
+        if ((y - y0) % 6 < 3) {
+            if (x0 >= RL_X && x0 <= gx && x0 < 240)
+                cv_blend(x0, y, K_TEXT, 170u);
+            if (x1 >= RL_X && x1 <= gx && x1 < 240)
+                cv_blend(x1, y, K_TEXT, 170u);
+        }
+}
 /* mod mode's strip under the keys (y0 .. y0 + h): the knob's values on the 16 steps, a dot where one is set, the line
  * what plays, dotted the knob's own; the cursor's step framed */
 #define MM_H 33                                      /* what the strip takes of the rows' room, at least */
@@ -4193,6 +4330,14 @@ static void draw_roll(void)
     if (start_steps() == 3)
         loop_get(0, &la, &lb);
     h = hash_u(h, (uint32_t)(la + 1) | (uint32_t)lb << 12);
+    const int boxed = box_live();
+    const int ghost = !mm && !lst.open && ui.fn == FN_CLIP && box_nclip && box_clip_drum == drum;   /* (the paste's) */
+    h = hash_u(h, ghost ? 1u + box_clip_gen : 0u);
+    if (boxed)
+        h = hash_u(h, (uint32_t)ui.box_c0 | (uint32_t)ui.box_c1 << 8 | (uint32_t)ui.box_lo << 16 |
+                          (uint32_t)ui.box_hi << 24);
+    if (boxed)
+        h = hash_u(h, ui.box_end);
     for (int s = 0; s < len; s++) {
         const step_t *st = pat_st(&pats, tp, s);
         h = hash_u(h, (uint32_t)st->note[0] | (uint32_t)st->note[1] << 8 | (uint32_t)st->note[2] << 16 |
@@ -4276,6 +4421,39 @@ static void draw_roll(void)
                         roll_block(x0, x1, RL_Y + (top - st->note[k]) * rh, rh, ink);
         }
     }
+    if (boxed) {                                     /* the selection: tinted, its notes (those that start in it)
+                                                      * white, a frame */
+        const int a = clampi(ui.box_c0 - first, 0, 16), b = clampi(ui.box_end - first + 1, 0, 16);
+        const int r0 = clampi(drum ? ui.box_lo - 1 - d0 : top - ui.box_hi, 0, rows);
+        const int r1 = clampi(drum ? ui.box_hi - d0 : top - ui.box_lo + 1, 0, rows);
+        if (a < b && r0 < r1) {
+            const int32_t x = RL_X + a * RL_CW, w = (b - a) * RL_CW + 1, y = RL_Y + r0 * rh, hh = (r1 - r0) * rh;
+            for (int32_t j = y; j < y + hh; j++)
+                for (int32_t i = x; i < x + w && i < 240; i++)
+                    cv_blend(i, j, K_TEXT, 55u);
+            for (int s = ui.box_c0; s <= ui.box_c1; s++) {
+                const step_t *st = pat_st(&pats, tp, s);
+                const int32_t x0 = RL_X + (s - first) * RL_CW;
+                const int q = st->len && step_len_q(st->len) > 4 ? step_len_q(st->len) : 4;
+                if (step_empty(st) || x0 + q * RL_CW / 4 <= RL_X || x0 >= 240)
+                    continue;
+                for (int r = r0; r < r1; r++) {
+                    int has = 0;
+                    if (drum)
+                        has = kit_has(st, d0 + r + 1);
+                    else
+                        for (int k = 0; k < SN; k++)
+                            has |= st->note[k] && st->note[k] == top - r;
+                    if (has)
+                        roll_block(x0, x0 + q * RL_CW / 4, RL_Y + r * rh, rh, K_TEXT);
+                }
+            }
+            cv_rect(x, y, w, 2, K_TEXT);
+            cv_rect(x, y + hh - 2, w, 2, K_TEXT);
+            cv_rect(x, y, 2, hh, K_TEXT);
+            cv_rect(x + w - 2, y, 2, hh, K_TEXT);
+        }
+    }
     for (int c = 0; c < 2; c++) {                    /* the playhead's column (stopped: the cursor's); playing, the
                                                       * cursor's faint beside it */
         const int s = c ? at : col;
@@ -4286,6 +4464,8 @@ static void draw_roll(void)
             for (int32_t i = x; i < x + RL_CW - 1; i++)
                 cv_blend(i, j, K_TEXT, c ? 40u : 90u);
     }
+    if (ghost)
+        roll_ghost(at - first - box_clip_ax, sel - box_clip_ay, rows, rh, len - first, ink);
     if (!mm && at >= first && at < first + 16) {     /* the cursor: the cell on the picked row framed */
         const int32_t x = RL_X + (at - first) * RL_CW + 1, y = RL_Y + sel * rh;
         const uint16_t fr = recording() ? K_REC : K_TEXT;    /* (REC on: red) */

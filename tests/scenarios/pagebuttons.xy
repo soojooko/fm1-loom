@@ -9,11 +9,9 @@ tap SEQ
 expect page Song
 tap SEQ
 expect page Steps
-# HOME: its one page
+# HOME opens no page
 tap HOME
-expect page Home
-tap HOME
-expect page Home
+expect page Steps
 # a group's button from another group: the page it was last on (the first time: its first)
 tap EDIT
 expect page Engine
@@ -31,19 +29,21 @@ tap SEQ
 expect page Steps
 tap ENV
 expect page Filter
-# SELECT is the track on a page, and leaves the page alone, the piano roll too (its rows: SEQ held)
+# SELECT is the track on a page, and leaves the page alone, but on the piano roll it is the rows (the track: SEQ held)
 turn SELECT 1
 expect trk 2
 expect page Filter
 tap SEQ
-turn SELECT 1
-expect trk 3
-expect page Steps
-turn SELECT -1
-expect trk 2
 press SEQ
 turn SELECT 1
 release SEQ
+expect trk 3
+expect page Steps
+press SEQ
+turn SELECT -1
+release SEQ
+expect trk 2
+turn SELECT 1
 expect trk 2
 expect page Steps
 expect rollnote 65
@@ -81,18 +81,18 @@ tap HOME
 expect page Steps
 expect trk 4
 # HOME held: SELECT is the tempo
-press HOME
+press SEL
 turn SELECT 1
-release HOME
+release SEL
 expect page Steps
 expect trk 4
 # a page button held: PRESETS moves through its pages, round both ways; from another button's page it goes to that group
 # first; letting go does nothing more
 press HOME
 turn PRESET 1
-expect page Home
+expect page Steps
 release HOME
-expect page Home
+expect page Steps
 press GLO
 turn PRESET -1
 expect page FX_I

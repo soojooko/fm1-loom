@@ -86,10 +86,8 @@ tap REC
 tapkey 16
 expect note 2 1 5 67
 tap REC
-# SEQ + SELECT moves the rows, MOD staying
-press SEQ
+# SELECT moves the rows, MOD staying
 turn SELECT -2
-release SEQ
 expect knobnum1 1
 shot rows.png
 # MOD off: the grid back, the marks under the steps with values
@@ -99,9 +97,13 @@ shot marks.png
 # off by itself on another track, and on another page
 turn K1 1
 expect knobnum1 1
+press SEQ
 turn SELECT 1
+release SEQ
 wait 100
+press SEQ
 turn SELECT -1
+release SEQ
 wait 100
 expect knobnum1 0
 turn K1 1

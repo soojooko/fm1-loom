@@ -63,15 +63,15 @@ cursor 3
 turn K4 1
 expect loopfrom 2
 expect loopto 3
-# ---- undo takes the last run of edits back (HOME + REC)
+# ---- undo takes the last run of edits back (SEL + REC)
 wait 1500
 cursor 4
 turn K4 1
 expect loopto 4
 release SEQ
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect loopto 3
 expect loopfrom 2
 # ---- PLAY begins at the loop's first bar (the cursor elsewhere), and loops it, blocks or none

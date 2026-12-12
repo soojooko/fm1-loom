@@ -146,10 +146,3 @@ turn ALGO -1
 rowval GATE = 50%
 tap SEL
 expect page Steps
-# HOME held and KNOB 1 on HOME: the tempo's tenths
-tap HOME
-expect page Home
-press HOME
-turn K1 3
-release HOME
-expect tempo 120

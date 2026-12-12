@@ -14,9 +14,9 @@ expect par2.engine 1
 wait 1200
 turn ALGO 1
 expect par2.engine 2
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect par2.engine 1
 # EDIT held: ALGORITHM does nothing (no engine change), PRESETS the pages
 press EDIT

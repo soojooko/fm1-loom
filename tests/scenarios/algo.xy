@@ -27,13 +27,12 @@ expect trk 1
 tap GLO
 turn SELECT -1
 expect trk 11
-# HOME: SELECT through the tracks as elsewhere
-tap HOME
-expect page Home
+# Engine: SELECT through the tracks as elsewhere
+tap EDIT
 track 1
 expect trk 1
 turn SELECT -1
 expect trk 1
-expect page Home
+expect page Engine
 turn SELECT 20
 expect trk 8

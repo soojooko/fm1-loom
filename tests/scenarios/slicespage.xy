@@ -1,5 +1,5 @@
 # the Slices page (2026-11-30): EDIT's second on a slice track whose SLICES knob is custom. Its controls, its limits and
-# messages, undo, what OCT, HOME, SEL and PRESETS do there, two tracks, the lanes all used, and a save. The saved points
+# messages, undo, what OCT, SEL and PRESETS do there, two tracks, the lanes all used, and a save. The saved points
 # are checked (expect cuts, cut, cutsrc, cutlane), not only the screen. slicesedge.xy: samples missing or too short, zoom,
 # and when the page is there; tests/slices_keys.py: the slice a key selects, and held keys; tests/slices_picture.py: the
 # picture. The bank: customslice.xy's, "cut" (par 17, 16384 samples at 22050 Hz: slices at 0, 2048, 6144, 8192 and
@@ -188,49 +188,10 @@ expect cut 3 3 2563
 undo
 expect cut 3 3 2282
 expect sel 3
-# ---- HOME + a knob: the point where the sample has it (the points the first edit copied), slice 1, x1
-wait 1200
-listen
-press HOME
-turn K2 1
-release HOME
+# (slice 3 moved well up, to make room below it)
+spin K2 30
+spin K3 88
 wait 100
-expect page Slices
-expect cut 3 3 6144
-said start 0.278 s
-undo
-expect cut 3 3 2282
-press HOME
-turn K3 1
-release HOME
-wait 100
-expect cut 3 3 6144
-said fine 24576
-expect cuts 3 5
-turn K4 3
-press HOME
-turn K4 1
-release HOME
-expect zoom 1
-turn K1 -1
-turn K1 2
-expect sel 4
-press HOME
-turn K1 1
-release HOME
-expect sel 1
-# (a reset right after a turn is an undo of its own)
-turn K1 2
-wait 1200
-spin K2 2
-expect cut 3 3 6400
-press HOME
-turn K2 1
-release HOME
-expect cut 3 3 6144
-undo
-expect cut 3 3 6400
-redo
 turn K1 -2
 # no room at its old place: slice 2's end moved to before slice 3's old start
 turn K1 1
@@ -249,19 +210,11 @@ expect cut 3 3 1024
 turn K1 -1
 wait 1200
 listen
-press HOME
-turn K2 1
-release HOME
-wait 100
-said CAN'T RESET slices in the way
-expect cut 3 2 768
-expect sel 2
 undo
+wait 100
 expect cut 3 3 2304
-wait 1200
-press HOME
-turn K2 1
-release HOME
+spin K2 10
+wait 100
 wait 100
 expect cut 3 2 2048
 # another count: it says so, and nothing changes
@@ -277,13 +230,7 @@ expect sel 3
 expect cut 3 3 2176
 spin K2 1
 expect cut 3 3 2239
-press HOME
-turn K2 1
-release HOME
-wait 100
-said CAN'T RESET count changed
-expect cut 3 3 2239
-# ---- slice 1's start moves too (what is before it does not play), up to slice 2; a split keeps it, HOME + START puts it
+# ---- slice 1's start moves too (what is before it does not play), up to slice 2; a split keeps it, FINE puts it back
 # at 0; OCT- and REMOVE POINT do not remove it
 turn K1 -2
 expect sel 1
@@ -308,9 +255,7 @@ wait 60
 said CAN'T MERGE slice 1
 expect cuts 3 6
 expect cut 3 1 129
-press HOME
-turn K2 1
-release HOME
+spin K3 -516
 wait 60
 expect cut 3 1 0
 expect cut 3 2 2048
@@ -397,12 +342,6 @@ turn K1 1
 wait 1200
 spin K2 1
 expect cut 3 2 4224
-press HOME
-turn K2 1
-release HOME
-wait 100
-said CAN'T RESET count changed
-expect cut 3 2 4224
 # the count alone changed, by an undo: said too
 turn K1 -9
 tap SEL
@@ -411,13 +350,13 @@ turn ALGO 1
 tap SEL
 wait 1500
 listen
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 wait 500
-press HOME
+press SEL
 tap PLAY
-release HOME
+release SEL
 wait 500
 tap SEL
 row EVEN SLICES

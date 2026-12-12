@@ -768,16 +768,6 @@ static void sl_knob(int k, int32_t e)
     } else                                       /* START: 1/128 of what the picture shows; FINE: 1/65536 of the sample */
         sl_edit(CE_MOVE, (int)e * (k == 1 ? 512 >> ui.sl_zoom : 1));
 }
-static int sl_reset(int k)                        /* HOME + a knob: 0 (why is said) or 1 (its value to be) */
-{
-    if (k == 0)
-        sl_select(0);
-    else if (k == 3)
-        ui.sl_zoom = 0;
-    else
-        return sl_edit(CE_RESET, 0);
-    return 1;
-}
 static void do_undo(int redo)
 {
     char t[24];
@@ -1328,10 +1318,9 @@ static void loop_turn(int d)
     if (bad)
         say_no("INVALID LOOP", 0);
 }
-#define REC_TAP_MS 400u                          /* REC held longer (to see its knobs): not a tap */
 static void rec_tap(void)                        /* REC clicked: released, nothing done while it was held */
 {
-    if (plat_ms() - ui.btn_t[B_REC] >= REC_TAP_MS)
+    if (plat_ms() - ui.btn_t[B_REC] >= HOLD_MS)      /* (held, to see its knobs) */
         return;
     if (ui.page == P_SONG || mod_sel()) {
         song_rec();
@@ -1371,7 +1360,7 @@ static void rec_down(void)
 static void rec_up(void)
 {
     if (ui.rec_held && !ui.rec_latched) {
-        if (!(ui.btn_used >> B_REC & 1u) && plat_ms() - ui.btn_t[B_REC] < REC_TAP_MS) {
+        if (!(ui.btn_used >> B_REC & 1u) && plat_ms() - ui.btn_t[B_REC] < HOLD_MS) {
             ui.rec_latched = 1;                  /* (a click, nothing played or turned meanwhile) */
             rec_say_on();
         } else
@@ -2522,6 +2511,7 @@ static void button_down(int b)
     if (b == B_PLAY)
         play_press();
 }
+static void box_tap(void);
 static void button_up(int b)
 {
     if (lst.open && b == PAGE_BTN[page_group(ui.page)].btn && b != B_HOME) {
@@ -2553,7 +2543,7 @@ static void button_up(int b)
         else if (lst.open)
             lst.open = 0;
         else
-            page_button(B_HOME);
+            box_tap();
         break;
     case B_SAVE:
         if (lst.open && lst.bt && !ui.ask && lst.n && lst.row[lst.sel].id == A_BT_DEV) {   /* (a device: connect) */
@@ -2647,7 +2637,6 @@ static void button_up(int b)
         break;
     }
 }
-#define HOLD_MS 900u                             /* (held this long, a button's release does nothing) */
 #define KEY_LONG_MS 900u
 static void holds(void)
 {
@@ -2719,112 +2708,591 @@ static void pattern_octave(int t, int d)
 }
 /* ---- MOVE (KNOB 3): the note, or the song's block, under the cursor along its row; the cursor goes with it; another
  * one, or the end, stops it */
-static int note_cells(const step_t *st) { return st->len ? (step_len_q(st->len) + 3) / 4 : 1; }
-static int step_has_v(const step_t *st, int drum, int v)
+/* ---- the piano roll's selection (2026-12-12): HOME held and the cursor's knobs draw it (held with the cursor in it:
+ * drag it); NOTES and FUNC work on it (length, copy and paste, rotate, delete). A note is selected by the step it
+ * starts on */
+static bnote_t box_drag[NBOX];
+static uint16_t box_ndrag;
+static uint8_t box_kept;
+
+static uint8_t box_lane(int trk, int pt, int param, int s)
 {
-    if (drum)
-        return kit_has(st, v);
-    for (int k = 0; k < SN; k++)
-        if (st->note[k] == v)
+    const int l = lane_find(pats.lane, trk, pt, param, s);
+    return l < 0 ? LOCK_NONE : pats.lane[l].val[LV(s)];
+}
+static void box_lane_set(int trk, int pt, int param, int s, uint8_t v)
+{
+    int l = lane_find(pats.lane, trk, pt, param, s);
+    if (v == LOCK_NONE) {
+        if (l >= 0 && pats.lane[l].val[LV(s)] != LOCK_NONE) {
+            pats.lane[l].val[LV(s)] = LOCK_NONE;
+            lane_drop_empty(l);
+        }
+        return;
+    }
+    if (l >= 0 || (l = lane_alloc(pats.lane, trk, pt, param, s)) >= 0)
+        pats.lane[l].val[LV(s)] = v;
+}
+/* the notes starting in steps c0..c1, rows lo..hi: into out (rows counted from lo), how many; -1: more than NBOX */
+static int box_collect(bnote_t *out, int c0, int c1, int lo, int hi)
+{
+    const int trk = sel_trk(), pt = cur_pat(trk), drum = is_drum(trk);
+    int n = 0;
+    for (int s = c0; s <= c1; s++) {
+        const step_t *st = pat_st(&pats, tpat(trk), s);
+        if (step_empty(st))
+            continue;
+        for (int v = lo; v <= hi; v++) {
+            bnote_t *b;
+            if (!box_has(st, drum, v))
+                continue;
+            if (n >= NBOX)
+                return -1;
+            b = &out[n++];
+            b->x = (uint8_t)(s - c0);
+            b->y = (uint8_t)(v - lo);
+            b->vel = st->vel;
+            b->len = st->len;
+            b->nudge = (uint8_t)st->nudge;
+            b->cond = st->cond;
+            b->hv = b->hh = b->ht = LOCK_NONE;
+            b->own = 1;
+            if (drum) {
+                b->hv = box_lane(trk, pt, (int)LANE_VEL0 + v - 1, s);
+                b->hh = box_lane(trk, pt, (int)LANE_HIT0 + v - 1, s);
+                b->ht = box_lane(trk, pt, (int)LANE_TUNE0 + v - 1, s);
+            }
+        }
+    }
+    return n;
+}
+static void box_take(int s, int v)               /* note v (a kit: sound v) off step s */
+{
+    const int trk = sel_trk(), pt = cur_pat(trk), drum = is_drum(trk);
+    step_t *st = pat_stw(&pats, tpat(trk), s);
+    if (!box_has(st, drum, v))
+        return;
+    if (drum) {
+        kit_set(st, kit_mask(st) & ~(1u << (v - 1)));
+        hit_sound_off(trk, pt, s, v - 1);
+        box_lane_set(trk, pt, (int)LANE_VEL0 + v - 1, s, LOCK_NONE);
+    } else
+        step_toggle_note(st, v);
+    step_fresh_if_empty(st);
+}
+static int box_put(int s, int v, const bnote_t *b)   /* 1 added, 0 there already, -1 no room */
+{
+    const int trk = sel_trk(), pt = cur_pat(trk), drum = is_drum(trk);
+    step_t *st = pat_stw(&pats, tpat(trk), s);
+    int n = 0;
+    if (!pat_has(tpat(trk), s))
+        return -1;
+    if (box_has(st, drum, v))
+        return 0;
+    for (int k = 0; !drum && k < SN; k++)
+        n += st->note[k] != 0;
+    if (n >= SN)
+        return -1;
+    if (step_empty(st)) {                        /* (a free step: all the note had; else it takes the step's) */
+        memset(st, 0, sizeof *st);
+        st->vel = b->vel;
+        st->len = b->len;
+        st->nudge = (int8_t)b->nudge;
+        st->cond = b->cond;
+    }
+    if (!drum) {
+        step_toggle_note(st, v);
+        return 1;
+    }
+    kit_add(st, v);
+    hit_sound_off(trk, pt, s, v - 1);
+    box_lane_set(trk, pt, (int)LANE_VEL0 + v - 1, s, b->hv);
+    box_lane_set(trk, pt, (int)LANE_HIT0 + v - 1, s, b->hh);
+    box_lane_set(trk, pt, (int)LANE_TUNE0 + v - 1, s, b->ht);
+    return 1;
+}
+/* the dragged notes onto the box at (c0, lo): 0, -1 a step has no room (nothing of theirs left there) */
+static int box_place(int c0, int lo)
+{
+    for (int i = 0; i < box_ndrag; i++) {
+        const int r = box_put(c0 + box_drag[i].x, lo + box_drag[i].y, &box_drag[i]);
+        box_drag[i].own = r == 1;
+        if (r < 0) {
+            while (i--)
+                if (box_drag[i].own)
+                    box_take(c0 + box_drag[i].x, lo + box_drag[i].y);
+            return -1;
+        }
+    }
+    return 0;
+}
+static void box_cursor(int col, int v)           /* the cursor to step col, row v */
+{
+    if (is_drum(sel_trk()))
+        ui.dsound = (uint8_t)(v - 1);
+    else
+        ui.roll_note = (uint8_t)v;
+    roll_move(col - roll_at(sel_trk()));         /* (playing: the view stays with the cursor) */
+}
+/* HOME held, the cursor's knobs: dr rows (a turn right: down the screen), dc steps */
+static void box_turn(int dr, int dc)
+{
+    const int trk = sel_trk(), drum = is_drum(trk), len = tp_len(tpat(trk)), rows = drum ? DL_NSOUND : 127;
+    if (!ui.box_mode) {
+        if (box_in()) {                          /* the cursor in the selection: this hold drags it */
+            const int n = box_collect(box_drag, ui.box_c0, ui.box_c1, ui.box_lo, ui.box_hi);
+            if (n < 0) {
+                say_no("TOO MANY NOTES", "select fewer");
+                return;
+            }
+            box_ndrag = (uint16_t)n;
+            box_kept = 0;
+            ui.box_mode = 2;
+        } else {                                 /* else a new one from the cursor */
+            ui.box_on = 1;
+            ui.box_fit = 0;                      /* (drawn: its size is its own) */
+            ui.box_trk = (uint8_t)trk;
+            ui.box_pat = (uint8_t)cur_pat(trk);
+            ui.box_ac = (uint8_t)roll_at(trk);
+            ui.box_av = (uint8_t)roll_v();
+            ui.box_mode = 1;
+        }
+    }
+    if (ui.box_mode == 1) {
+        const int col = clampi(roll_at(trk) + dc, 0, len - 1);
+        const int v = clampi(roll_v() + (drum ? dr : -dr), 1, rows);
+        box_cursor(col, v);
+        ui.box_c0 = (uint8_t)(col < ui.box_ac ? col : ui.box_ac);
+        ui.box_c1 = (uint8_t)(col > ui.box_ac ? col : ui.box_ac);
+        ui.box_end = ui.box_c1;
+        ui.box_lo = (uint8_t)(v < ui.box_av ? v : ui.box_av);
+        ui.box_hi = (uint8_t)(v > ui.box_av ? v : ui.box_av);
+    } else if (box_live()) {
+        const int x = clampi(dc, -ui.box_c0, len - 1 - ui.box_end);
+        const int y = clampi(drum ? dr : -dr, 1 - ui.box_lo, rows - ui.box_hi);
+        const int col = roll_at(trk) + x, v = roll_v() + y;
+        if (!x && !y)
+            return;
+        if (box_ndrag) {
+            if (!box_kept) {                     /* (the whole drag is one undo) */
+                undo.valid = 0;
+                undo_keep();
+                box_kept = 1;
+            }
+            for (int i = 0; i < box_ndrag; i++)
+                if (box_drag[i].own)
+                    box_take(ui.box_c0 + box_drag[i].x, ui.box_lo + box_drag[i].y);
+            if (box_place(ui.box_c0 + x, ui.box_lo + y)) {
+                box_place(ui.box_c0, ui.box_lo);
+                say_no("BLOCKED", "4 notes on a step");
+                return;
+            }
+            mark_dirty();
+        }
+        ui.box_c0 = (uint8_t)(ui.box_c0 + x);
+        ui.box_c1 = (uint8_t)(ui.box_c1 + x);
+        ui.box_end = (uint8_t)(ui.box_end + x);
+        ui.box_lo = (uint8_t)(ui.box_lo + y);
+        ui.box_hi = (uint8_t)(ui.box_hi + y);
+        box_cursor(col, v);
+    }
+}
+/* a tapped note's selection fitted to it again (a drawn one keeps its size); its note gone: gone */
+static void box_hug(void)
+{
+    const int trk = sel_trk();
+    if (!ui.box_on || !ui.box_fit || !roll_page() || mm_on() || ui.box_trk != trk || ui.box_pat != cur_pat(trk))
+        return;
+    const int drum = is_drum(trk), len = tp_len(tpat(trk));
+    int c0 = NSTEP, c1 = -1, end = -1, lo = 127, hi = 0;
+    for (int s = ui.box_c0; s <= ui.box_c1 && s < len; s++) {
+        const step_t *st = pat_st(&pats, tpat(trk), s);
+        for (int k = 0; !step_empty(st) && k < (drum ? DL_NSOUND : SN); k++) {
+            const int v = drum ? k + 1 : st->note[k];
+            if (v < ui.box_lo || v > ui.box_hi || (drum && !kit_has(st, v)))
+                continue;
+            c0 = s < c0 ? s : c0;
+            c1 = s;
+            end = s + note_cells(st) - 1 > end ? s + note_cells(st) - 1 : end;
+            lo = v < lo ? v : lo;
+            hi = v > hi ? v : hi;
+        }
+    }
+    if (c1 < 0) {
+        ui.box_on = 0;
+        return;
+    }
+    ui.box_c0 = (uint8_t)c0;
+    ui.box_c1 = (uint8_t)c1;
+    ui.box_end = (uint8_t)clampi(end, c1, len - 1);
+    ui.box_lo = (uint8_t)lo;
+    ui.box_hi = (uint8_t)hi;
+}
+/* HOME tapped on the roll: on a note outside the selection, that note selected (the cursor anywhere on it); else the
+ * selection dropped */
+static void box_tap(void)
+{
+    const int trk = sel_trk();
+    const int v = roll_page() && !mm_on() && !box_in() ? roll_v() : 0;
+    const int s = v ? roll_find(trk, v, roll_at(trk)) : -1;
+    if (s < 0) {
+        ui.box_on = 0;
+        return;
+    }
+    ui.box_on = 1;
+    ui.box_fit = 1;
+    ui.box_trk = (uint8_t)trk;
+    ui.box_pat = (uint8_t)cur_pat(trk);
+    ui.box_c0 = ui.box_c1 = (uint8_t)s;
+    ui.box_end = (uint8_t)clampi(s + note_cells(pat_st(&pats, tpat(trk), s)) - 1, s, tp_len(tpat(trk)) - 1);
+    ui.box_lo = ui.box_hi = (uint8_t)v;
+    if (roll_at(trk) < s || roll_at(trk) > ui.box_end)   /* (a note sounding round from the end: to its start) */
+        box_cursor(s, v);
+}
+static void box_say(const char *a, int n)
+{
+    char t[16];
+    s_cat(num_s((uint32_t)n, t), n == 1 ? " note" : " notes");
+    say(a, t);
+}
+/* CLIP turned left: the selection (the cursor in it), else the note under the cursor, into the clipboard; on an empty
+ * step: the clipboard emptied */
+static void clip_copy(void)
+{
+    const int trk = sel_trk(), drum = is_drum(trk);
+    int c0 = ui.box_c0, c1 = ui.box_c1, lo = ui.box_lo, hi = ui.box_hi, n;
+    int w = ui.box_end - ui.box_c0 + 1, ax = roll_at(trk) - ui.box_c0;
+    if (!box_sel()) {
+        const int s = roll_find(trk, roll_v(), roll_at(trk));
+        if (s < 0) {
+            box_nclip = 0;
+            say("CLIPBOARD CLEARED", 0);
+            return;
+        }
+        c0 = c1 = s;
+        lo = hi = roll_v();
+        w = note_cells(pat_st(&pats, tpat(trk), s));
+        ax = roll_at(trk) - s + (roll_at(trk) < s ? tp_len(tpat(trk)) : 0);   /* (a tail round from the end) */
+    }
+    n = box_collect(box_drag, c0, c1, lo, hi);
+    if (n <= 0) {
+        say_no(n ? "TOO MANY NOTES" : "NOTHING TO COPY", 0);
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        box_clip[i] = box_drag[i];
+        if (!drum)                               /* (a note's rows count down from the top, as they are seen) */
+            box_clip[i].y = (uint8_t)(hi - lo - box_drag[i].y);
+    }
+    box_nclip = (uint16_t)n;
+    box_clip_drum = (uint8_t)drum;
+    box_clip_w = (uint8_t)clampi(w, 1, 255);
+    box_clip_h = (uint8_t)(hi - lo + 1);
+    box_clip_ax = (uint8_t)clampi(ax, 0, 255);
+    box_clip_ay = (uint8_t)(drum ? roll_v() - lo : hi - roll_v());
+    box_clip_gen++;
+    box_say("COPIED", n);
+}
+/* CLIP turned right: the clipboard with the cursor where it was in it when it was copied, added to what is there (the
+ * selection stays where it was) */
+static void clip_paste(void)
+{
+    const int trk = sel_trk(), drum = is_drum(trk), len = tp_len(tpat(trk)), rows = drum ? DL_NSOUND : 127;
+    const int at = roll_at(trk) - box_clip_ax;   /* the clipboard's left step, */
+    const int top = roll_v() + (drum ? -box_clip_ay : box_clip_ay);   /* its top row's note (a kit: sound) */
+    int added = 0, lost = 0, fresh = 0;
+    if (!box_nclip) {
+        say_no("NOTHING COPIED", 0);
+        return;
+    }
+    if (drum != box_clip_drum) {
+        say_no("CAN'T PASTE", box_clip_drum ? "drum notes" : "synth notes");
+        return;
+    }
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < box_nclip; i++) {
+            const int s = at + box_clip[i].x, v = drum ? top + box_clip[i].y : top - box_clip[i].y;
+            if (s < 0 || s >= len || v < 1 || v > rows)
+                continue;
+            if (!pass)
+                fresh |= !box_has(pat_st(&pats, tpat(trk), s), drum, v);
+            else {
+                const int r = box_put(s, v, &box_clip[i]);
+                added += r == 1;
+                lost += r < 0;
+            }
+        }
+        if (!pass && fresh)
+            undo_keep();
+        if (!fresh)
+            break;
+    }
+    if (added)
+        mark_dirty();
+    ui.pasted = 1;
+    ui.paste_t = plat_ms();
+    if (lost)
+        say_no("STEP FULL", "some notes left out");
+    else
+        box_say("PASTED", added);
+}
+/* ---- FUNC's LENGTH and ROTATE: a run of turns works from the notes as they were when it began (box_drag: x the step,
+ * y the row), so turning back restores them; any other control ends the run. One undo a run */
+static uint8_t fn_at[NBOX], fn_to[NBOX], fn_n[NBOX];   /* where each is now; where it goes, how long */
+static uint8_t fn_len0[NSTEP];                         /* every step's length as it was */
+
+static void fn_off(void)                               /* the run's notes off, the other steps' lengths as they were */
+{
+    const int trk = sel_trk(), len = tp_len(tpat(trk));
+    for (int i = 0; i < box_ndrag; i++)
+        if (box_drag[i].own)
+            box_take(fn_at[i], box_drag[i].y);
+    for (int s = 0; s < len; s++)
+        if (!step_empty(pat_st(&pats, tpat(trk), s)))
+            pat_stw(&pats, tpat(trk), s)->len = fn_len0[s];
+    for (int i = 0; i < box_ndrag; i++)
+        box_drag[i].own = 0;
+}
+static int fn_put(int i, int s, int code)              /* note i onto step s, its length code (-1: the step's) */
+{
+    bnote_t b = box_drag[i];
+    int r;
+    if (code >= 0)
+        b.len = (uint8_t)code;
+    if ((r = box_put(s, b.y, &b)) < 0)
+        return -1;
+    box_drag[i].own = r == 1;
+    fn_at[i] = (uint8_t)s;
+    if (code >= 0)
+        pat_stw(&pats, tpat(sel_trk()), s)->len = (uint8_t)code;
+    return 0;
+}
+static void fn_back(void)                              /* the pattern as it was */
+{
+    fn_off();
+    for (int i = 0; i < box_ndrag; i++)
+        fn_put(i, box_drag[i].x, -1);
+}
+static int fn_picked(int s, int v)                     /* the run has the note of row v on step s */
+{
+    for (int i = 0; i < box_ndrag; i++)
+        if (box_drag[i].x == s && box_drag[i].y == v)
             return 1;
     return 0;
 }
-/* a drum sound's own value (a lock lane's) moved with its hit, from step s to step t */
-static void lane_move(int trk, int pt, int param, int s, int t)
+/* note i after d clicks, the pattern as it was: its length, *at its step. Right: its end moves, up to the next note on
+ * its row (a step's notes go together: the rows of those picked). Left: its end pulls back to one step, then it starts
+ * earlier, ending where it began, down to the note before on its row */
+static int fn_len_at(int i, int d, int *at)
 {
-    const int l = lane_find(pats.lane, trk, pt, param, s);
-    int m;
-    uint8_t v;
-    if (l < 0 || (v = pats.lane[l].val[LV(s)]) == LOCK_NONE)
-        return;
-    if ((m = lane_find(pats.lane, trk, pt, param, t)) < 0 && (m = lane_alloc(pats.lane, trk, pt, param, t)) < 0)
-        return;
-    pats.lane[m].val[LV(t)] = v;
-    pats.lane[l].val[LV(s)] = LOCK_NONE;
-    lane_drop_empty(l);
-}
-/* the piano roll's: a step at a time. A step's notes share one length and velocity, so a note passing through a step
- * it shares shows that step's, and has its own again past it (ui.mv); one let go there keeps the step's */
-static void roll_move_note(int d)
-{
-    const int trk = sel_trk(), drum = is_drum(trk), v = roll_v(), pt = cur_pat(trk), dir = d > 0 ? 1 : -1;
-    const uint16_t key = (uint16_t)(trk | pt << 3 | v << 6);
-    tpat_t *tp = tpat(trk);
-    const int len = tp_len(tp);
-    if (playing())
-        ui.roll_free = 1;                         /* (the grid to the cursor: the note moved is seen) */
-    for (; d; d -= dir) {
-        const int s = roll_find(trk, v, roll_at(trk)), t = s + dir;
-        int notes = 0, shares, n, k;
-        step_t from, carry;
-        const step_t *dst;
-        step_t *a, *b;
-        if (s < 0) {
-            say_no("NO NOTE HERE", 0);
-            return;
-        }
-        if (t < 0 || t >= len) {
-            say_no("BLOCKED", dir > 0 ? "the pattern's end" : "the pattern's start");
-            return;
-        }
-        from = *pat_st(&pats, tp, s);
-        for (k = 0; k < SN; k++)
-            notes += from.note[k] != 0;
-        shares = drum ? (kit_mask(&from) & ~(1u << (v - 1))) != 0 : notes > 1;
-        carry = shares && ui.mv_at == s + 1 && ui.mv_key == key ? ui.mv : from;
-        dst = pat_st(&pats, tp, t);
-        n = note_cells(step_empty(dst) ? &carry : dst);   /* (its length where it lands) */
-        if (t + n > len) {
-            say_no("BLOCKED", "the pattern's end");
-            return;
-        }
-        for (int x = 0; x < len; x++) {           /* another note of the row in the way */
-            const step_t *o = pat_st(&pats, tp, x);
-            if (x == s || !step_has_v(o, drum, v))
-                continue;
-            const int end = x + note_cells(o);
-            if ((x < t + n && end > t) || end - len > t) {
-                say_no("BLOCKED", "another note");
-                return;
+    const int trk = sel_trk(), drum = is_drum(trk), len = tp_len(tpat(trk)), a = box_drag[i].x;
+    const int l0 = note_cells(pat_st(&pats, tpat(trk), a)), k = l0 + d;
+    int low = 0;
+    *at = a;
+    if (k >= 1) {
+        int e = a + k - 1, stop = len - 1;
+        if (d <= 0)
+            return k;
+        for (int q = a + 1; q <= stop; q++)
+            for (int j = 0; j < box_ndrag; j++)
+                if (box_drag[j].x == a && box_has(pat_st(&pats, tpat(trk), q), drum, box_drag[j].y))
+                    stop = q - 1;
+        stop = stop < a + l0 - 1 ? a + l0 - 1 : stop;
+        return (e > stop ? stop : e) - a + 1;
+    }
+    for (int j = 0; j < box_ndrag; j++) {
+        const int v = box_drag[j].y;
+        if (box_drag[j].x != a)
+            continue;
+        for (int q = a - 1; q >= low; q--) {
+            const step_t *st = pat_st(&pats, tpat(trk), q);
+            if (box_has(st, drum, v)) {
+                const int l = note_cells(st) + (fn_picked(q, v) ? d : 0);
+                const int end = q + (l < 1 ? 1 : l);
+                low = end > low ? end : low;
+                break;
             }
         }
-        for (notes = 0, k = 0; k < SN; k++)
-            notes += dst->note[k] != 0;
-        if (!drum && notes >= SN) {
-            say_no("BLOCKED", "4 notes on that step");
-            return;
-        }
-        undo_keep();
-        b = pat_stw(&pats, tp, t);
-        if (!pat_has(tp, t))                      /* (no room for its page: said by pat_no_room) */
-            return;
-        a = pat_stw(&pats, tp, s);
-        if (drum)
-            kit_set(a, kit_mask(a) & ~(1u << (v - 1)));
-        else
-            step_toggle_note(a, v);
-        if (step_empty(b)) {                      /* a free step: all the note had */
-            *b = carry;
-            memset(b->note, 0, sizeof b->note);
-        }
-        if (drum)
-            kit_add(b, v);
-        else
-            step_toggle_note(b, v);
-        if (drum) {                               /* the sound's own velocity, chance, tricks and pitch with it */
-            const unsigned snd = (unsigned)(v - 1);
-            hit_sound_off(trk, pt, t, (int)snd);
-            lane_move(trk, pt, (int)(LANE_VEL0 + snd), s, t);
-            lane_move(trk, pt, (int)(LANE_HIT0 + snd), s, t);
-            lane_move(trk, pt, (int)(LANE_TUNE0 + snd), s, t);
-        }
-        step_fresh_if_empty(a);
-        ui.mv = carry;
-        ui.mv_at = (uint16_t)(t + 1);
-        ui.mv_key = key;
-        roll_move(dir);
-        mark_dirty();
     }
+    low = low > a ? a : low;
+    *at = a + k - 1 < low ? low : a + k - 1;
+    return a - *at + 1;
+}
+static int fn_length(int d)                            /* the run's notes d clicks from how they were; -1: no room */
+{
+    fn_back();
+    for (int i = 0; i < box_ndrag; i++) {
+        int at;
+        fn_n[i] = (uint8_t)clampi(fn_len_at(i, d, &at), 1, 255);
+        fn_to[i] = (uint8_t)at;
+    }
+    fn_off();
+    for (int i = 0; i < box_ndrag; i++) {
+        const int a = box_drag[i].x;
+        int n = fn_n[i];
+        for (int j = 0; j < box_ndrag; j++)            /* (two on one step: its one length, the longer) */
+            n = fn_to[j] == fn_to[i] && fn_n[j] > n ? fn_n[j] : n;
+        const step_t was = {.len = fn_len0[a]};
+        const int code = fn_to[i] == a && n == note_cells(&was) ? fn_len0[a] : n > 1 ? step_len_code(n * 4) : 0;
+        if (fn_put(i, fn_to[i], code))
+            return -1;
+    }
+    return 0;
+}
+static int fn_rotate(int d)                            /* each d columns on, round the selection's width; -1: no room */
+{
+    const int c0 = ui.box_c0, w = ui.fn_w;
+    fn_off();
+    for (int i = 0; i < box_ndrag; i++)
+        if (fn_put(i, c0 + ((box_drag[i].x - c0 + d) % w + w) % w, -1))
+            return -1;
+    return 0;
+}
+/* a run begun: the selection's notes (the cursor in it), else (LENGTH) the note under the cursor. 0: none */
+static int fn_begin(int live)
+{
+    const int trk = sel_trk(), box = box_sel(), len = tp_len(tpat(trk));
+    int c0 = ui.box_c0, c1 = ui.box_c1, lo = ui.box_lo, hi = ui.box_hi, n;
+    if (!box) {
+        const int s = live == FL_LEN ? roll_find(trk, roll_v(), roll_at(trk)) : -1;
+        if (s < 0)
+            return 0;
+        c0 = c1 = s;
+        lo = hi = roll_v();
+    }
+    n = box_collect(box_drag, c0, c1, lo, hi);
+    if (n <= 0) {
+        if (n)
+            say_no("TOO MANY NOTES", "select fewer");
+        return 0;
+    }
+    box_ndrag = (uint16_t)n;
+    for (int i = 0; i < n; i++) {
+        box_drag[i].x = (uint8_t)(box_drag[i].x + c0);
+        box_drag[i].y = (uint8_t)(box_drag[i].y + lo);
+        fn_at[i] = box_drag[i].x;
+    }
+    for (int s = 0; s < NSTEP; s++)
+        fn_len0[s] = s < len ? pat_st(&pats, tpat(trk), s)->len : 0;
+    undo.valid = 0;
+    undo_keep();
+    ui.fn_live = (uint8_t)live;
+    ui.fn_trk = (uint8_t)trk;
+    ui.fn_pat = (uint8_t)cur_pat(trk);
+    ui.fn_box = (uint8_t)box;
+    ui.fn_c0 = ui.box_c0;
+    ui.fn_d = 0;
+    if (live == FL_ROT) {                              /* (held still while the run goes: not hugged) */
+        ui.fn_w = (uint8_t)(ui.box_end - ui.box_c0 + 1);
+        ui.box_c1 = ui.box_end;
+    }
+    return 1;
+}
+static void fn_click(int dir)                          /* a detent of the run */
+{
+    const int d = ui.fn_d + dir;
+    int c0 = NSTEP, c1 = 0, end = 0, moved = 0;
+    if (ui.fn_live == FL_ROT) {
+        if (ui.fn_w < 2)
+            return;
+        if (fn_rotate(d)) {
+            fn_rotate(ui.fn_d);
+            say_no("BLOCKED", "4 notes on a step");
+            return;
+        }
+        ui.fn_d = (int16_t)(d % ui.fn_w);
+        mark_dirty();
+        return;
+    }
+    fn_back();
+    for (int i = 0; i < box_ndrag; i++) {              /* (nothing more to give: the click not counted) */
+        int a0, a1;
+        const int n0 = fn_len_at(i, ui.fn_d, &a0), n1 = fn_len_at(i, d, &a1);
+        moved |= n0 != n1 || a0 != a1;
+    }
+    if (fn_length(moved ? d : ui.fn_d)) {
+        fn_length(ui.fn_d);
+        say_no("BLOCKED", "4 notes on a step");
+        return;
+    }
+    if (!moved)
+        return;
+    ui.fn_d = (int16_t)d;
+    mark_dirty();
+    for (int i = 0; i < box_ndrag; i++) {
+        const int s = fn_at[i], e = s + note_cells(pat_st(&pats, tpat(sel_trk()), s)) - 1;
+        c0 = s < c0 ? s : c0;
+        c1 = s > c1 ? s : c1;
+        end = e > end ? e : end;
+    }
+    end = clampi(end, c1, tp_len(tpat(sel_trk())) - 1);
+    if (ui.fn_box && !ui.box_fit) {                    /* (drawn: stretched left to keep them, and back) */
+        ui.box_c0 = (uint8_t)(c0 < ui.fn_c0 ? c0 : ui.fn_c0);
+        c0 = ui.box_c0;
+        end = ui.box_end;
+    } else if (ui.fn_box) {
+        ui.box_c0 = (uint8_t)c0;
+        ui.box_c1 = (uint8_t)c1;
+        ui.box_end = (uint8_t)end;
+    }
+    box_cursor(clampi(roll_at(sel_trk()), c0, end), roll_v());   /* (the cursor stays on it) */
+}
+static void func_delete(void)                          /* the selection's notes gone (a drawn box stays) */
+{
+    int n;
+    if (!box_sel())
+        return;
+    n = box_collect(box_drag, ui.box_c0, ui.box_c1, ui.box_lo, ui.box_hi);
+    if (n <= 0) {
+        say_no("TOO MANY NOTES", "select fewer");
+        return;
+    }
+    undo.valid = 0;
+    undo_keep();
+    for (int i = 0; i < n; i++)
+        box_take(ui.box_c0 + box_drag[i].x, ui.box_lo + box_drag[i].y);
+    mark_dirty();
+    box_say("DELETED", n);
+}
+#define FN_REST_MS 400u
+/* KNOB 4 on the roll: what NOTES says */
+static void func_turn(int e)
+{
+    const int dir = e > 0 ? 1 : -1, trk = sel_trk();
+    const int live = ui.fn == FN_LEN ? FL_LEN : ui.fn == FN_ROT ? FL_ROT : FL_NONE;
+    if (ui.fn_mute) {
+        const int still = plat_ms() - ui.fn_t < FN_REST_MS;
+        ui.fn_t = plat_ms();
+        if (still)
+            return;
+        ui.fn_mute = 0;
+    }
+    if (ui.fn == FN_CLIP) {
+        if (dir < 0)
+            clip_copy();
+        else
+            clip_paste();
+        return;
+    }
+    if (ui.fn == FN_DEL) {
+        func_delete();
+        return;
+    }
+    if (ui.fn_live != live || ui.fn_trk != trk || ui.fn_pat != cur_pat(trk)) {
+        ui.fn_live = FL_NONE;
+        if (live == FL_LEN && !box_sel() && roll_find(trk, roll_v(), roll_at(trk)) < 0) {   /* an empty step: a note */
+            if (roll_put(roll_v(), 100) >= 0) {
+                ui.roll_added = 0;                     /* (no key: no +STEP) */
+                ui.fn_mute = 1;
+                ui.fn_t = plat_ms();
+            }
+            return;
+        }
+        if (!fn_begin(live))
+            return;
+    }
+    for (; e; e -= dir)
+        fn_click(dir);
 }
 /* recording on the song: the cursor and the blocks stay as they are, until REC again */
 static int song_busy(void)
@@ -3011,10 +3479,6 @@ static void steps_knob(int k, int32_t e)
             num_s((uint32_t)seq.pcue[trk] + 1u, s_cat(t, "P"));
             say("NEXT", t);
         }
-        return;
-    }
-    if (k == 2 && roll_page()) {                 /* the piano roll: MOVE */
-        roll_move_note((int)e);
         return;
     }
     undo_keep();
@@ -3445,46 +3909,6 @@ static int tp_turn(int trk, int p, int k, int32_t e)
     const int v = proj.trk[trk].par[p], nv = v + (int)e;
     return tp_centred(trk, p) ? centre_catch(k, v, nv, 64) : nv;
 }
-/* HOME held, a knob turned: that knob back to its default, said ("melodic", "off"): a track's parameter tp_info's (a
- * pan its centre), an effect's knob the effect's own, its mix the slot's when picked (a send's return its level's),
- * a master value a new project's (the filters: off). 0: not such a knob (Arrange's KNOB 1, the tempo's tenths; Song,
- * the steps, Setup, the lists ...): the knob as without HOME */
-static int knob_reset(int k)
-{
-    int trk = sel_trk(), pg = ui.page, p;
-    knob_t kk[4];
-    if (sl_page()) {
-        if (!sl_reset(k))
-            return 1;
-    } else if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {   /* a slot's three knobs and its mix */
-        uint8_t mp[NTP];
-        int st, q, v;
-        const int sp = slot_pg(pg) >= 0 ? pg : fx_pg(trk), j = k == 3 ? SL_MIX : SL_K1 + k;
-        const uint8_t *par = slot_vals(sp, mp, &st, &q);
-        const int ef = par[TP_SLOT[q][SL_EF]];
-        if (j != SL_MIX && tp_info_par(TP_SLOT[q][j], par)->name[0] == '-')
-            return 1;                            /* (no such knob) */
-        v = j != SL_MIX ? EFX[ef].def[k] : st < 0 ? project_master_def(MS_CMIX)
-                                         : is_fx(st) ? tp_info_par(TP_LEVEL, par)->def : q ? 127 : 100;
-        slot_put(sp, j, v);
-    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3) {
-        const int m = mst_m(pg, k);
-        master_to(m, project_master_def(m));
-    } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX &&
-                                 (!is_aux(trk) || pg == P_MIX))) {   /* a track's parameter (as knob_do finds it) */
-        if (pg == P_SENDS)
-            trk = inst_trk();
-        p = tp_page_param(pg, k, trk);
-        if (p < 0)
-            return 1;
-        set_tp(trk, p, tp_info_par(p, proj.trk[trk].par)->def);
-    } else
-        return 0;
-    memset(kk, 0, sizeof kk);
-    page_knobs(kk);
-    say(kk[k].name ? kk[k].name : "RESET", kk[k].val);
-    return 1;
-}
 /* KNOB 4 on Steps: MOD off, then each knob the pattern has a lane for */
 static void mm_turn(int d)
 {
@@ -3539,10 +3963,17 @@ static void mm_knob(int k, int32_t e, int clear)
 static void knob_do(int k, int32_t e)
 {
     int trk = sel_trk(), p;
+    if (k && roll_page() && ui.page == P_STEPS && !mm_on() && !lst.open && !ui.ask && !ui.lockpg && !ui.held &&
+        !rec_settings() && !(ui.btn & (1u << B_SEQ | 1u << B_SEL))) {   /* the roll: NOTES (KNOB 3), FUNC (KNOB 4) */
+        touch(k);
+        if (k == 2)
+            ui.fn = (uint8_t)clampi(ui.fn + (e > 0 ? 1 : -1), 0, NFN - 1);
+        else if (k == 3 && !home_held() && !ui.roll_keys)   /* (HOME held: a drag has the notes) */
+            func_turn((int)e);
+        return;
+    }
     e = accel(EN_K1 + k, e);
     touch(k);
-    if (home_held())                             /* (HOME as shift: its release opens no page) */
-        ui.btn_used |= 1u << B_HOME;
     if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask) {   /* SEL held: the knob's automation cleared (Lanes and
                                                              * mod mode: KNOB 1, the value at the cursor) */
         if (ui.page == P_MOD) {
@@ -3555,9 +3986,6 @@ static void knob_do(int k, int32_t e)
             knob_clear(k);
         return;
     }
-    if (home_held() && !lst.open && !ui.ask && !ui.lockpg && !(steps_page(ui.page) && ui.held) &&
-        knob_reset(k))                           /* HOME held: the knob's default (not a held step's: SEL clears) */
-        return;
     if (rec_settings()) {
         rec_knob(k, e);
         return;
@@ -3596,8 +4024,7 @@ static void knob_do(int k, int32_t e)
         else if (mm_on()) {
             if (k != 2)
                 mm_knob(k == 3 ? 0 : k, e, 0);
-        } else if (k == 1)
-            steps_knob(2, e);
+        }
         return;
     }
     if (ui.page == P_MOD) {
@@ -3613,9 +4040,7 @@ static void knob_do(int k, int32_t e)
         return;
     }
     switch (ui.page) {
-    case P_ARRANGE:                              /* HOME: nothing yet, but held + KNOB 1 the tempo's tenths */
-        if (k == 0 && home_held())
-            set_tempo_x10((int)proj.tempo_x10 + (int)e);
+    case P_ARRANGE:
         return;
     case P_SONG:                                 /* 1 MOD (the cursor on MOD's row, or back), 2 MOVE */
         if (k == 0) {
@@ -5358,9 +5783,9 @@ static void input(void)
                 ui.btn_used |= m;
                 continue;
             }
-            if ((i == B_REC || i == B_PLAY) && home_held() && !ui.ask) {
+            if ((i == B_REC || i == B_PLAY) && (ui.btn >> B_SEL & 1u) && !ui.ask) {
                 do_undo(i == B_PLAY);
-                ui.btn_used |= m | 1u << B_HOME;
+                ui.btn_used |= m | 1u << B_SEL;
                 continue;
             }
 
@@ -5456,21 +5881,48 @@ static void input(void)
     }
     if (btn || keys || ch)
         ui.act_t = plat_ms();
+    if (!home_held())
+        ui.box_mode = 0;
+    if (ui.fn_live || ui.fn_mute) {              /* any other control: FUNC's run over */
+        int other = btn != 0 || ch != 0;
+        for (i = 0; i < NE; i++)
+            other |= (int)i != EN_K1 + 3 && ev[i] != 0;
+        if (other)
+            ui.fn_live = ui.fn_mute = 0;
+    }
+    if (ui.box_on && !ui.box_mode && ui.fn_live != FL_ROT)
+        box_hug();                               /* (a tapped note's: gone by a key, undo, a list: its box too) */
+    if (ui.box_on && (ui.box_trk != sel_trk() || ui.box_pat != cur_pat(sel_trk())))
+        ui.box_on = 0;                           /* (another track or pattern: gone) */
+    if (ui.box_on && ui.box_end >= tp_len(tpat(sel_trk()))) {   /* (the pattern cut shorter: the box with it) */
+        const int last = tp_len(tpat(sel_trk())) - 1;
+        ui.box_on = ui.box_c0 <= last;
+        ui.box_end = (uint8_t)last;
+        ui.box_c1 = (uint8_t)(ui.box_c1 > last ? last : ui.box_c1);
+    }
     if (ui.ask)
         return;
-    if ((e = ev[EN_SELECT]) != 0) {              /* SELECT steps the tracks (the pages: their buttons), on every page;
-                                                  * SEQ held on the piano roll: its rows (a turn right: down, as down a
-                                                  * list), on the song: MOD's row and back */
-        if (home_held())
+    if ((ev[EN_SELECT] || ev[EN_ALGO]) && home_held() && roll_page() && ui.page == P_STEPS && !mm_on() && !lst.open &&
+        !ui.roll_keys && !ui.lockpg && !ui.held && !(btn & (1u << B_SEQ | 1u << B_SEL))) {
+        box_turn((int)ev[EN_SELECT], (int)ev[EN_ALGO]);
+        ev[EN_SELECT] = ev[EN_ALGO] = 0;
+    }
+    if ((e = ev[EN_SELECT]) != 0) {              /* SELECT steps the tracks (the pages: their buttons), on every page
+                                                  * but the piano roll: there its rows (a turn right: down, as down a
+                                                  * list), SEQ held: the tracks */
+        if (btn >> B_SEL & 1u)
             set_tempo_x10((int)proj.tempo_x10 + accel(EN_SELECT, e) * 10);
         else if (lst.open)
             list_move(e);
-        else if (roll_page() || (ui.page == P_MOD && mod_sel())) {
-            if (!(ui.btn >> B_SEQ & 1u))
+        else if (roll_page()) {                  /* the piano roll: its rows, SEQ held: the tracks */
+            if (ui.btn >> B_SEQ & 1u)
                 editor_track((int)e);
-            else if (roll_page())
+            else
                 roll_row((int)e);
         }
+        else if (ui.page == P_MOD && mod_sel())  /* Lanes: the tracks (SEQ held too: a held turn from the roll to
+                                                  * MD comes back) */
+            editor_track((int)e);
         else if (ui.page == P_SONG) {
             if (!song_busy()) {
                 if (!(ui.btn >> B_SEQ & 1u))     /* (MOD's row: KNOB 1) */
@@ -5513,7 +5965,9 @@ static void input(void)
     }
     if ((e = ev[EN_PRESET]) != 0) {              /* PRESETS: a page button held: its pages; else the page's preset */
         const int hb = held_page_btn();
-        if (hb >= 0)
+        if (hb == B_HOME)
+            ;
+        else if (hb >= 0)
             held_page_turn(hb, (int)e);
         else
             presets(e);
@@ -5751,7 +6205,7 @@ void ui_frame(void)
     if (ui.page == P_MOD)                        /* (Lanes' view after its cursor, playing after the playhead) */
         ui.lane_first = (uint8_t)view_follow(ui.lane_first, playing() && !ui.lane_free && seq.mod_pat == mod_pat_now()
                                              ? seq.mod_pos : lane_at(), lane_vis(), mod_len_now());
-    if ((ui.btn >> B_SEQ & 1u) && learn_page() && plat_ms() - ui.btn_t[B_SEQ] >= SEQ_ALT_MS) {
+    if ((ui.btn >> B_SEQ & 1u) && learn_page() && plat_ms() - ui.btn_t[B_SEQ] >= HOLD_MS) {
         ui.btn_used |= 1u << B_SEQ;              /* (held: letting go turns no page) */
         if (!ui.learn_said || plat_ms() >= ui.msg_until) {   /* (at once, over an older message; again after
                                                               * a lane's own) */

@@ -7,10 +7,6 @@ tap SEQ
 expect page Song
 wait 40
 shot song.png
-tap HOME
-expect page Home
-wait 40
-shot home.png
 tap EDIT
 expect page Engine
 wait 40

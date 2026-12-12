@@ -23,15 +23,11 @@ expect rollpos 5
 tapkey b0
 expect note 1 1 5 1
 expect note 1 1 1 2
-# SEQ + SELECT picks the row, not the track
-press SEQ
+# SELECT picks the row, not the track
 turn SELECT 2
-release SEQ
 expect rollrow 3
 expect trk 1
-press SEQ
 turn SELECT -1
-release SEQ
 expect rollrow 2
 # SEQ's other page is the song (2026-12-08); back, the roll as it was
 tap SEQ
@@ -132,14 +128,10 @@ expect rollpos 10
 tap SEQ
 expect page Steps
 tap REC
-# SEQ + SELECT: the rows, a turn right down the screen
-press SEQ
+# SELECT: the rows, a turn right down the screen
 turn SELECT 3
-release SEQ
 expect rollnote 61
-press SEQ
 turn SELECT -3
-release SEQ
 expect rollnote 64
 expect trk 2
 # OCTAVE: the keys' octave, the view with it
@@ -186,8 +178,8 @@ expect step 2 0
 tap PLAY
 wait 600
 # from another page PLAY goes by the page last on (here Steps' START: the cursor's step)
-tap HOME
-expect page Home
+tap GLO
+expect page Mix
 tap PLAY
 wait 40
 expect step 2 8
@@ -235,7 +227,7 @@ expect rollpos 5
 turn ALGO -1
 tap REC
 expect rollpos 4
-# HOME + REC takes a note written back; HOME + PLAY puts it again
+# SEL + REC takes a note written back; SEL + PLAY puts it again
 turn ALGO 3
 expect rollpos 7
 press REC
@@ -287,7 +279,7 @@ wait 60
 expect rollpos 1
 expect page Steps
 turn ALGO 19
-# ---- PRESETS: the track's sound; HOME + REC takes it back. A kit track: the next kit, round
+# ---- PRESETS: the track's sound; SEL + REC takes it back. A kit track: the next kit, round
 track 2
 wait 100
 expect name2 114

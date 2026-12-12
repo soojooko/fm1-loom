@@ -1,4 +1,4 @@
-# undo (HOME + REC) and redo (HOME + PLAY) of more than a pattern's notes: a track's sound (a knob, PRESETS), the master,
+# undo (SEL + REC) and redo (SEL + PLAY) of more than a pattern's notes: a track's sound (a knob, PRESETS), the master,
 # the song; a pattern's step with its locks
 pagemem 0                                   # (page buttons open their first page: pagememory.xy tests the memory)
 wait 300
@@ -8,20 +8,20 @@ tap EDIT
 param 2 e1 40
 turn K1 5
 expect par2.e1 45
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect par2.e1 40
-press HOME
+press SEL
 tap PLAY
-release HOME
+release SEL
 expect par2.e1 45
 wait 1200
 param 2 e1 40
 turn PRESET 1
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect par2.e1 40
 # a step on the pattern, undone: gone; redone: back
 turn SELECT -1
@@ -32,11 +32,11 @@ tap REC
 tapkey w0
 tap REC
 expect note 1 1 1 1
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect note 1 1 1 0
-press HOME
+press SEL
 tap PLAY
-release HOME
+release SEL
 expect note 1 1 1 1

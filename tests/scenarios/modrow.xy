@@ -112,7 +112,9 @@ expect trk 12
 turn SELECT -1
 expect trk 8
 expect page Steps
+press SEQ
 turn SELECT 3
+release SEQ
 expect trk 12
 expect page Lanes
 expect modchosen 2

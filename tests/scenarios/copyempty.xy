@@ -39,9 +39,9 @@ wait 50
 expect note 2 2 17 0
 expect note 2 2 1 60
 expect note 2 1 17 64
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect note 2 2 17 64
 tap OCT-
 # opens on CLEAR BAR again
@@ -85,9 +85,9 @@ tap SEL
 wait 50
 expect note 2 2 1 56
 expect note 2 2 17 60
-press HOME
+press SEL
 tap REC
-release HOME
+release SEL
 expect note 2 2 1 68
 tap SEL
 # CLEAR, its choice "locks": the notes stay

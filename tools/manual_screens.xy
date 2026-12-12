@@ -37,9 +37,7 @@ notes 2 1 4 1 100 A2
 notes 2 1 7 2 100 C3
 notes 2 1 11 1 100 E3
 notes 2 1 14 2 100 G2
-press SEQ
 turn SELECT 20
-release SEQ
 turn ALGO 6
 wait 3000
 shot roll.png

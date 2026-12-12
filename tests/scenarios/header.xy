@@ -65,7 +65,3 @@ tap GLO
 tap GLO
 wait 80
 shot master.png
-tap HOME
-expect page Home
-wait 60
-shot home.png

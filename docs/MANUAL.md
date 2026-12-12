@@ -1,6 +1,6 @@
 # LOOM-8 manual
 
-LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox: eight tracks of sound and a song to arrange them in. This is the manual for a personal fork of [LOOM-8](https://github.com/charlesvestal/fm1-loom), version 0.29. It differs a lot from the original: patterns are written on a piano roll and placed on a song as blocks, and knob moves are drawn under the notes. The original's step tricks, conductor, throws, weave, scenes and screen reader are not in it.
+LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox: eight tracks of sound and a song to arrange them in. This is the manual for a personal fork of [LOOM-8](https://github.com/charlesvestal/fm1-loom), version 0.42. It differs a lot from the original: patterns are written on a piano roll and placed on a song as blocks, and knob moves are drawn under the notes. The original's step tricks, conductor, throws, weave, scenes and screen reader are not in it.
 
 Each track plays one of nine synths, a sample, a chopped-up break, a cloud of grains, a drum kit, or another synth over MIDI. Write patterns of up to 256 steps, place them on the song, and move any knob, inside a pattern or across the whole song.
 
@@ -27,7 +27,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 1. **A beat.** LOOM-8 opens on T1's piano roll, which is a drum kit. Tap **REC**. Press black key 1 for a kick. Turn **ALGORITHM** four clicks to step 5 and press black key 1 again, then do the same at steps 9 and 13. Go back and add the snare (black key 2) on steps 5 and 13, and a hat (black key 3) wherever you like. Tap **REC** to finish and press **PLAY**.
 
    <img src="img/screen-beat-playing.png" width="240" alt="The piano roll on T1, a drum kit, playing: kick, snare and hats on the grid, the playhead lit" title="The beat playing">
-2. **A bass line.** Turn **SELECT** to T2. Tap **REC** and play notes, moving along with **ALGORITHM**. To make a note longer, hold its key and turn **ALGORITHM**. Tap **REC** to finish.
+2. **A bass line.** Hold **SEQ** and turn **SELECT** to T2. Tap **REC** and play notes, moving along with **ALGORITHM**. To make a note longer, hold its key and turn **ALGORITHM**. Tap **REC** to finish.
 
    <img src="img/screen-roll.png" width="240" alt="The piano roll on T2: a bass line, the piano keys at the left, the playhead as a pale column" title="A bass line">
 3. **A sound.** Press **EDIT** and turn **PRESETS** until you like what you hear. **KNOB 1** to **4** shape it.
@@ -60,17 +60,23 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 
 ### How do I…
 
-"Hold **HOME** and press…" means keep **HOME** down while you press the next thing.
+"Hold **SEL** and press…" means keep **SEL** down while you press the next thing.
 
 | How do I… | Do this |
 | --- | --- |
-| choose a track | Turn **SELECT**. |
+| choose a track | Turn **SELECT**. On the piano roll, hold **SEQ** and turn it. |
 | write a note | On the piano roll, tap **REC** and press a key. Press it again to take it away. <!-- hint: press REC; white 3 --> |
 | make a note longer | While **REC** is on, hold its key and turn **ALGORITHM**. <!-- hint: turn ALGORITHM; white 3 --> |
 | write a chord | While **REC** is on, press the keys together. <!-- hint: press REC; white 3,5,7 --> |
 | move along the steps | Turn **ALGORITHM**. Hold **SEQ** and turn it to move a bar. |
-| see other notes | Hold **SEQ** and turn **SELECT**. |
-| move a note | Put the playhead on it and turn **KNOB 2** (MOVE). |
+| see other notes | On the piano roll, turn **SELECT**. |
+| select notes | On the piano roll, hold **HOME** and turn **ALGORITHM** and **SELECT** to draw a box. Tap **HOME** on a note to select just that one, anywhere else to drop the box. |
+| move notes | Put the cursor in the box, hold **HOME** and turn **ALGORITHM** or **SELECT**. For one note: tap **HOME** on it first. |
+| copy and paste notes | Turn **KNOB 3** to C<>P. With the cursor on a note or in the box, turn **KNOB 4** left. Move the cursor and turn it right. |
+| delete notes | Select them with **HOME**, turn **KNOB 3** to DEL and turn **KNOB 4**. |
+| change the length of notes | With **KNOB 3** on LEN, put the cursor on a note or in the box and turn **KNOB 4**. |
+| add a note with a knob | With **KNOB 3** on LEN and the cursor on an empty step, turn **KNOB 4**. |
+| rotate a selection | Select it with **HOME**, turn **KNOB 3** to ROT and turn **KNOB 4**. |
 | change the pattern | Hold **SEQ** and turn **KNOB 1**. |
 | change a pattern's length | Hold **SEQ** and turn **KNOB 2**. |
 | place a block | On the song, hold **SEQ** and turn **KNOB 1**. |
@@ -86,15 +92,15 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | record while it plays | Click **REC**, and click it again to stop. |
 | set the record settings | Hold **REC**: **KNOB 1** CLICK, **KNOB 2** COUNT-IN, **KNOB 3** REC MODE, and on the piano roll **KNOB 4** +STEP. |
 | change the sound | Press **EDIT** and turn **PRESETS**. |
-| change the engine | On the Engine page, turn **ALGORITHM**. Hold **HOME** and press **REC** to undo. |
+| change the engine | On the Engine page, turn **ALGORITHM**. Hold **SEL** and press **REC** to undo. |
 | edit a drum sound | On a kit, press **EDIT** and press the sound's black key. <!-- hint: press EDIT; black 1 --> |
 | change the filter type | Press **ENV** to the Filter page and turn **PRESETS**. |
 | put an effect on a track | Press **FX** and turn **PRESETS**. Press **FX** again for Insert 2. |
 | mute a track | On Mix, tap its black key. <!-- hint: press GLO; black 1 --> |
 | solo a track | On Mix, hold its black key. <!-- hint: press GLO; black 1 --> |
 | play | Press **PLAY**. Twice quickly starts from the top. |
-| undo | Hold **HOME** and press **REC**. Hold **HOME** and press **PLAY** to redo. |
-| set the tempo | Hold **HOME** and turn **SELECT**, or on the Home page turn **KNOB 1** for tenths. |
+| undo | Hold **SEL** and press **REC**. Hold **SEL** and press **PLAY** to redo. |
+| set the tempo | Hold **SEL** and turn **SELECT**, or use TEMPO in the song's or Setup's **SEL** list. |
 | save | LOOM-8 saves by itself when stopped and quiet. Press **SAVE** to save at once. |
 | keep a sound | On a sound page, hold **SAVE** and press a white key (U1 to U16). <!-- hint: hold SAVE; white 1 --> |
 | load a project | Press **GLO** for Mix and press **SEL**. |
@@ -105,18 +111,18 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | --- | --- |
 | **PLAY** | Starts and stops, from where START says (hold **SEQ**, **KNOB 3**). A message says where it started. Twice quickly starts from the top. With **REC** on, it records. |
 | **REC** | A click turns recording on and off. Hold it for the record settings. |
-| **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. |
-| **HOME** | Opens a page that is empty for now. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob puts it back to its default. |
+| **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob clears its recorded moves. |
+| **HOME** | On the piano roll, draws and drags the [selection](#selecting-notes); a tap drops it. Answers "no" to a question and closes a list. |
 | **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs. |
 | **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one. Every button comes back to the page you were last on (forgotten at power-off). |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On a drum track's piano roll, they go back or on a bar. |
-| **SELECT** | Chooses the track. On the piano roll and Lanes, MD comes after T8. On Mix, FX I and FX II do. In a list, it moves up and down. (With CONTROL set to X-Y, **SELECT** and **ALGORITHM** swap jobs: see CONTROL under Setup.) |
+| **SELECT** | Chooses the track. On the piano roll it chooses the row, and the track with **SEQ** held. After T8 on the piano roll and Lanes comes MD; on Mix, FX I and FX II do. In a list, it moves up and down. (With CONTROL set to X-Y, **SELECT** and **ALGORITHM** swap jobs: see CONTROL under Setup.) |
 | **ALGORITHM** | On the song, moves the cursor a bar (**SEQ** held: four). On the piano roll and Lanes, moves a step (**SEQ** held: a bar). On the Engine page, changes the engine. In a list, changes the value. |
 | **PRESETS** | With a page button held, moves through that button's pages. Otherwise picks the preset of what the page shows: a sound, a kit, a drum key, an effect, a filter type, a lane's shape. |
 | **KNOB 1–4** | Set the four values at the bottom of the screen. |
 
-To put a knob back to its default, hold **HOME** and turn it on a sound, effect or mix page. When you turn a master filter, a pan or a pitch through its middle, it stops there for a couple of clicks, so a sweep can rest at off.
+When you turn a master filter, a pan or a pitch through its middle, it stops there for a couple of clicks, so a sweep can rest at off.
 
 ## Getting around
 
@@ -137,7 +143,7 @@ Short messages cover the header for a moment: a dark gray row with a colored lin
 
 ### The tracks
 
-Turn **SELECT** to choose a track. On the piano roll and Lanes, MD (the [MOD row](#mod)) comes after T8. On Mix, **SELECT** steps through T1 to T8 and then FX I and FX II. On the sound pages the keys play the track you chose; on a drum track the black keys are its eleven sounds.
+Turn **SELECT** to choose a track (on the piano roll, hold **SEQ** and turn it). On the piano roll and Lanes, MD (the [MOD row](#mod)) comes after T8. On Mix, **SELECT** steps through T1 to T8 and then FX I and FX II. On the sound pages the keys play the track you chose; on a drum track the black keys are its eleven sounds.
 
 ### The lights
 
@@ -170,8 +176,8 @@ Press **SEQ** on the song, or again, for the piano roll of the track you are on.
 
 ### Moving around
 
-- **SELECT** changes track. Past T8 comes MD.
-- Hold **SEQ** and turn **SELECT** to choose a row. The grid scrolls so the row stays in the middle.
+- Turn **SELECT** to choose a row. The grid scrolls so the row stays in the middle.
+- Hold **SEQ** and turn **SELECT** to change track. Past T8 comes MD.
 - Turn **ALGORITHM** to move the playhead, the pale column, a step per click. Hold **SEQ** and turn it to move a bar. The grid scrolls once the playhead nears the edge.
 - **OCT−** and **OCT+** move the keys and the view an octave (on a drum track, a bar).
 
@@ -188,7 +194,8 @@ The keys only play until you tap **REC**.
 ### The knobs
 
 - **KNOB 1** (MOD) opens the pattern's [knob moves](#knob-moves-in-a-pattern).
-- **KNOB 2** (MOVE) moves the note (or drum hit) under the playhead along its row, while stopped.
+- **KNOB 3** (NOTES): what **KNOB 4** does: LEN, C<>P, ROT or DEL. See [NOTES and FUNC](#notes-and-func).
+- **KNOB 4**: does it. Its label says what a turn will do.
 
 With **SEQ** held:
 
@@ -200,6 +207,33 @@ With **SEQ** held:
 **PLAY** loops the block you are editing, with the other tracks playing what they have there. While it plays, the grid follows the music until you move the playhead.
 
 Turn **PRESETS** to change the track's sound, or on a drum track its kit.
+
+### Selecting notes
+
+- Hold **HOME** and turn **ALGORITHM** and **SELECT**: a box is drawn from the cursor. It stays exactly as you drew it when you let go, with or without notes in it. A note is in the box when it starts in it; those show white. To take a whole bar, draw from its first step to its last.
+- With the cursor in the box, hold **HOME** and turn them again to drag the box and its notes. Notes it passes over are left alone. With the cursor outside, this draws a new box instead.
+- Tap **HOME** with the cursor on a note to select that note alone: this box fits the note, follows its length and goes when the note goes. Tap anywhere else, or in a box, to drop it. Changing track or pattern drops it too.
+- To draw a new box starting inside one, tap **HOME** first: holding it there drags the old one.
+
+Notes that start on the same step share one length and velocity, four at most. A note dragged or pasted onto a step with other notes takes on theirs.
+
+### NOTES and FUNC
+
+**KNOB 3** (NOTES) picks a job and **KNOB 4** does it. Each works on the box when the cursor is in it and it holds notes. Otherwise LEN and C<>P work on the note under the cursor. ROT and DEL only work on a box with notes, and show "-" without one.
+
+| NOTES | KNOB 4 says | Turning it |
+| --- | --- | --- |
+| LEN | LENGTH: the steps, or <> when they differ | right is longer, left shorter |
+| LEN, on an empty step | ADD | either way writes one note |
+| C<>P | CLIP | left copies, right pastes |
+| ROT | ROTATE | moves the notes a step round the box |
+| DEL | DELETE | either way removes the box's notes; a box you drew stays, and NOTES stays on DEL |
+
+- **LENGTH.** Right moves a note's end later. Left pulls the end back until the note is one step long, then the note starts earlier and still ends where it began. A note stops at the next one on its row. In a box, every note changes by a step for each click. Turning back retraces it, until you use another control. A box you drew stretches to the left if a note grows out of it that way.
+- **Lengths and shared steps.** Notes on one step have one length, so lengthening one note of a chord lengthens them all.
+- **CLIP** shows " <> " with nothing copied and "O<>" once there is. The cursor keeps the place in the box it had when you copied: move it a bar on and the paste lands a bar on. While something is copied, the piano roll shows where it would be pasted: a dashed outline of the copied box, with its notes faint. The paste adds to what is there, and your box stays where it was. Notes that would fall outside the pattern are left out. Copy on an empty step empties the clipboard.
+- **ROTATE** works across the box's width, so a box a bar wide rotates the whole bar. A note that leaves one side comes in at the other.
+- Each run of turns is one undo.
 
 ### The pattern's list
 
@@ -229,7 +263,7 @@ A pattern can move any knob of its sound, and the moves repeat with it. A thin m
 - **ALGORITHM** moves the cursor through notes and strip together, and with **SEQ** held a bar.
 - **KNOB 4** (VALUE) sets the value at the cursor. Turn it past the lowest value, or hold **SEL** while you turn it, to take the value off.
 - **KNOB 2** (SHAPE) is the pattern's: at 0 a value holds until the next note, which goes back to the knob's own setting unless it has a value too. Turned up, the values slope from one to the next.
-- **SEQ** and **SELECT** still move the rows, and the keys only play (while a live take runs, they are still recorded).
+- **SELECT** still moves the rows, and the keys only play (while a live take runs, they are still recorded).
 
 Turn **KNOB 1** back to "off" to leave. Changing page, track or pattern does too. To clear a knob's moves altogether, hold **SEL** on the knob's own page and turn it.
 
@@ -277,7 +311,7 @@ The project holds 96 lanes in all, patterns' and MD's together; one covers 4 bar
 
 **The record settings** are on the knobs while you hold **REC**: **KNOB 1** CLICK (off, while recording, on), **KNOB 2** COUNT-IN (off, 1 or 2 bars, or "first note"), **KNOB 3** REC MODE and, on the piano roll, **KNOB 4** +STEP. REC MODE is **auto** (an empty pattern grows from your first note, a bar at a time; one with notes is added to), **overdub** (adds at the pattern's length), **replace** (clears the steps the playhead passes) or **extend** (grows on every take).
 
-Hold **HOME** and press **REC** to undo the last change, and **HOME** and **PLAY** to redo it. There is one level of undo.
+Hold **SEL** and press **REC** to undo the last change, and **SEL** and **PLAY** to redo it. There is one level of undo.
 
 ## Sounds
 
@@ -606,9 +640,8 @@ With **slices** on custom, press **EDIT** again to open the Slices page, and edi
 - Hold a slice's key and press **OCT+** to split the slice in half, or **OCT-** to remove its start. The slice before
   it then plays on through its sound.
 - Press **SEL** for a list. SPLIT SLICE and MERGE SLICE do the same for the selected slice. EVEN SLICES makes 4, 8, 16 or 32 even slices. Turn **ALGORITHM** to choose how many. USE SAMPLE'S SLICES goes back to the sample's own slices, or to 8 even slices if it has none.
-- Hold **HOME** and turn **KNOB 2** or **KNOB 3** to put the start back where the sample has it. This works as long as the number of slices hasn't changed and there's room for it between its neighbors.
 
-Hold **HOME** and press **REC** to undo an edit, or **PLAY** to redo it. Your edits belong to the track and are saved with the project. The sample and the other tracks stay as they are. Adding or removing a slice renumbers the ones after it, and your patterns don't follow, so do that first and then make the pattern. Moving a start doesn't renumber anything, so you can do it while the pattern plays. Nothing before slice 1's start plays, so move it to skip silence or a pickup. To move it, use 31 slices or fewer, because with 32, slice 1 starts at the beginning of the sample. Each slice is at least 64 samples long. Each track with slices of its own uses one of the project's 96 parameter lock lanes. The edits belong to one sample, so if you choose another, the track plays that one's points until you choose the first again.
+Hold **SEL** and press **REC** to undo an edit, or **PLAY** to redo it. Your edits belong to the track and are saved with the project. The sample and the other tracks stay as they are. Adding or removing a slice renumbers the ones after it, and your patterns don't follow, so do that first and then make the pattern. Moving a start doesn't renumber anything, so you can do it while the pattern plays. Nothing before slice 1's start plays, so move it to skip silence or a pickup. To move it, use 31 slices or fewer, because with 32, slice 1 starts at the beginning of the sample. Each slice is at least 64 samples long. Each track with slices of its own uses one of the project's 96 parameter lock lanes. The edits belong to one sample, so if you choose another, the track plays that one's points until you choose the first again.
 
 <img src="img/screen-slices.png" width="240" alt="The Slices page on T3 slice: the classic break's waveform, slice 5 of 7 selected and playing; knobs slice, start, fine and zoom" title="Slices">
 
@@ -1069,10 +1102,9 @@ These pages are the original's and have not been tested with this fork. From a t
 
 | Button | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Keys |
 | --- | --- | --- | --- | --- | --- | --- |
-| HOME | Home (blank) | tempo, in tenths | | | | SEL: randomize sounds, all notes off |
 | SEQ | Song | MOD | move | | | play |
 | SEQ held | Song | pattern | bars | start | loop | |
-| SEQ | Piano roll | MOD | move | | | play; REC: write |
+| SEQ | Piano roll | MOD | | notes | func | play; REC: write |
 | SEQ held | Piano roll | pattern | length | start | loop | play without writing |
 | SEQ | Piano roll, MOD on | MOD | shape | | value | play |
 | SEQ (MD) | Lanes | MOD (the lane) | | zoom | value | the lane's track |
@@ -1140,7 +1172,7 @@ Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. T1 to T8 start 
 
 ### Where is the tempo?
 
-Hold **HOME** and turn **SELECT** on any page, or use TEMPO in the song's or Setup's **SEL** list.
+Hold **SEL** and turn **SELECT** on any page, or use TEMPO in the song's or Setup's **SEL** list.
 
 ### Can I export a song as audio?
 
