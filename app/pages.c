@@ -382,7 +382,8 @@ static const char *const MIDI_CC_ROW[8] = {"KNOB 1 CC", "KNOB 2 CC", "KNOB 3 CC"
 #define LIST_ROWS 42                  /* (HOME's, EDIT's: their pages' knobs, their actions, the sections' names; knit's the longest: 42 since Play 2's GROUP) */
 #define LIST_SHOWN 10                 /* rows of LIST_RH on the screen (a section's name is LIST_HH) */
 #define LIST_RH (LARGE ? 26 : 20)     /* (large type: taller rows, about seven on the screen) */
-#define LIST_HH (LARGE ? 20 : 14)
+#define LIST_HH (LARGE ? 28 : 24)
+#define LIST_HG (LARGE ? 12 : 10)      /* (the space above a section's name, but the first) */
 static struct {
     uint8_t open, n, sel, top;
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices */
@@ -3508,7 +3509,7 @@ static void glyph_pick(int32_t x, int32_t y, uint16_t c)
 #define LIST_Y HDR_H
 #define LIST_H (FOOT_Y - LIST_Y)
 #define LIST_VIS (LARGE ? LIST_H : LIST_SHOWN * LIST_RH)
-static int list_rh(int i) { return lst.row[i].kind == LK_HEAD ? LIST_HH : LIST_RH; }
+static int list_rh(int i) { return lst.row[i].kind == LK_HEAD ? LIST_HH + (i ? LIST_HG : 0) : LIST_RH; }
 static int list_span(int a, int b)                /* rows a..b's height */
 {
     int h = 0;
@@ -3542,17 +3543,25 @@ static void list_paint(int32_t oy)
         const int no = k == LK_ACTION && lst.row[i].id == A_EFFECT && v[0] == 'n';   /* (an effect with no memory there:
                                                   * dimmed, SEL refuses it) */
         uint16_t fg = on ? K_BG : no ? K_DIM : K_TEXT;
-        if (k == LK_HEAD) {                          /* a section's name: small, a rule after it */
-            int32_t e = cv_text(10, cap_y(y, LIST_HH, &FONT_XS) - 1, &FONT_XS, lst.row[i].name, K_DIM);
-            if (e + 6 < 226)
-                cv_rect(e + 6, y + LIST_HH / 2, 226 - (e + 6), 1, K_FAINT);
+        if (k == LK_HEAD) {                          /* a section's name: bold capitals on a lighter grey band, a space above it
+                                                      * (the first one: none); the rows are on black */
+            char hn[48];
+            uint32_t q;
+            const int32_t hy = y + (i ? LIST_HG : 0);
+            for (q = 0; lst.row[i].name[q] && q < sizeof hn - 1u; q++)
+                hn[q] = (char)(lst.row[i].name[q] >= 'a' && lst.row[i].name[q] <= 'z' ? lst.row[i].name[q] - 32
+                                                                                    : lst.row[i].name[q]);
+            hn[q] = 0;
+            cv_round(6, hy, 222, LIST_HH - 1, 5, K_LINE);
+            text_fit(14, cap_y(hy, LIST_HH - 1, &FONT_B) - 1, &FONT_B, hn, 206, K_TEXT);
             continue;
         }
         if (k == LK_NOTE) {
             cv_text(14, ty, &FONT_S, lst.row[i].name, K_DIM);
             continue;
         }
-        cv_round(6, y, 222, LIST_RH - 1, 5, on ? K_TEXT : K_PANEL);
+        if (on)                                      /* (the row picked: a light bar; the others on the black) */
+            cv_round(6, y, 222, LIST_RH - 1, 5, K_TEXT);
         {   /* every row alike: its name regular, in capitals; its value bold; at the right ↵ where SEL carries it out
              * (an action, a choice), ▸ where ALGORITHM changes it at once and SEL only leaves (a setting, a knob) */
             char nm[24];
