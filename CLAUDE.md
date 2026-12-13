@@ -14,7 +14,6 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
   - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
   - Still deciding whether to keep CONTROL X-Y (0.31).
-  - Random player: loops, new blocks and PLAY restart its phrase (see 0.46); a change was offered, not decided.
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
@@ -36,7 +35,7 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 - Screen labels: "new note" shows as **NEW PIT**, "new beat" as **NEW RHY** (`knob_short`). Name knobs as the screen does.
 - NEW PIT 0 % = repeat this tune, 100 % = a new one each time. No tune can be picked or gone back to.
-- **Open, not decided:** every loop wrap, new block and PLAY resets the random seeds (`track_reset` from `song_wrap` / `restart`), so with blocks on the song a liked phrase cannot be kept (confirmed in the simulator). Offered: stop loops resetting it. The user has not said yes.
+- **Decided, keep as it is (the user, 2026-12-13):** every loop wrap, new block and PLAY resets the random seeds (`track_reset` from `song_wrap` / `restart`), so with blocks on the song the phrase starts over (confirmed in the simulator). A change was offered; they are fine with it "for now". Do not offer it again.
 
 ## 0.45: velocity as the MOD strip's first row (the user, 2026-12-13)
 
