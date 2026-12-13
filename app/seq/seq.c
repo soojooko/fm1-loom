@@ -2135,8 +2135,10 @@ static void rec_key_on(seq_t *s, int t, int note, int vel)
             st->len = 0;
             st->nudge = (int8_t)ticks;
         }
-        if (kit_add(st, note))
+        if (kit_add(st, note)) {
             kit_rec_fresh(s, t, p, note);
+            kit_sound_vel(s->P, st, t, s->ppat[t], p, note - 1, vel);
+        }
     } else if (step_empty(st)) {
         st->note[0] = (uint8_t)note;
         st->vel = (uint8_t)vel;
@@ -2220,8 +2222,10 @@ static void rec_step1(seq_t *s, int t, int note, int vel, int nudge)   /* the no
             st->len = 0;
             st->nudge = (int8_t)nudge;
         }
-        if (kit_add(st, note))
+        if (kit_add(st, note)) {
             kit_rec_fresh(s, t, p, note);
+            kit_sound_vel(s->P, st, t, s->ppat[t], p, note - 1, vel);
+        }
     } else if (step_empty(st)) {
         st->note[0] = (uint8_t)note;
         st->vel = (uint8_t)vel;
@@ -2291,6 +2295,7 @@ static void rec_count_in(seq_t *s, int t, int note, int vel)
     rec_step1(s, t, note, vel, ticks < -12 ? -12 : ticks);
 }
 
+#define REC_KEY_VEL 100                          /* what the FM-1's own keys record, as they write when stopped */
 /* a key on an instrument track, inside the interrupt */
 static void key_in(seq_t *s, int t, int note, int on, int vel, const seq_sink_t *o)
 {
@@ -2301,13 +2306,14 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, const seq_sink_t 
     pl = &s->player[t];
     player = s->par[t][TP_PLAYER];
     had_phys = pl->nphys;
+    const int rv = s->quiet ? vel : REC_KEY_VEL;     /* (MIDI in: as played; the FM-1's keys sense no velocity) */
     if (on && s->rec && !s->rec_mod && s->playing && !s->count_in) {
         if (s->rec_wait)
-            rec_go(s, t, note, vel, o);
+            rec_go(s, t, note, rv, o);
         else
-            rec_key_on(s, t, note, vel);
+            rec_key_on(s, t, note, rv);
     } else if (on && s->rec && !s->rec_mod && s->playing && s->count_in && !s->rec_wait) {
-        rec_count_in(s, t, note, vel);
+        rec_count_in(s, t, note, rv);
     } else if (!on)
         rec_key_off(s, t, note);      /* (a no-op unless the key was recorded) */
     if (on ? is_drum(s, t) : !(pl->phys[note >> 5] >> (note & 31) & 1u) &&
@@ -3231,6 +3237,7 @@ int seq_step_rec(seq_t *s, int trk, int step, int note, int vel)
         if (!kit_add(st, note))
             return 0;
         kit_rec_fresh(s, trk, step, note);
+        kit_sound_vel(s->P, st, trk, s->ppat[trk], step, note - 1, vel);
         return 1;
     }
     if (step_empty(st)) {

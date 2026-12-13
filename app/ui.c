@@ -1492,30 +1492,15 @@ static void step_pitch(int trk, int s, int e)
 }
 /* KNOB 1 on a held kit step: the velocity of the sound shown (ui.dsound). With other sounds on the step its own (a
  * LANE_VEL0 lane, only while it differs from the step's), alone (or not on the step) the step's */
+static void kit_vel_set(int trk, int s, int snd, int v)
+{
+    if (kit_sound_vel(&pats, pat_stw(&pats, tpat(trk), s), trk, cur_pat(trk), s, snd, v) < 0)
+        say_no("NO LANE LEFT", "clear locks first");
+}
 static void kit_vel(int trk, int s, int e)
 {
-    step_t *st = pat_stw(&pats, tpat(trk), s);
-    int snd = ui.dsound % NDRUM, pt = cur_pat(trk), ln = lane_find(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)snd), s);
-    int own = ln >= 0 ? pats.lane[ln].val[LV(s)] : LOCK_NONE, v;
-    if (!kit_has(st, snd + 1) || __builtin_popcount(kit_mask(st)) < 2) {
-        st->vel = (uint8_t)clampi((own != LOCK_NONE ? own : st->vel) + e, 1, 127);
-        if (ln >= 0)
-            pats.lane[ln].val[LV(s)] = LOCK_NONE;
-        return;
-    }
-    v = clampi((own != LOCK_NONE ? own : st->vel) + e, 1, 127);
-    if (v == st->vel) {
-        if (ln >= 0)
-            pats.lane[ln].val[LV(s)] = LOCK_NONE;
-        return;
-    }
-    if (ln < 0)
-        ln = lane_alloc(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)snd), s);
-    if (ln < 0) {
-        say_no("NO LANE LEFT", "clear locks first");
-        return;
-    }
-    pats.lane[ln].val[LV(s)] = (uint8_t)v;
+    const int snd = ui.dsound % NDRUM, own = step_vel(pats.lane, trk, cur_pat(trk), s, snd);
+    kit_vel_set(trk, s, snd, clampi((own ? own : pat_st(&pats, tpat(trk), s)->vel) + e, 1, 127));
 }
 static void step_knob(int k, int32_t e)          /* k 4: the nudge (OCT-/OCT+) */
 {
@@ -1759,8 +1744,10 @@ static int roll_put(int v, int vel)
     }
     if (!drum)
         step_toggle_note(st, v);
-    else if (kit_add(st, v))
+    else if (kit_add(st, v)) {
         hit_sound_off(trk, cur_pat(trk), s, v - 1);
+        kit_vel_set(trk, s, v - 1, vel);
+    }
     ui.roll_added = 1;
     mark_dirty();
     return s;
@@ -2806,7 +2793,7 @@ static int box_put(int s, int v, const bnote_t *b)   /* 1 added, 0 there already
     }
     kit_add(st, v);
     hit_sound_off(trk, pt, s, v - 1);
-    box_lane_set(trk, pt, (int)LANE_VEL0 + v - 1, s, b->hv);
+    kit_vel_set(trk, s, v - 1, b->hv != LOCK_NONE ? b->hv : b->vel);
     box_lane_set(trk, pt, (int)LANE_HIT0 + v - 1, s, b->hh);
     box_lane_set(trk, pt, (int)LANE_TUNE0 + v - 1, s, b->ht);
     return 1;
@@ -2994,14 +2981,26 @@ static int16_t ms_mem[NSTEP];                    /* each step's own height (from
 static int16_t ms_off;                           /* the steps of VALUE turned since, */
 static uint16_t ms_par;                          /* of this knob (ui.mm_par; 0: nothing held) */
 static uint8_t ms_held[NSTEP], ms_under[NSTEP], ms_kept;   /* a drag: the dots lifted, what each covers */
+#define VEL_STEP 4                               /* (VALUE's step on velocity: 32 from end to end) */
 static int ms_get(int st)                        /* the dot on step st of the knob shown */
 {
+    if (ui.mm_par == MM_VEL)
+        return vel_at(sel_trk(), st);
     const int ln = lane_find(pats.lane, sel_trk(), cur_pat(sel_trk()), ui.mm_par - 1, st);
     return ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(st)];
 }
 static void ms_set(int st, int v)                /* (the lane stays, empty or not: MOD stays on it) */
 {
     const int trk = sel_trk(), pt = cur_pat(trk), p = ui.mm_par - 1;
+    if (ui.mm_par == MM_VEL) {                   /* (a note's: never taken away) */
+        if (v == LOCK_NONE)
+            return;
+        if (is_drum(trk))
+            kit_vel_set(trk, st, ui.dsound % NDRUM, v);
+        else
+            pat_stw(&pats, tpat(trk), st)->vel = (uint8_t)v;
+        return;
+    }
     const int ln = v == LOCK_NONE ? lane_find(pats.lane, trk, pt, p, st) : lane_alloc(pats.lane, trk, pt, p, st);
     if (ln >= 0)
         pats.lane[ln].val[LV(st)] = (uint8_t)v;
@@ -3028,7 +3027,8 @@ static void ms_turn(int dc)                      /* HOME held, the cursor's knob
     const int trk = sel_trk(), pt = cur_pat(trk), len = tp_len(tpat(trk));
     ui.val_gone = 0;
     if (!ui.ms_mode) {
-        if (ms_in()) {                           /* the cursor in the selection: this hold drags its dots */
+        if (ms_in() && ui.mm_par != MM_VEL) {    /* the cursor in the selection: this hold drags its dots (not
+                                                  * velocities: they belong to their notes) */
             for (int i = 0; i <= ui.ms_c1 - ui.ms_c0; i++) {
                 ms_held[i] = (uint8_t)ms_get(ui.ms_c0 + i);
                 ms_under[i] = LOCK_NONE;
@@ -3085,13 +3085,16 @@ static void ms_turn(int dc)                      /* HOME held, the cursor's knob
 static int ms_want(int i, int s, int lo, int hi) /* step i's dot at the height turned to */
 {
     const int v = ms_mem[i] + ms_off * s;
-    return ms_mem[i] == MS_NONE || v < lo ? (int)LOCK_NONE : v > hi ? hi : v;
+    if (ms_mem[i] == MS_NONE || (v < lo && ui.mm_par != MM_VEL))
+        return LOCK_NONE;
+    return v < lo ? lo : v > hi ? hi : v;        /* (a velocity is held at the bottom: its note stays) */
 }
 static void ms_value(int d)                      /* VALUE, the cursor in the selection: every dot d steps */
 {
-    const int trk = sel_trk(), p = ui.mm_par - 1, w = ui.ms_c1 - ui.ms_c0 + 1, lo = mod_lo(trk, p), hi = mod_hi(trk, p);
+    const int trk = sel_trk(), p = ui.mm_par - 1, w = ui.ms_c1 - ui.ms_c0 + 1, vel = ui.mm_par == MM_VEL;
+    const int lo = vel ? 1 : mod_lo(trk, p), hi = vel ? 127 : mod_hi(trk, p);
     int mid, top = MS_NONE, bot = 32767;
-    const int s = val_step(trk, p, &mid);
+    const int s = vel ? VEL_STEP : val_step(trk, p, &mid);
     ui.val_gone = 0;
     if (ms_par != ui.mm_par) {
         for (int i = 0; i < w; i++)
@@ -3111,7 +3114,8 @@ static void ms_value(int d)                      /* VALUE, the cursor in the sel
     if (top == MS_NONE)
         return;
     const int up = (hi - bot + 256 * s + s - 1) / s - 256;   /* (all at the top) */
-    const int dn = -((top - lo + 256 * s) / s - 256 + 1);    /* (all gone) */
+    const int dn = vel ? -((top - lo + s - 1) / s)           /* (all at the bottom) */
+                       : -((top - lo + 256 * s) / s - 256 + 1);      /* (all gone) */
     const int to = clampi(ms_off + d, ms_off < dn ? ms_off : dn, ms_off > up ? ms_off : up);
     if (to == ms_off)
         return;
@@ -3123,10 +3127,11 @@ static void ms_value(int d)                      /* VALUE, the cursor in the sel
     roll_move(0);
     mark_dirty();
 }
-/* HOME + VALUE: the selection's dots gone (the cursor in it), else the one at the cursor */
+/* HOME + VALUE: the selection's dots gone (the cursor in it), else the one at the cursor. Velocity: back to 100 */
 static void mm_delete(void)
 {
     const int in = ms_in(), at = roll_at(sel_trk()), c0 = in ? ui.ms_c0 : at, c1 = in ? ui.ms_c1 : at;
+    const int vel = ui.mm_par == MM_VEL, gone = vel ? 100 : LOCK_NONE;
     int n = 0;
     char t[16];
     ms_par = 0;                                  /* (the heights held: forgotten) */
@@ -3134,7 +3139,7 @@ static void mm_delete(void)
     if (ui.ms_mode == 2)
         ui.ms_mode = 0;
     for (int s = c0; s <= c1; s++)
-        n += ms_get(s) != LOCK_NONE;
+        n += ms_get(s) != LOCK_NONE && ms_get(s) != gone;
     if (!n)
         return;
     if (in)
@@ -3142,10 +3147,10 @@ static void mm_delete(void)
     undo_keep();
     for (int s = c0; s <= c1; s++)
         if (ms_get(s) != LOCK_NONE)
-            ms_set(s, LOCK_NONE);
+            ms_set(s, gone);
     if (in) {
         s_cat(num_s((uint32_t)n, t), n == 1 ? " dot" : " dots");
-        say("CLEARED", t);
+        say(vel ? "RESET" : "CLEARED", t);
     }
     roll_move(0);
     mark_dirty();
@@ -4151,21 +4156,36 @@ static int tp_turn(int trk, int p, int k, int32_t e)
     return tp_centred(trk, p) ? centre_catch(k, v, nv, 64) : nv;
 }
 /* KNOB 4 on Steps: MOD off, then each knob the pattern has a lane for */
+static void mm_resound(void)
+{
+    const int trk = sel_trk(), q = ui.mm_par - 1, snd = ui.dsound % NDRUM;
+    const int same = tp_is_dkey(q) ? TP_DRUM(snd, (q - TP_DRUM0) % DP_N) : TP_DRUMX(snd, (q - TP_DRUMX0) % DPX_N);
+    uint16_t pl[NPKN];
+    const int n = pat_knobs(trk, cur_pat(trk), pl);
+    char was[24], t[24];
+    par_name(trk, q, was);
+    ui.mm_par = MM_VEL;
+    for (int i = 0; i < n; i++) {                /* (two knobs of one name, "decay": the one in the same place) */
+        if (!tp_is_dkey(pl[i]) && !tp_is_dknob2(pl[i]))
+            continue;
+        par_name(trk, pl[i], t);
+        if (s_eq(t, was) && (ui.mm_par == MM_VEL || pl[i] == same))
+            ui.mm_par = (uint16_t)(pl[i] + 1);
+    }
+}
 static void mm_turn(int d)
 {
     const int trk = sel_trk(), pt = cur_pat(trk);
     uint16_t pl[NPKN];
     const int n = pat_knobs(trk, pt, pl);
-    int i = -1;
-    if (!n) {
-        say_no("NO MOD YET", "SEQ + a sound knob");
-        return;
-    }
+    int i = -1;                                      /* (-1 off, 0 velocity, 1.. the knobs) */
+    if (mm_on() && ui.mm_par == MM_VEL)
+        i = 0;
     for (int j = 0; mm_on() && j < n; j++)
         if (pl[j] + 1 == ui.mm_par)
-            i = j;
-    i = clampi(i + d, -1, n - 1);
-    ui.mm_par = (uint16_t)(i < 0 ? 0 : pl[i] + 1);
+            i = j + 1;
+    i = clampi(i + d, -1, n);
+    ui.mm_par = (uint16_t)(i < 0 ? 0 : i == 0 ? MM_VEL : pl[i - 1] + 1);
     ui.mm_trk = (uint8_t)trk;
     ui.mm_pat = (uint8_t)pt;
 }
@@ -4175,6 +4195,25 @@ static void mm_knob(int k, int32_t e)
 {
     const int trk = sel_trk(), pt = cur_pat(trk), p = ui.mm_par - 1, st = roll_at(trk);
     tpat_t *tp = tpat(trk);
+    if (ui.mm_par == MM_VEL) {
+        if (k != 0)
+            return;
+        if (ms_in()) {
+            ms_value((int)e);
+            return;
+        }
+        const int v = ms_get(st);
+        if (v == LOCK_NONE)
+            return;                              /* (no note here) */
+        const int to = val_snap(v, (int)e, VEL_STEP, 0, 1, 127);
+        if (to == v)
+            return;
+        undo_keep();
+        ms_set(st, to);
+        roll_move(0);
+        mark_dirty();
+        return;
+    }
     int ln = lane_find(pats.lane, trk, pt, p, st);
     if (k == 0 && ms_in()) {
         ms_value((int)e);
@@ -6328,6 +6367,16 @@ void ui_frame(void)
     seq.rec_extend = (uint8_t)(rec_mode() == 3);
     if (roll_page())
         roll_follow();                           /* (the grid after the playhead) */
+    if (ui.mm_par && ui.mm_par != MM_VEL && ui.mm_trk == sel_trk() && ui.mm_pat == cur_pat(sel_trk()) &&
+        !knob_of_sound(sel_trk(), ui.mm_par - 1))
+        mm_resound();
+    {                                            /* (another sound: the selection's velocities are its own) */
+        static uint8_t ms_snd;
+        if (ms_snd != ui.dsound) {
+            ms_snd = ui.dsound;
+            ms_par = 0;
+        }
+    }
     if (ui.mm_par && !mm_on())                   /* (another page, track or pattern, the lane gone: MOD off) */
         ui.mm_par = 0;
     if (ui.ms_on && !ui.mm_par)                  /* (MOD off: its selection with it) */

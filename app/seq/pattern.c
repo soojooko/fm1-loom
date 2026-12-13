@@ -410,6 +410,31 @@ int step_vel(const lane_t *L, int trk, int pat, int step, int sound)
     return 0;
 }
 
+int kit_sound_vel(patterns_t *P, step_t *st, int trk, int pat, int step, int sound, int vel)
+{
+    const uint32_t m = kit_mask(st);
+    int ln = lane_find(P->lane, trk, pat, (int)(LANE_VEL0 + (unsigned)sound), step), i;
+    vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
+    if (!(m >> sound & 1u) || !(m & (m - 1u)))       /* (alone) */
+        st->vel = (uint8_t)vel;
+    else if (vel != st->vel) {
+        if (ln < 0)
+            ln = lane_alloc(P->lane, trk, pat, (int)(LANE_VEL0 + (unsigned)sound), step);
+        if (ln < 0)
+            return -1;
+        P->lane[ln].val[LV(step)] = (uint8_t)vel;
+        return 0;
+    }
+    if (ln >= 0) {                                   /* (no velocity of its own: a lane left empty goes) */
+        P->lane[ln].val[LV(step)] = LOCK_NONE;
+        for (i = 0; i < PAGE_STEPS && P->lane[ln].val[i] == LOCK_NONE; i++)
+            ;
+        if (i == PAGE_STEPS)
+            lane_clear(P->lane, ln);
+    }
+    return 0;
+}
+
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound)
 {
     int k;

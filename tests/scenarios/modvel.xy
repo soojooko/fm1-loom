@@ -1,0 +1,182 @@
+# Velocity as the MOD strip's first row (0.45): VALUE in steps of 4 from 1 to 127, never taking the note; the selection
+# moves them together (held at the bottom, back again); HOME + VALUE: back to 100. A kit: each sound its own. The FM-1's
+# keys record 100 as they write; MIDI in records what it played
+wait 300
+bpm 120
+master 0
+track 2
+pat 2 1 32
+tap REC
+tapkey 7
+turn ALGO 2
+tapkey 10
+tapkey 14
+tap REC
+turn ALGO -2
+expect rollpos 1
+expect stepvel 2 1 1 100
+turn K1 1
+expect knobnum1 1
+expect knobnum4 100
+turn K4 1
+expect stepvel 2 1 1 104
+turn K4 -1
+turn K4 -1
+expect stepvel 2 1 1 96
+spin K4 40
+expect stepvel 2 1 1 127
+turn K4 -1
+expect stepvel 2 1 1 124
+spin K4 -40
+expect stepvel 2 1 1 1
+turn K4 1
+expect stepvel 2 1 1 4
+turn K4 9
+expect stepvel 2 1 1 40
+# no note there: nothing
+turn ALGO 1
+turn K4 5
+expect stepvel 2 1 2 0
+turn ALGO -1
+# the selection: together, held at 1, back as they were (a chord has one velocity)
+press HOME
+turn ALGO 4
+release HOME
+wait 100
+expect msfrom 1
+expect msto 5
+expect multi 1
+shot sel.png
+spin K4 -60
+expect stepvel 2 1 1 1
+expect stepvel 2 1 3 1
+spin K4 25
+expect stepvel 2 1 1 40
+expect stepvel 2 1 3 100
+# HOME + VALUE: back to 100, the notes staying
+press HOME
+turn K4 1
+release HOME
+expect stepvel 2 1 1 100
+expect stepvel 2 1 3 100
+expect note 2 1 1 60
+# one undo brings them back, a redo again
+press SEL
+tap REC
+release SEL
+expect stepvel 2 1 1 40
+expect stepvel 2 1 3 100
+press SEL
+tap PLAY
+release SEL
+expect stepvel 2 1 1 100
+# HOME + ALGO in it does not drag (the velocities are their notes'): a new selection from the cursor
+press HOME
+turn ALGO 2
+release HOME
+wait 500
+expect msfrom 5
+expect msto 7
+expect stepvel 2 1 1 100
+expect stepvel 2 1 3 100
+press HOME
+release HOME
+wait 500
+# ---- a kit: each sound's own
+track 1
+pat 1 1 16
+hits 1 1 1 x...............
+hits 1 1 3 ....x...........
+press SEQ
+turn ALGO -4
+release SEQ
+wait 100
+expect rollpos 1
+turn K1 1
+expect knobnum1 1
+turn K4 -10
+expect stepvel 1 1 1 60
+expect kvel1.1.1.1 0
+# a sound joining a quiet step comes in at 100, the other keeping its own
+turn K1 -1
+tap REC
+tapkey b1
+tap REC
+expect stepvel 1 1 1 60
+expect kvel1.1.1.2 100
+turn K1 1
+expect knobnum4 100
+turn SELECT -1
+expect knobnum4 60
+turn SELECT 1
+turn K4 -5
+expect kvel1.1.1.2 80
+shot kit_vel.png
+press SEL
+tap REC
+release SEL
+expect kvel1.1.1.2 0
+press SEL
+tap PLAY
+release SEL
+expect kvel1.1.1.2 80
+turn K4 -5
+expect kvel1.1.1.2 0
+expect stepvel 1 1 1 60
+turn K4 5
+expect kvel1.1.1.2 80
+# taken off and put back: 100 again, not its old one
+turn K1 -1
+tap REC
+tapkey b1
+wait 100
+tapkey b1
+tap REC
+expect kvel1.1.1.2 100
+# pasted onto a step with another sound: the velocity comes with it
+turn SELECT -1
+turn K3 1
+turn K4 -1
+turn ALGO 4
+expect rollpos 5
+turn K4 1
+expect kvel1.1.5.1 60
+expect stepvel 1 1 5 100
+turn K3 -1
+wait 100
+shot kit_marks.png
+# ---- another sound while a sound's knob is shown: its knob of the same name, else velocity
+track 4
+track 1
+press SEQ
+turn ALGO -4
+release SEQ
+lock 1 1 1 d1.decay 40
+lock 1 1 5 d2.decay 60
+wait 100
+turn K1 2
+expect knobnum1 2
+turn SELECT 1
+expect knobnum1 2
+shot snare_decay.png
+turn SELECT 1
+expect knobnum1 1
+turn K1 -1
+# ---- live: the FM-1's keys record 100, MIDI in as played
+track 3
+pat 3 1 16
+tap REC
+tap PLAY
+wait 420
+key 7 down
+wait 100
+key 7 up
+wait 400
+midi 92 40 40
+wait 100
+midi 82 40 00
+wait 100
+tap PLAY
+wait 300
+expect stepvel 3 1 5 100
+expect stepvel 3 1 9 64

@@ -31,7 +31,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 
    <img src="img/screen-roll.png" width="240" alt="The piano roll on T2: a bass line, the piano keys at the left, the playhead as a pale column" title="A bass line">
 3. **A sound.** Press **EDIT** and turn **PRESETS** until you like what you hear. **KNOB 1** to **4** shape it.
-4. **A knob move.** Press **ENV** twice for the Filter page. Hold **SEQ** and turn the cutoff knob: the cutoff gets a lane in the pattern. Press **SEQ** to go back to the piano roll, and turn **KNOB 1** (MOD) to the cutoff. Now move along with **ALGORITHM** and set values under your notes with **KNOB 4**. Turn **KNOB 1** back to "off".
+4. **A knob move.** Press **ENV** twice for the Filter page. Hold **SEQ** and turn the cutoff knob: the cutoff gets a lane in the pattern. Press **SEQ** to go back to the piano roll, and turn **KNOB 1** (MOD) past "velocity" to the cutoff. Now move along with **ALGORITHM** and set values under your notes with **KNOB 4**. Turn **KNOB 1** back to "off".
 
    <img src="img/screen-steps-mod.png" width="240" alt="The piano roll with MOD on: a strip under the keys with the cutoff's values as dots under the notes" title="Knob moves under the notes">
 5. **A song.** Press **SEQ** for the song. Hold **SEQ** and turn **KNOB 1** to place T2's pattern, and **KNOB 2** to make the block 4 bars long. Turn **SELECT** to T1 and do the same. Press **PLAY**.
@@ -85,6 +85,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | move a block | On the song, turn **KNOB 2** (MOVE). |
 | loop a stretch | Hold **SEQ**, turn **KNOB 3** to "loop", then turn **KNOB 4** left for the first bar and right for the last, each at the cursor. |
 | add a knob lane | On a sound page, hold **SEQ** and turn the knob. <!-- hint: hold SEQ; turn KNOB 1 --> |
+| change how hard notes play | On the piano roll, turn **KNOB 1** (MOD) to [velocity](#velocity), move with **ALGORITHM** and set it with **KNOB 4**. |
 | edit a pattern's knob moves | On the piano roll, turn **KNOB 1** (MOD) to the knob, move with **ALGORITHM** and set values with **KNOB 4**. |
 | open a filter over 8 bars | On the song, turn **KNOB 1** right to the MD row, hold **SEQ** and place a block of 8 bars. Click **REC**, turn the cutoff on its page, and click **REC** again. |
 | remove one value | With the cursor on it, turn **KNOB 4** left past its lowest value, or hold **HOME** and turn it. <!-- hint: hold HOME; turn KNOB 4 --> |
@@ -220,7 +221,7 @@ Turn **PRESETS** to change the track's sound, or on a drum track its kit.
 - Tap **HOME** with the cursor on a note to select that note alone: this box fits the note, follows its length and goes when the note goes. A tap anywhere else, or in a box, drops it. Changing track or pattern drops it too.
 - To draw a new box starting inside one, tap **HOME** first: holding it there drags the old one.
 
-Notes that start on the same step share one length and velocity, four at most. A note dragged or pasted onto a step with other notes takes on theirs.
+Notes that start on the same step share one length, and on a synth track one [velocity](#velocity); four at most. A note dragged or pasted onto a step with other notes takes on theirs. A drum sound keeps its own velocity.
 
 A box holds 512 notes at most to move, copy, rotate or change in length. DEL has no limit.
 
@@ -259,18 +260,30 @@ Further down are PATTERN and LENGTH, then QUANT (how far notes recorded live are
 
 ### Knob moves in a pattern
 
-A pattern can move any knob of its sound, and the moves repeat with it. A thin mark under the grid shows the steps that have one.
+A pattern can move any knob of its sound, and the moves repeat with it. A thin mark under the grid shows the steps that have one, or a [velocity](#velocity) other than 100. On a drum track it shows only the sound you are on, and what belongs to the whole kit.
 
 **Adding a lane.** With the song's cursor on a track, go to the knob's page, hold **SEQ** (the message says TURN KNOB TO LEARN) and turn the knob. The sound doesn't change; the pattern gets an empty lane for that knob. Recording a knob (see [Recording](#recording)) adds one too.
 
-**Editing.** On the piano roll, turn **KNOB 1** (MOD) from "off" to the knob's name. A strip opens under the keys: a dot is a value you set, the line is what plays, and the dotted line is the knob's own setting.
+**Editing.** On the piano roll, turn **KNOB 1** (MOD) from "off": first comes [velocity](#velocity), then each knob that has a lane. On a drum track the list holds only the lanes of the sound you are on and the kit's own. Pick a knob. A strip opens under the keys: a dot is a value you set, the line is what plays, and the dotted line is the knob's own setting.
 
 <img src="img/screen-steps-mod.png" width="240" alt="MOD on: the cutoff's strip under the piano roll, the cursor running through notes and strip" title="MOD on the piano roll">
 
 - **ALGORITHM** moves the cursor through notes and strip together, and with **SEQ** held a bar.
 - **KNOB 4** (VALUE) sets the value at the cursor, in at most 32 [steps](#value-steps). Turn it past the lowest value, or hold **HOME** while you turn it, to take the value off.
 - **KNOB 2** (SHAPE) is the pattern's: at 0 a value holds until the next note, which goes back to the knob's own setting unless it has a value too. Turned up, the values slope from one to the next.
-- **SELECT** still moves the rows, and the keys only play (while a live take runs, they are still recorded).
+- **SELECT** still moves the rows, and the keys only play (while a live take runs, they are still recorded). On a drum track, moving to another sound shows that sound's knob of the same name, or its velocity if it has none.
+
+<a id="velocity"></a>
+**Velocity.** It is the first row of MOD, always there: how hard each note plays, from 1 to 127. Each note has a stem with a dot, and the dotted line marks 100, what a note written by hand or played live on the FM-1's keys gets. (A MIDI keyboard's notes keep the velocity you played.)
+
+<img src="img/screen-steps-vel.png" width="240" alt="MOD on velocity: a stem and dot under each note of a bass line, a dotted line at 100" title="Velocity on the MOD strip">
+
+- **KNOB 4** (VALUE) changes the velocity at the cursor, 4 at a time. It stops at 1: the note is never taken away. Where there is no note it does nothing.
+- How much quieter a low velocity is depends on the sound. A drum hit at 1 is as good as silent. A synth or sample note at 1 is still clearly heard. An acid note's loudness doesn't change: velocity only [accents](#acid) it, at 112 or more.
+- On a synth track, the notes of a chord share one velocity, so they have one stem.
+- On a drum track, each sound has its own, even on the same step.
+- Selections work as below, except that one can't be dragged: velocities stay with their notes. Holding **HOME** and turning **KNOB 4** puts them back to 100.
+- Giving a drum sound a velocity of its own on a step it shares with another sound uses one of the project's 96 lanes (one covers that sound for up to 4 bars of the pattern).
 
 **Selecting dots.** **HOME** works on the strip as it does on the notes, for steps only:
 
@@ -320,7 +333,7 @@ The **SEL** list has, for the lane picked, its SHAPE, CLEAR LANE (its values) an
 
 While a lane holds a knob, the knob shows the value playing. Turning the knob by hand takes it back until the lane's next value. A song lane (MD) wins over the pattern's own moves on the same knob, which wait and play again when MD lets go. When MD lets go, the knob glides back to its own value or the pattern's. When you stop, every knob goes back to its own value. Lanes send no MIDI CCs.
 
-The project holds 96 lanes in all, patterns' and MD's together; one covers 4 bars of one knob at a sixteenth a step.
+The project holds 96 lanes in all, patterns' and MD's together; one covers 4 bars of one knob at a sixteenth a step. Drum sounds with their own [velocity](#velocity) on a shared step use them too.
 
 ## Recording
 
@@ -501,7 +514,7 @@ The picture on the Envelope page draws three seconds of the filter opening and c
 
 Accents, slides and ties come from the notes:
 
-- A note with a velocity of 112 or more plays with an **accent**. Notes written by hand have a velocity of 100; notes played live or from a MIDI keyboard keep their own. The "accent" groove adds velocity on the beats, so it accents them.
+- A note with a velocity of 112 or more plays with an **accent**. Notes written by hand or played live on the FM-1's keys have a velocity of 100; notes from a MIDI keyboard keep their own. Raise a note's [velocity](#velocity) on the MOD strip to accent it. The "accent" groove adds velocity on the beats, so it accents them.
 - A **slide** happens when a note still sounds as the next one starts, and the next note slides in without a new attack. To slide, make the note long enough to reach the next one. When you play live, keys held legato slide.
 - A **tie** is a long note.
 

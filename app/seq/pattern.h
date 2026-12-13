@@ -313,6 +313,9 @@ void step_clear_locks(lane_t *L, int trk, int pat, int step);
 int step_tune(const lane_t *L, int trk, int pat, int step);       /* a drum step's note: semitones, 0 = none */
 int step_tune_own(const lane_t *L, int trk, int pat, int step, int sound);   /* sound's own: TUNE_0-based, LOCK_NONE none */
 int step_vel(const lane_t *L, int trk, int pat, int step, int sound);   /* a kit step's sound's own velocity, 0 = none */
+/* kit sound (0..) on step st (step `step` of the pattern) at velocity vel: alone there, the step's; among others its own
+ * (a LANE_VEL0 lane) only while it differs. -1: no lane free (it keeps the step's) */
+int kit_sound_vel(patterns_t *P, step_t *st, int trk, int pat, int step, int sound, int vel);
 /* a kit step's sound (0..10)'s own hit settings, 0 = none (it plays by the step's) */
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound);
 uint16_t lane_pool_get(const lane_t *L, int trk, int pat);              /* a random pattern's pool mask, 0 none */

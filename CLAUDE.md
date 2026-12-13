@@ -4,18 +4,28 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (end of the 2026-12-13 session; read this first, it overrides older notes below)
 
-- **Version 0.44 is packaged** (identity FM-1_10004400, build id 8198869C; installer `app/build/site`, way back `app/build/site-0.43`; older ones kept down to `site-0.34`). The user flashed it and said "that's working perfectly" (2026-12-13). **Next version: 0.45** (copy `app/build/site` to `app/build/site-0.44` first).
-- **Git: 0.35 to 0.44 are committed on `mod-row` and pushed to `origin`** (0.44 on 2026-12-13, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
-- Sizes on 0.44: image 550,860 of 597,948 B (47,088 B free); RAM free 25,024 B of which 1,656 must stay. All tests passed (3 skipped: no node / emcc), update-path tests on the package too.
-- **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format.
+- **Version 0.45 is flashed and on the user's FM-1** ("working pretty well"; identity FM-1_10004500; installer `app/build/site`, way back `app/build/site-0.44`; older ones kept down to `site-0.34`). **Next version: 0.46** (copy `app/build/site` to `app/build/site-0.45` first).
+- **The user wants to play with it for a while before any more changes** (2026-12-13). Nothing is in progress or waiting: ask what they found, do not start on the open items.
+- **Git: 0.35 to 0.45 are committed on `mod-row` and pushed to `origin`** (0.45 on 2026-12-13, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
+- Sizes on 0.45: image 552,736 of 597,948 B (45,212 B free); RAM free 25,008 B of which 1,656 must stay. All tests passed (161 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
 - **Open items (none asked for yet; do not start or guess which comes first):**
   - SEL lists not yet gone through: EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. (HOME's list is gone with its page.)
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
-  - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for. (Steps' MOD strip has one since 0.44.)
+  - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
   - Still deciding whether to keep CONTROL X-Y (0.31).
-  - About fifteen of the manual's screenshots are older than the app (not the piano roll's two, redone at 0.42).
+  - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
-- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it.
+- When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.45: velocity as the MOD strip's first row (the user, 2026-12-13)
+
+- **The user's design:** velocity is a row of MOD, edited with the MOD tools; a kit's list shows only the lanes of the sound shown (ALGO changes it, their X-Y) plus velocity, so scanning the sounds shows by the mini row which have moves. From mock-ups (`app/build/mock_vel/`) they chose **stems** (B) over dots.
+- **Claude's choices (proposed before the mock-up, accepted with it):** velocity always first, even when nothing is set; the mini row marks only a velocity other than 100; the kit's own (not a sound's) lanes show under every sound; another sound keeps the same knob by name, else velocity; no line, no SHAPE, dashes at 100; VALUE in steps of 4 from 1 to 127 (never takes the note); selection moves them together, held at 1 and remembered; HOME + VALUE puts back 100; **velocities cannot be dragged** (HOME held in the selection starts a new one); **live recording from the FM-1's keys writes 100, not 127** (MIDI in as played; the keys still SOUND at 127 while played).
+- Also fixed on the way: a drum sound joining a step (written, recorded, moved or pasted) keeps its own velocity instead of taking the step's; a sound taken off a step takes its own velocity with it.
+- Consequences: live takes made before 0.45 (at 127) show marks; acid live takes are no longer accented by themselves (accent is 112 up).
+- **Velocity and loudness (asked after flashing; the original engines, unchanged):** drums are linear (`vel / 127`: 1 is about 40 dB under 100, near silent); synths and samples are `0.25 + 0.75 vel^2` (never below a quarter: 1 is about 9 dB under 100); acid ignores it but for the accent. Offered a wider synth range: **the user said leave it.**
+- **How:** `ui.mm_par == MM_VEL` (0xFFFF); `vel_pages / vel_in / vel_at`, `knob_of_sound`, `mm_strip`, `mm_knobs`, `pat_marks` (`app/pages.c`); `ms_get / ms_set / ms_value / mm_delete`, `mm_knob`, `mm_resound`, `kit_vel_set` (`app/ui.c`); `kit_sound_vel` (`app/seq/pattern.c`); `REC_KEY_VEL` (`app/seq/seq.c`). Test `modvel.xy`; in scripts the MOD knobs are one further on (`turn K1 2` is the first lane). No format change.
 
 ## 0.44: dot selection on the MOD strip, VALUE in 32 steps (the user, 2026-12-13)
 
@@ -38,7 +48,7 @@ The user says "SELECT" / "ALGO" for the knobs as they use them, with CONTROL X-Y
   - C<>P: CLIP (" <> ", "O<>" once copied, "O<>O" 600 ms after a paste). Left copies, right pastes (adds to what is there). Copy on an empty step empties the clipboard. **The paste keeps the cursor where it was in the copied box** (0.42). While something is copied, a dashed preview with faint notes shows where it lands.
   - ROT: ROTATE, round the box's width. DEL: DELETE; NOTES stays on DEL (the user), a drawn box stays.
   - A run of LENGTH or ROTATE turns is worked from the notes as they were (turning back restores), ends at any other control, and is one undo.
-- **Data limit the user knows:** notes on one step share one length and velocity (4 at most), so a chord's length changes together.
+- **Data limit the user knows:** notes on one step share one length and (synth tracks) one velocity, 4 at most, so a chord's length changes together; a kit's sounds have their own velocity.
 - A key writes or removes a note on the stopped roll **only with REC on**.
 - **How:** `ui.box_*`, `ui.fn*`; `box_live / box_in / box_sel`, `func_knob`, `func_len`, `seq_knobs`, `draw_roll`, `roll_ghost`, the clipboard (`box_clip*`) in `app/pages.c`; `box_turn`, `box_tap`, `box_hug`, `box_collect / take / put / place`, `clip_copy / paste`, `func_turn`, `fn_*`, `func_delete` in `app/ui.c` (`box_drag` holds a drag's or a run's originals). Tests: `homesel.xy` (selection), `funcknob.xy` (NOTES and FUNC).
 - **In test scripts:** a big `turn` of the cursor knobs accelerates, so reach step 1 with `press SEQ` / `turn ALGO -4` / `release SEQ`; `tapkey k` is note 53 + k; `notes T PAT S LEN VEL N..` takes LEN in steps (length code 4 a step); `expect slen T S CODE`.
@@ -292,13 +302,13 @@ export AC79_SDK=$PWD/base/.toolchain/ac79-sdk
 export JIELI_TOOLCHAIN=$PWD/base/.toolchain/jieli/toolchain
 export FM1B_OPEN_TC=$PWD/base/.toolchain/pi32v2-llvm/pi32v2-llvm-23.1.6-2-linux-x64/bin
 sh ./build.sh            # about 25 s; output app/build/loom.fwsc
-sh tests/run_tests.sh    # about 6 min; 158 ok, 3 skipped, all passed (0.13)
+sh tests/run_tests.sh    # about 6 min; 161 ok, 3 skipped, all passed (0.45)
 ```
 
 - From Windows, Claude runs it as `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash -s <<'EOF' ... EOF` (a heredoc on stdin; `$vars` inside `bash -c '...'` get eaten).
 - The test run skips the browser emulator and DSP-fingerprint tests (no Node/emcc; no `dsp_hash.sh save` reference yet). Before changing DSP code, run `tests/host/dsp_hash.sh save`.
 - On `/mnt/c`: `mv` of a directory can fail with "Permission denied" (Windows locking); unpack into the final folder instead. Builds were not slow.
-- Memory is tight, RAM above all: 1,656 B must stay free and little more is (sizes in "Where things stand").
+- 1,656 B of RAM must stay free (how much is free now: "Where things stand").
 - The simulator: `sh ./build.sh --host`, then `app/build/host/loom_host SCRIPT.xy OUTDIR` (screenshots with `shot`). `app/build/tests/*.log` keeps logs of deleted tests: clear them before reading failures from them.
 
 ## The device
@@ -461,7 +471,7 @@ How it works on 0.15 (T1-T8; check the code before telling the user more):
 - How the user likes to work: simulator mock-ups first when it is visual, they pick, then build, test and package; they flash; commit and push only when they say.
 - Code: drawing `draw_song`, `draw_roll`, `view_follow`, `roll_find`, `seq_alt` in `app/pages.c`; controls `roll_*` in `app/ui.c` (undo: `U_ARR`); playing `arr_apply`, `song_wrap`, `seq_start_song`, `seq_start_block` in `app/seq/seq.c`; data `app/seq/pattern.h`; migration `song_from_scenes` in `app/project.c`. Tests: `songscreen.xy`, `movenotes.xy`, `pianoroll.xy`, `pianoscroll.xy`, `header.xy`, `migrate39.xy`.
 - Known gaps, from the notes above: no copy / paste / duplicate / delete or moving blocks between tracks; step features (velocity, chance, locks, tricks, chord mode) have no home on T1-T8 (about 30 tests still use `grid 1` for them); the SEQ-held knobs (both screens) and the song screen's knob 4 are empty; PRESETS does nothing on the song screen; live record with EXTEND cannot grow a pattern past its block; CO / TH / MD / WEAVE have no rows in the song; SEQ + SELECT to change track was only floated.
-- A change to what a project saves needs a format bump and a migration (format is 40).
+- A change to what a project saves needs a format bump (format is 42; see "Where things stand" on old projects).
 
 **Left for the next accessibility pass** (seen, not asked for): small 12 px text on the grids (block names, bar numbers, drum and note names); faint grid lines and black-key rows; the 1 px cursor; black text on dimmed blocks; PATTERN sits very close to LENGTH on the roll.
 

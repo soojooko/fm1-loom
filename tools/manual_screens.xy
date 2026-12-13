@@ -45,6 +45,21 @@ tap SEL
 wait 600
 shot list.png
 tap HOME
+# ---- velocity, the MOD strip's first row
+turn K1 1
+notes 2 1 1 1 112 A2
+notes 2 1 4 1 72 A2
+notes 2 1 7 2 100 C3
+notes 2 1 11 1 48 E3
+notes 2 1 14 2 88 G2
+wait 3000
+shot steps_vel.png
+notes 2 1 1 1 100 A2
+notes 2 1 4 1 100 A2
+notes 2 1 7 2 100 C3
+notes 2 1 11 1 100 E3
+notes 2 1 14 2 100 G2
+turn K1 -1
 # ---- knob moves in the pattern: MOD on the cutoff
 knob 2 cut 40
 lock 2 1 1 cut 30
@@ -52,10 +67,10 @@ lock 2 1 4 cut 55
 lock 2 1 7 cut 100
 lock 2 1 11 cut 70
 lock 2 1 14 cut 110
-turn K1 1
+turn K1 2
 wait 3000
 shot steps_mod.png
-turn K1 -1
+turn K1 -2
 # ---- the song, and MD's row
 block 1 1 4 1
 block 1 5 4 1

@@ -1722,6 +1722,13 @@ static void mod_knob_v(knob_t *k, int tgt, int p, int v)
     } else
         kn(k, MS_NAME[p % NMS], v, master_max(p));
 }
+#define MM_VEL 0xFFFF                                /* ui.mm_par: velocity, the notes' own (no lane of a knob) */
+static int knob_of_sound(int trk, int p)             /* (a kit: another sound's knob is not listed) */
+{
+    if (!is_drum(trk) || !(tp_is_dkey(p) || tp_is_dknob2(p)))
+        return 1;
+    return (tp_is_dkey(p) ? (p - TP_DRUM0) / DP_N : (p - TP_DRUMX0) / DPX_N) == ui.dsound % NDRUM;
+}
 /* a pattern's knobs that have a lane (its locks and recorded moves): their TP_*, in order. Steps' MOD knob */
 #define NPKN 24
 static int pat_knobs(int trk, int pt, uint16_t *out)
@@ -1730,7 +1737,7 @@ static int pat_knobs(int trk, int pt, uint16_t *out)
     for (int k = 0; k < NLANE; k++) {
         const lane_t *l = &pats.lane[k];
         int i = 0, j;
-        if (!l->used || l->trk != trk || l->pat != pt || l->param >= NTP)
+        if (!l->used || l->trk != trk || l->pat != pt || l->param >= NTP || !knob_of_sound(trk, l->param))
             continue;
         while (i < n && out[i] < l->param)
             i++;
@@ -1812,6 +1819,8 @@ static int mm_on(void)                               /* mod mode: on Steps, that
     if (!ui.mm_par || ui.page != P_STEPS || !roll_page() ||   /* (not P_BAR: the SEL list's rows are its knobs) */
         ui.mm_trk != sel_trk() || ui.mm_pat != cur_pat(sel_trk()))
         return 0;
+    if (ui.mm_par == MM_VEL)
+        return 1;
     n = pat_knobs(ui.mm_trk, ui.mm_pat, pl);
     for (int i = 0; i < n; i++)
         if (pl[i] + 1 == ui.mm_par)
@@ -1828,6 +1837,30 @@ static void mm_pages(int trk, int pt, int p, const lane_t **pg)   /* its lane fo
 static int mm_lock(const lane_t *const *pg, int st)
 {
     return pg[st / PAGE_STEPS] ? pg[st / PAGE_STEPS]->val[LV(st)] : LOCK_NONE;
+}
+/* velocity, as the MOD strip shows it: on an instrument the step's (a chord's notes share it), on a kit the shown
+ * sound's own, else the step's. LOCK_NONE: no note (of the sound) there */
+static void vel_pages(int trk, int pt, const lane_t **pg)   /* a kit sound's own-velocity lane for each 64 steps */
+{
+    for (int q = 0; q < NQUART; q++) {
+        const int k = !is_drum(trk) ? -1 : lane_find(pats.lane, trk, pt, (int)(LANE_VEL0 + ui.dsound % NDRUM),
+                                                     q * PAGE_STEPS);
+        pg[q] = k < 0 ? 0 : &pats.lane[k];
+    }
+}
+static int vel_in(const lane_t *const *pg, int trk, int s)
+{
+    const step_t *st = pat_st(&pats, tpat(trk), s);
+    if (step_empty(st) || (is_drum(trk) && !kit_has(st, ui.dsound % NDRUM + 1)))
+        return LOCK_NONE;
+    const int own = mm_lock(pg, s);
+    return own != LOCK_NONE ? own : st->vel ? st->vel : 100;
+}
+static int vel_at(int trk, int s)                    /* (the track's pattern shown) */
+{
+    const lane_t *pg[NQUART];
+    vel_pages(trk, cur_pat(trk), pg);
+    return vel_in(pg, trk, s);
 }
 /* a lock's value at p steps (a step's centre at its index) when SHAPE slopes the locks (seq.c apply_locks): held for
  * 100 - shape % of the way to the next, then to it, round the pattern. -1: no lock */
@@ -1884,14 +1917,15 @@ static int ms_in(void)                               /* and the cursor in it */
     const int at = ms_live() ? roll_at(sel_trk()) : 0;
     return ms_live() && at >= ui.ms_c0 && at <= ui.ms_c1;
 }
-static int pat_marks(int trk, int pt, int len, uint32_t *bm)   /* the steps with a knob's value: any */
+/* the steps with a knob's value (a kit: the shown sound's and the kit's) or a velocity not 100: any */
+static int pat_marks(int trk, int pt, int len, uint32_t *bm)
 {
     int any = 0;
     for (int i = 0; i < 8; i++)
         bm[i] = 0;
     for (int k = 0; k < NLANE; k++) {
         const lane_t *l = &pats.lane[k];
-        if (!l->used || l->trk != trk || l->pat != pt || lane_is_note(l->param))
+        if (!l->used || l->trk != trk || l->pat != pt || lane_is_note(l->param) || !knob_of_sound(trk, l->param))
             continue;
         for (int i = 0; i < PAGE_STEPS; i++) {
             const int st = lane_page(l) * PAGE_STEPS + i;
@@ -1899,6 +1933,15 @@ static int pat_marks(int trk, int pt, int len, uint32_t *bm)   /* the steps with
                 bm[st >> 5] |= 1u << (st & 31);
                 any = 1;
             }
+        }
+    }
+    const lane_t *pg[NQUART];
+    vel_pages(trk, pt, pg);
+    for (int s = 0; s < len; s++) {
+        const int v = vel_in(pg, trk, s);
+        if (v != LOCK_NONE && v != 100) {
+            bm[s >> 5] |= 1u << (s & 31);
+            any = 1;
         }
     }
     return any;
@@ -2152,10 +2195,11 @@ static int hit_put(int trk, int pt, int s, int snd, const hit_t *h)
     pats.lane[ln].val[LV(s)] = (uint8_t)k;
     return HIT_OK;
 }
-static void hit_sound_off(int trk, int pt, int s, int snd)   /* a sound taken off a step: its settings and pitch there go */
+static void hit_sound_off(int trk, int pt, int s, int snd)   /* a sound taken off a step: its settings, pitch and
+                                                              * velocity there go */
 {
-    for (int i = 0; i < 2; i++) {
-        int ln = lane_find(pats.lane, trk, pt, (int)((i ? LANE_TUNE0 : LANE_HIT0) + (unsigned)snd), s);
+    for (int i = 0; i < 3; i++) {
+        int ln = lane_find(pats.lane, trk, pt, (int)((i == 2 ? LANE_VEL0 : i ? LANE_TUNE0 : LANE_HIT0) + (unsigned)snd), s);
         if (ln >= 0) {
             pats.lane[ln].val[LV(s)] = LOCK_NONE;
             lane_drop_empty(ln);
@@ -2378,6 +2422,30 @@ static void mm_knobs(knob_t *k)
     const int n = pat_knobs(trk, pt, pl), ln = lane_find(pats.lane, trk, pt, p, st);
     int v = ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(st)];
     int i = 0, multi = 0;
+    if (ui.mm_par == MM_VEL) {
+        static char num[8];
+        const lane_t *pg[NQUART];
+        vel_pages(trk, pt, pg);
+        v = vel_in(pg, trk, st);
+        if (ms_in()) {                               /* (the selection's: one value, or "multi") */
+            v = LOCK_NONE;
+            for (int s = ui.ms_c0; s <= ui.ms_c1; s++) {
+                const int w = vel_in(pg, trk, s);
+                if (w == LOCK_NONE)
+                    continue;
+                if (v == LOCK_NONE)
+                    v = w;
+                else
+                    multi |= w != v;
+            }
+        }
+        if (v != LOCK_NONE)
+            num_s((uint32_t)v, num);
+        kv(&k[0], "MOD", "velocity", 1, n + 1);
+        kv(&k[3], "VALUE", v == LOCK_NONE ? "-" : multi ? "multi" : num, v == LOCK_NONE || multi ? 0 : v,
+           v == LOCK_NONE || multi ? 0 : 127);
+        return;
+    }
     while (i < n && pl[i] != p)
         i++;
     if (ms_in()) {                                   /* (the selection's dots: one value, or "multi") */
@@ -2402,7 +2470,7 @@ static void mm_knobs(knob_t *k)
         kv(&k[3], "VALUE", "multi", 0, 0);
     kn(&k[1], "SHAPE", tpat(trk)->shape, 100);
     par_name(trk, p, nm);
-    kv(&k[0], "MOD", nm, i + 1, n);
+    kv(&k[0], "MOD", nm, i + 2, n + 1);              /* (velocity is the first of the list) */
 }
 /* the song's and the piano roll's knobs (2026-12-11): 1 MOD, 2 MOVE. SEQ held: 1 PATTERN, 2 its length (the song:
  * BARS), 3 START, 4 LOOP. In: k[0] PATTERN, k[1] the length, k[2] MOVE */
@@ -4227,17 +4295,21 @@ static void roll_ghost(int col, int row, int rows, int rh, int end, uint16_t ink
 static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
 {
     const tpat_t *tp = tpat(trk);
-    const int p = ui.mm_par - 1, shape = tp->shape, own = proj.trk[trk].par[p];
+    const int vel = ui.mm_par == MM_VEL;             /* velocity: a stem a note, no line, no SHAPE; dashes at 100 */
+    const int p = vel ? TP_LEVEL : ui.mm_par - 1, shape = vel ? 0 : tp->shape, own = vel ? 100 : proj.trk[trk].par[p];
     const tp_info_t *in = tp_info_par(p, proj.trk[trk].par);
-    const int lo = in->lo, sp = in->hi > in->lo ? in->hi - in->lo : 1;
+    const int lo = vel ? 0 : in->lo, sp = vel ? 127 : in->hi > in->lo ? in->hi - in->lo : 1;
     const int32_t foot = y0 + h - 4, rise = h - 8;
     const uint16_t ink = trk_ink(trk);
     const lane_t *pg[NQUART];
     int16_t held[16];
     int32_t py = -1;
     char t[24];
-    mm_pages(trk, cur_pat(trk), p, pg);
-    if (!shape)
+    if (vel)
+        vel_pages(trk, cur_pat(trk), pg);
+    else
+        mm_pages(trk, cur_pat(trk), p, pg);
+    if (!shape && !vel)
         mm_held(pg, tp, len, first, held);
 #define MM_Y(v) (foot - (int32_t)(clampi((v), lo, lo + sp) - lo) * rise / sp)
     for (int c = 0; c < 16 && first + c < len; c++)
@@ -4271,7 +4343,7 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
             ly = y;
         }
     }
-    for (int32_t x = 1; !shape && x < 208; x++) {    /* what plays: stairs */
+    for (int32_t x = 1; !vel && !shape && x < 208; x++) {    /* what plays: stairs */
         const int c = x / RL_CW;
         int v;
         if (first + c >= len)
@@ -4286,7 +4358,9 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
         py = y;
     }
     for (int c = 0; c < 16 && first + c < len; c++) {
-        const int v = mm_lock(pg, first + c);
+        const int v = vel ? vel_in(pg, trk, first + c) : mm_lock(pg, first + c);
+        if (vel && v != LOCK_NONE)                   /* (the stem) */
+            cv_rect(RL_X + c * RL_CW + RL_CW / 2 - 1, MM_Y(v), 3, foot + 2 - MM_Y(v), ink);
         if (v != LOCK_NONE)
             cv_dotf((float)(RL_X + c * RL_CW) + (float)RL_CW / 2.0f + 0.5f, (float)MM_Y(v) + 0.5f, 2.8f, K_TEXT);
     }
@@ -4313,6 +4387,16 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
         int i = 0;
         while (i < n && pl[i] != p)
             i++;
+        if (vel) {
+            text_fit(2, cap_y(y0 + 3, 11, &FONT_XS), &FONT_XS, "VEL", RL_X - 3, ink);
+            if (is_drum(trk))
+                text_fit(2, cap_y(y0 + 17, 11, &FONT_XS), &FONT_XS, DL_SOUND_NAME[ui.dsound % NDRUM], RL_X - 3, K_DIM);
+            else {
+                num_s((uint32_t)n + 1u, s_cat(t, "1/"));
+                text_fit(2, cap_y(y0 + 17, 11, &FONT_XS), &FONT_XS, t, RL_X - 3, K_DIM);
+            }
+            return;
+        }
         par_name(trk, p, t);
         for (char *e = t; *e; e++)
             if (*e >= 'a' && *e <= 'z')
@@ -4326,7 +4410,7 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
             text_fit(2, cap_y(y0 + 17, 11, &FONT_XS), &FONT_XS, DL_SOUND_NAME[(p - TP_DRUM0) / DP_N % DL_NSOUND],
                      RL_X - 3, K_DIM);
         else {
-            num_s((uint32_t)n, s_cat(num_s((uint32_t)i + 1u, t), "/"));
+            num_s((uint32_t)n + 1u, s_cat(num_s((uint32_t)i + 2u, t), "/"));
             text_fit(2, cap_y(y0 + 17, 11, &FONT_XS), &FONT_XS, t, RL_X - 3, K_DIM);
         }
     }
@@ -4371,7 +4455,14 @@ static void draw_roll(void)
     if (marks)
         for (int i = 0; i < 8; i++)
             h = hash_u(h, bm[i]);
-    if (mm) {                                        /* (mod mode: the knob, its values, its own, SHAPE) */
+    if (mm && ui.mm_par == MM_VEL) {                 /* (velocity: each note's) */
+        const lane_t *pg[NQUART];
+        vel_pages(trk, cur_pat(trk), pg);
+        h = hash_u(h, MM_VEL);
+        for (int i = 0; i < len; i++)
+            h = hash_u(h, (uint32_t)vel_in(pg, trk, i));
+        h = hash_u(h, ms_live() ? 1u << 16 | (uint32_t)ui.ms_c1 << 8 | ui.ms_c0 : 0u);
+    } else if (mm) {                                 /* (mod mode: the knob, its values, its own, SHAPE) */
         const lane_t *pg[NQUART];
         mm_pages(trk, cur_pat(trk), ui.mm_par - 1, pg);
         h = hash_u(h, (uint32_t)ui.mm_par | (uint32_t)tp->shape << 16 |

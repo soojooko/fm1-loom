@@ -25,8 +25,8 @@ release SEQ
 wait 600
 tap SEQ
 expect page Steps
-turn K1 1
-expect knobnum1 1
+turn K1 2
+expect knobnum1 2
 # a value: up from "-" starts at the knob's own (40); down to the lowest, one more takes it off; down again nothing
 turn K4 1
 expect lock 2 1 1 cut 44
@@ -62,7 +62,7 @@ turn ALGO 1
 expect rowval SHAPE 0
 turn ALGO -1
 tap HOME
-expect knobnum1 1
+expect knobnum1 2
 expect lock 2 1 1 cut 44
 # HOME + KNOB 4: gone
 press HOME
@@ -79,7 +79,7 @@ wait 100
 shot shape.png
 turn K2 -100
 # Lanes: the same, LANE on KNOB 1
-turn K1 -1
+turn K1 -2
 expect knobnum1 0
 tap SEQ
 turn K1 1

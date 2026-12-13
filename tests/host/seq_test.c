@@ -1334,12 +1334,12 @@ static void t_record(void)
     S.rec = 1;
     start();
     run(L16 * 6 / 10);                /* 60 % into step 1: nearer step 2 */
-    seq_key(&S, 0, 60, 1, 99);
+    seq_key(&S, 0, 60, 1, 99);   /* (the FM-1's own keys record 100, whatever they sound at) */
     CHECK(seq_rec_pos(&S, 0) == 1);
     run(L16 * 5 / 10);                /* held for half a step: QUANT 100 makes it a whole one (len 0) */
     seq_key(&S, 0, 60, 0, 0);
     run(10);
-    CHECK(st(0, 1)->note[0] == 60 && st(0, 1)->vel == 99 && st(0, 1)->nudge == 0 && st(0, 1)->len == 0);
+    CHECK(st(0, 1)->note[0] == 60 && st(0, 1)->vel == 100 && st(0, 1)->nudge == 0 && st(0, 1)->len == 0);
     /* overdub: a second note on the same step, the next pass (60 % into step 1 again) */
     run_to(16 * L16 + L16 * 6 / 10);
     seq_key(&S, 0, 64, 1, 80);
@@ -1821,7 +1821,7 @@ static void t_count_in(void)
     run(10);
     seq_key(&S, 0, 60, 0, 0);
     run_to(16 * L16 + L16);
-    CHECK(S.count_in == 0 && st(0, 0)->note[0] == 60 && st(0, 0)->vel == 99);
+    CHECK(S.count_in == 0 && st(0, 0)->note[0] == 60 && st(0, 0)->vel == 100);
     CHECK(count(E_ON, 0) == 1);
     reset();
     S.rec = 1;
