@@ -1,0 +1,105 @@
+# a chord's notes keep the order they were added in (the arp's PATTERN "played" follows it) through LENGTH, ROTATE,
+# a drag and a paste; a note coming onto another step goes after what is there
+# (tapkey k is note 53 + k: 7 = C4, 11 = E4, 14 = G4, 17 = Bb4)
+pagemem 0
+wait 300
+track 2
+pat 2 1 32
+tap REC
+tapkey 14
+tapkey 7
+tapkey 11
+tap REC
+expect noteat 2 1 1 1 67
+expect noteat 2 1 1 2 60
+expect noteat 2 1 1 3 64
+# LENGTH on the note under the cursor alone (C4, the middle of the three): back in its place
+tapkey 7
+expect rollnote 60
+wait 600
+turn K4 3
+wait 600
+expect noteat 2 1 1 1 67
+expect noteat 2 1 1 2 60
+expect noteat 2 1 1 3 64
+# that note alone selected, dragged away and back: its place again
+tap HOME
+wait 600
+press HOME
+turn ALGO 2
+expect noteat 2 1 3 1 60
+turn ALGO -2
+release HOME
+wait 600
+expect noteat 2 1 1 1 67
+expect noteat 2 1 1 2 60
+expect noteat 2 1 1 3 64
+tap HOME
+wait 600
+# the bar selected: LENGTH
+tap HOME
+wait 80
+tap HOME
+wait 600
+turn K4 3
+wait 600
+expect noteat 2 1 1 1 67
+expect noteat 2 1 1 2 60
+expect noteat 2 1 1 3 64
+# the whole chord dragged a step on
+press HOME
+turn ALGO 1
+release HOME
+wait 600
+expect noteat 2 1 2 1 67
+expect noteat 2 1 2 2 60
+expect noteat 2 1 2 3 64
+# ROTATE (NOTES: LEN, C<>P, ROT, DEL), there and back
+turn K3 2
+wait 100
+turn K4 1
+expect noteat 2 1 3 1 67
+expect noteat 2 1 3 2 60
+expect noteat 2 1 3 3 64
+turn K4 -1
+expect noteat 2 1 2 1 67
+expect noteat 2 1 2 2 60
+expect noteat 2 1 2 3 64
+# copy, and paste 16 steps on
+turn K3 -1
+wait 100
+turn K4 -1
+wait 100
+press SEQ
+turn ALGO 1
+release SEQ
+wait 100
+turn K4 1
+wait 700
+expect noteat 2 1 18 1 67
+expect noteat 2 1 18 2 60
+expect noteat 2 1 18 3 64
+shot noteorder.png
+# (the lengths did change: 7 steps on the dragged chord and its copy)
+expect slen 2 2 28
+expect slen 2 18 28
+# a note dragged onto another step's chord goes after what is there
+track 3
+pat 3 1 16
+notes 3 1 1 1 100 60
+notes 3 1 3 1 100 67 64
+press SEQ
+turn ALGO -4
+release SEQ
+wait 600
+tapkey 7
+expect rollpos 1
+tap HOME
+wait 600
+press HOME
+turn ALGO 2
+release HOME
+wait 100
+expect noteat 3 1 3 1 67
+expect noteat 3 1 3 2 64
+expect noteat 3 1 3 3 60

@@ -104,6 +104,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | mute a track | On Mix, tap its black key. <!-- hint: press GLO; black 1 --> |
 | solo a track | On Mix, hold its black key. <!-- hint: press GLO; black 1 --> |
 | play | Press **PLAY**. Twice quickly starts from the top. |
+| pick the random player's notes | On the **ARP** pages, hold **SEL** and tap keys. See [the note pool](#the-note-pool). |
 | undo | Hold **SEL** and press **REC**. Hold **SEL** and press **PLAY** to redo. |
 | set the tempo | Hold **SEL** and turn **SELECT**, or use TEMPO in the song's or Setup's **SEL** list. |
 | save | LOOM-8 saves by itself when stopped and quiet. Press **SAVE** to save at once. |
@@ -923,16 +924,26 @@ Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or
 
 <img src="img/screen-players.png" width="240" alt="Players: the arp at 1/16, up, one octave, with C4 E4 G4 held" title="The arp">
 
-- **arp** plays the held notes one after another. Page 1 has the rate (1/4D to 1/64, with triplets and dotted values), the pattern (up, down, bounce, bounce+, played, random) and the range. Page 2 has the gate (how long each note lasts), a style, glide and stereo. Page 3 has hold and KEYS: with KEYS on **chords**, each key gives the arp a whole chord, the one the strum plays.
+- **arp** plays the held notes one after another. Page 1 has the rate (1/4D to 1/64, with triplets and dotted values), the pattern (up, down, bounce, bounce+, played, random) and the range. Page 2 has the gate (how long each note lasts), a style, glide and stereo. Page 3 has hold and KEYS: with KEYS on **chords**, each key gives the arp a whole chord, the one the strum plays. With the pattern on **played**, a chord written on the piano roll plays in the order its notes were added. Moving, lengthening, rotating and pasting keep that order, and a note moved onto another step goes last. To change the order, remove a note and add it again. Notes must start on the same step to count as one chord, and chords that run straight into each other don't restart the order.
 - **strum** plays a chord from one key, in C major: the white keys give C, Dm, Em, F, G, Am and Bdim. Hold up to eight keys together and they become the chord; from then on one key plays that chord moved along the scale. Roll strums it.
 - **hold** keeps the notes you play until you play the next ones.
-- **random** makes up each step's note, from all twelve notes. Where the pattern has notes, those steps play, and a note's pitch sets the register; with no notes, every step plays, from C4. Its settings are over three pages:
+- **random** makes up each step's note, from the pattern's [note pool](#the-note-pool), or from all twelve notes when the pool is empty. Where the pattern has notes, those steps play, and a note's pitch sets the register; with no notes, every step plays, from C4. Its settings are over three pages:
   - **density** is the chance a step sounds.
-  - **new note** and **new beat** are the chance the notes, or the rhythm, change when a cycle ends. At 0 % the phrase repeats exactly.
+  - **new note** and **new beat** (on screen: NEW PIT and NEW RHY) are the chance the notes, or the rhythm, change when a cycle ends. At 0 % the phrase repeats exactly. A block or the song looping round, a new block and PLAY all start again from the track's first phrase. NEW RHY also changes which steps late %, vel % and gate % pick; with those at 0 and density at 100 %, it does nothing.
   - **late %** is the chance a step comes late, by up to half a step.
   - **length** is the length of a cycle, 1 to 64 steps.
   - **vel %** and **gate %** are the chances a step's velocity or length changes.
   - **oct down** and **oct up** set how many octaves below and above a note may stray.
+
+### The note pool
+
+The pool is the set of notes **random** may pick from. With the player on random, on any of the **ARP** pages, hold **SEL** and tap a key to put its note in the pool. Do the same again to take it out.
+
+- The pool holds note names, not keys: any C puts C in or takes it out, and the dots show on every C. The octave you hear comes from the pattern's note (C4 with no notes) and from **oct down** and **oct up**.
+- A dot marks each note of the pool on the screen's keyboard, and its keys light up (with key lights on). The line above names the pattern and its notes, or says "all notes".
+- A key without **SEL** only plays. While recording, a pick makes no sound and isn't recorded.
+- Each pattern of each track has its own pool, saved with the project. **SEL** and **REC** undoes a pick.
+- Changing the player to anything but random empties the track's pools. Pasting a pattern doesn't bring its pool along.
 
 The arp plays a pattern's note for as long as it lasts, together with any keys you hold, so a longer note gets more of the arp. When you change the player, or turn its hold off with no key down, it lets go of what it was holding.
 

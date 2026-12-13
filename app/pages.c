@@ -850,7 +850,9 @@ enum { FL_NONE, FL_LEN, FL_ROT };                    /* (ui.fn_live) */
 typedef struct {
     uint8_t x, y;                                    /* steps from the left, rows from the lowest (the clipboard: the top) */
     uint8_t vel, len, nudge, cond;                   /* its step's */
-    uint8_t hv, hh, ht;                              /* a kit hit's own lanes: velocity, settings, pitch */
+    union { uint8_t hv, at; };                       /* a kit hit's own lane: velocity. A synth note: its place among
+                                                      * its step's notes (the order they were added: the arp's "played") */
+    uint8_t hh, ht;                                  /* a kit hit's own lanes: settings, pitch */
     uint8_t own;                                     /* dragged: it put the note there (0: one was there already) */
 } bnote_t;
 static bnote_t box_clip[NBOX];                       /* the clipboard: its notes, */
@@ -6614,6 +6616,7 @@ static void draw_players(void)
 {
     int trk = sel_trk(), pl = pl_type(trk);
     const player_t *pr = &seq.player[trk < NTRK ? trk : 0];
+    const uint16_t pool = pl == PL_RAND ? lane_pool_get(pats.lane, trk, cur_pat(trk)) : 0;
     uint32_t h = hash_u(hash_u(2166136261u, 0x9Cu), (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
     char t[64], *e;
@@ -6624,6 +6627,7 @@ static void draw_players(void)
     for (int i = 0; i < 4; i++)
         h = hash_u(h, pr->phys[i]);
     h = hash_u(h, (uint32_t)ui.oct + 8u);
+    h = hash_u(h, pool | (uint32_t)cur_pat(trk) << 16);
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -6636,9 +6640,16 @@ static void draw_players(void)
     int32_t ty = title_sub(tp_info_par(TP_PLAYER, proj.trk[trk].par)->names[pl],
                            pl == PL_OFF ? "keys play normally" : pl == PL_ARP ? arp_chords(trk) ? "each key adds its chord's notes" : "held notes play one after another"
                            : pl == PL_STRUM ? "press one key to strum, several to set the chord"
-                           : pl == PL_RAND ? "plays notes from the pool at random" : "each note holds until the next", K_DIM);
+                           : pl == PL_RAND ? "SEL + a key: add or remove a note" : "each note holds until the next", K_DIM);
     e = s_cat(t, pl == PL_STRUM ? "chord: " : "held: ");
-    if (pl == PL_STRUM) {
+    if (pl == PL_RAND) {                                 /* the pattern's pool */
+        e = s_cat(num_s((uint32_t)cur_pat(trk) + 1u, s_cat(t, "pool P")), ": ");
+        if (!pool)
+            e = s_cat(e, "all notes");
+        for (int i = 0; i < 12; i++)
+            if (pool >> i & 1u)
+                e = s_cat(s_cat(e, NOTE_NAME[i]), " ");
+    } else if (pl == PL_STRUM) {
         e = chord_name(pr->chord, pr->nchord < SN * 2 ? pr->nchord : SN * 2, e);
         for (int i = 0; i < pr->nchord && i < SN * 2; i++) {
             if (i)
@@ -6654,11 +6665,11 @@ static void draw_players(void)
         if (!pr->nheld)
             e = s_cat(e, "-");
     }
-    text_fit(12, LY(48, ty), LY(&FONT_S, &FONT_XS), t, 216, K_TEXT);
+    text_fit(12, LY(48, ty), pl == PL_RAND && text_w(&FONT_S, t) > 216 ? &FONT_XS : LY(&FONT_S, &FONT_XS), t, 216, K_TEXT);
     {   /* the keys as they are under the hands (F3 .. G5 at this octave): down (held, or latched by hold) in the track's
          * ink, the notes the player sounds now bright, the strum's chord marked under its keys (large type: shorter) */
         int base = KEY_BASE + ui.oct * 12, wi = 0;
-        int32_t wx[27], y0 = LY(64, ty + 21), wh = LY(44, MAIN_H - ty - 29), bh = LY(27, (MAIN_H - ty - 29) * 3 / 5), ww = 13;
+        int32_t wx[27], y0 = LY(64, ty + 21) + (pl == PL_RAND ? 8 : 0), wh = LY(44, MAIN_H - ty - 29), bh = LY(27, (MAIN_H - ty - 29) * 3 / 5), ww = 13;
         uint16_t ink = trk_ink(trk);
         for (int k = 0; k < 27; k++)                 /* the white keys first, then the black on top */
             wx[k] = BLACK_KEY(base + k) ? 6 + wi * ww + 2 - 4 : 6 + (wi++) * ww + 2;
@@ -6682,6 +6693,8 @@ static void draw_players(void)
                         cv_frame(wx[k], y0, 9, bh, 2, K_LINE, c);
                 } else
                     cv_round(wx[k], y0, ww - 1, wh, 2, c);
+                if (pool >> (n % 12) & 1u)           /* random: a dot on each note of the pool */
+                    cv_round(wx[k] + (blk ? 1 : 2), (blk ? y0 + bh : y0 + wh) - 10, 7, 7, 3, snd || down ? K_BG : ink);
                 if (ch && pl == PL_STRUM)            /* the chord a key strums: a dot under each of its notes */
                     cv_round(wx[k] + (blk ? 2 : 3), blk ? y0 + bh + 3 : y0 + wh + 3, 5, 4, 2, ink);
             }

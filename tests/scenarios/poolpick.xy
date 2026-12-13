@@ -1,0 +1,101 @@
+# the random player's pool picked on the ARP pages: SEL held, a key puts its note in or out (any octave); a key alone
+# only plays; SEL alone still opens its list; SEL + REC undoes; recording, a pick is silent and not recorded
+# (tapkey k is note 53 + k: 7 = C4, 10 = Eb4, 14 = G4, 19 = C5)
+pagemem 0
+wait 300
+track 2
+pat 2 1 16
+expect pagesfree 64
+knob 2 player random
+tap ARP
+expect page Players
+expect pool 2 1 0x000
+# a key alone leaves the pool as it is
+tapkey 7
+expect pool 2 1 0x000
+# SEL held: C, Eb, G in; SEL let go opens no list
+press SEL
+tapkey 7
+tapkey 10
+tapkey 14
+release SEL
+wait 100
+expect pool 2 1 0x089
+expect listopen 0
+leds
+shot poolpick.png
+# the same note an octave up: out again (the pool has no octaves)
+press SEL
+tapkey 19
+release SEL
+expect pool 2 1 0x088
+# SEL alone: the list, as before; with it up, SEL + a key is no pick
+tap SEL
+wait 50
+expect listopen 1
+tap SEL
+tap HOME
+wait 50
+expect listopen 0
+expect pool 2 1 0x088
+# pages 2 and 3 pick too
+tap ARP
+expect page Players_2
+press SEL
+tapkey 7
+release SEL
+expect pool 2 1 0x089
+tap ARP
+expect page Players_3
+press SEL
+tapkey 15
+release SEL
+expect pool 2 1 0x189
+# SEL + REC: the last pick back
+wait 3000
+press SEL
+tapkey 17
+release SEL
+expect pool 2 1 0x589
+press SEL
+tap REC
+release SEL
+wait 100
+expect pool 2 1 0x189
+# all twelve (the line above the keys still fits)
+press SEL
+tapkey 8
+tapkey 9
+tapkey 11
+tapkey 12
+tapkey 13
+tapkey 16
+tapkey 17
+tapkey 18
+release SEL
+wait 100
+expect pool 2 1 0xfff
+shot poolpick_many.png
+# recording: a pick is not written; a key alone is
+tap PLAY
+wait 200
+tap REC
+expect rec 1
+press SEL
+tapkey 7
+wait 200
+tapkey 14
+wait 200
+release SEL
+expect pagesfree 64
+expect listopen 0
+tapkey 7
+wait 300
+expect pagesfree 63
+tap PLAY
+wait 100
+# saved with the project
+projsave 1
+reboot
+wait 400
+expect par2.player 4

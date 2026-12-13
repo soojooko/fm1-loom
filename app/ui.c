@@ -2124,6 +2124,13 @@ static void roll_key(int k)
     if (write)
         roll_write(k, v);
 }
+/* the random player's pool is picked on the ARP pages: SEL held, a key puts its note in or out (any octave: the pool
+ * is pitch classes, pattern.h LANE_POOL) */
+static int pool_page(void)
+{
+    return (ui.page == P_PLAYERS || ui.page == P_PLAYERS2 || ui.page == P_PLAYERS3) && pl_type(sel_trk()) == PL_RAND;
+}
+static int pool_pick(void) { return (ui.btn >> B_SEL & 1u) && !ui.ask && !lst.open && !home_held() && pool_page(); }
 static void key_down(int k)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
@@ -2144,6 +2151,13 @@ static void key_down(int k)
     }
     if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
         return;
+    if (pool_pick()) {
+        pool_toggle(trk, cur_pat(trk), key_note(k) % 12);
+        ui.btn_used |= 1u << B_SEL;              /* (SEL's release then opens no list) */
+        if (!seq.rec && !seq.rec_wait)           /* (heard as it is picked; recording: silent, not recorded) */
+            keyboard_down(k);
+        return;
+    }
     if (p == P_GLFO && w >= 0 && w < NDRUM + 1) {   /* the shared LFO on a kit: white keys 1-11 its sound, 12 every one */
         set_tp(AUX_GLFO, TP_P1, w == NDRUM ? 0 : w + 1);
         say("KIT SOUND", w == NDRUM ? "all" : DL_SOUND_NAME[w]);
@@ -2300,7 +2314,7 @@ static int key_plays(int k, int *tr, int *nt)
     if (ui.ask || (ui.btn >> B_SAVE & 1u))
         return 0;
     if (!lst.open) {
-        if (home_held())
+        if (home_held() || (pool_pick() && (seq.rec || seq.rec_wait)))
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
@@ -2729,9 +2743,10 @@ static int box_collect(bnote_t *out, int c0, int c1, int lo, int hi)
         const step_t *st = pat_st(&pats, tpat(trk), s);
         if (step_empty(st))
             continue;
-        for (int v = lo; v <= hi; v++) {
+        for (int k = 0; k < (drum ? hi - lo + 1 : SN); k++) {   /* (a synth's: in the step's own order) */
+            const int v = drum ? lo + k : st->note[k];
             bnote_t *b;
-            if (!box_has(st, drum, v))
+            if (v < lo || v > hi || !box_has(st, drum, v))
                 continue;
             if (n >= NBOX)
                 return -1;
@@ -2744,7 +2759,9 @@ static int box_collect(bnote_t *out, int c0, int c1, int lo, int hi)
             b->cond = st->cond;
             b->hv = b->hh = b->ht = LOCK_NONE;
             b->own = 1;
-            if (drum) {
+            if (!drum)
+                b->at = (uint8_t)k;
+            else {
                 b->hv = box_lane(trk, pt, (int)LANE_VEL0 + v - 1, s);
                 b->hh = box_lane(trk, pt, (int)LANE_HIT0 + v - 1, s);
                 b->ht = box_lane(trk, pt, (int)LANE_TUNE0 + v - 1, s);
@@ -2767,7 +2784,9 @@ static void box_take(int s, int v)               /* note v (a kit: sound v) off 
         step_toggle_note(st, v);
     step_fresh_if_empty(st);
 }
-static int box_put(int s, int v, const bnote_t *b)   /* 1 added, 0 there already, -1 no room */
+/* note (or sound) v onto step s: 1 added, 0 there already, -1 no room. at: a synth note's place among the step's (SN:
+ * after what is there), so a note that goes back where it was keeps its turn in the arp's "played" */
+static int box_put(int s, int v, const bnote_t *b, int at)
 {
     const int trk = sel_trk(), pt = cur_pat(trk), drum = is_drum(trk);
     step_t *st = pat_stw(&pats, tpat(trk), s);
@@ -2788,7 +2807,11 @@ static int box_put(int s, int v, const bnote_t *b)   /* 1 added, 0 there already
         st->cond = b->cond;
     }
     if (!drum) {
-        step_toggle_note(st, v);
+        for (int k = n; k > at; k--)
+            st->note[k] = st->note[k - 1];
+        st->note[at < n ? at : n] = (uint8_t)v;
+        if (!st->vel)
+            st->vel = 100;
         return 1;
     }
     kit_add(st, v);
@@ -2798,11 +2821,13 @@ static int box_put(int s, int v, const bnote_t *b)   /* 1 added, 0 there already
     box_lane_set(trk, pt, (int)LANE_TUNE0 + v - 1, s, b->ht);
     return 1;
 }
-/* the dragged notes onto the box at (c0, lo): 0, -1 a step has no room (nothing of theirs left there) */
-static int box_place(int c0, int lo)
+static int16_t box_dx, box_dy;                       /* how far the drag has taken its notes (0, 0: where they were) */
+/* the dragged notes onto the box at (c0, lo): 0, -1 a step has no room (nothing of theirs left there). home: that is
+ * where they came from */
+static int box_place(int c0, int lo, int home)
 {
     for (int i = 0; i < box_ndrag; i++) {
-        const int r = box_put(c0 + box_drag[i].x, lo + box_drag[i].y, &box_drag[i]);
+        const int r = box_put(c0 + box_drag[i].x, lo + box_drag[i].y, &box_drag[i], home ? box_drag[i].at : SN);
         box_drag[i].own = r == 1;
         if (r < 0) {
             while (i--)
@@ -2834,6 +2859,7 @@ static void box_turn(int dr, int dc)
             }
             box_ndrag = (uint16_t)n;
             box_kept = 0;
+            box_dx = box_dy = 0;
             ui.box_mode = 2;
         } else {                                 /* else a new one from the cursor */
             ui.box_on = 1;
@@ -2882,13 +2908,15 @@ static void box_turn(int dr, int dc)
                     box_take(ui.box_c0 + box_drag[i].x, ui.box_lo + box_drag[i].y);
             for (int i = 0; tall && i < box_ndrag; i++)
                 box_drag[i].y = (uint8_t)(box_drag[i].y + y);
-            if (box_place(ui.box_c0 + x, ui.box_lo + by)) {
+            if (box_place(ui.box_c0 + x, ui.box_lo + by, !(box_dx + x) && !(box_dy + y))) {
                 for (int i = 0; tall && i < box_ndrag; i++)
                     box_drag[i].y = (uint8_t)(box_drag[i].y - y);
-                box_place(ui.box_c0, ui.box_lo);
+                box_place(ui.box_c0, ui.box_lo, !box_dx && !box_dy);
                 say_no("BLOCKED", "4 notes on a step");
                 return;
             }
+            box_dx = (int16_t)(box_dx + x);
+            box_dy = (int16_t)(box_dy + y);
             mark_dirty();
         }
         ui.box_c0 = (uint8_t)(ui.box_c0 + x);
@@ -3259,7 +3287,7 @@ static void clip_paste(void)
             if (!pass)
                 fresh |= !box_has(pat_st(&pats, tpat(trk), s), drum, v);
             else {
-                const int r = box_put(s, v, &box_clip[i]);
+                const int r = box_put(s, v, &box_clip[i], SN);
                 added += r == 1;
                 lost += r < 0;
             }
@@ -3301,7 +3329,7 @@ static int fn_put(int i, int s, int code)              /* note i onto step s, it
     int r;
     if (code >= 0)
         b.len = (uint8_t)code;
-    if ((r = box_put(s, b.y, &b)) < 0)
+    if ((r = box_put(s, b.y, &b, s == box_drag[i].x ? b.at : SN)) < 0)
         return -1;
     box_drag[i].own = r == 1;
     fn_at[i] = (uint8_t)s;
@@ -6232,6 +6260,12 @@ static void leds(void)
                     mid |= 1u << BLACK_K[i];
             }
             k |= ui.keys;                         /* (white keys: play, same as every other page) */
+        } else if (pool_page()) {                /* ARP, random: the pool's notes */
+            const uint16_t pool = lane_pool_get(pats.lane, trk, cur_pat(trk));
+            for (i = 0; i < NKEYS; i++)
+                if (pool >> (key_note((int)i) % 12) & 1u)
+                    mid |= 1u << i;
+            k |= ui.keys;
         } else {
             k |= ui.keys;
         }

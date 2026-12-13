@@ -4,19 +4,39 @@ Notes for Claude about this project and its owner. Read this first in every sess
 
 ## Where things stand (end of the 2026-12-13 session; read this first, it overrides older notes below)
 
-- **Version 0.45 is flashed and on the user's FM-1** ("working pretty well"; identity FM-1_10004500; installer `app/build/site`, way back `app/build/site-0.44`; older ones kept down to `site-0.34`). **Next version: 0.46** (copy `app/build/site` to `app/build/site-0.45` first).
-- **The user wants to play with it for a while before any more changes** (2026-12-13). Nothing is in progress or waiting: ask what they found, do not start on the open items.
-- **Git: 0.35 to 0.45 are committed on `mod-row` and pushed to `origin`** (0.45 on 2026-12-13, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
-- Sizes on 0.45: image 552,736 of 597,948 B (45,212 B free); RAM free 25,008 B of which 1,656 must stay. All tests passed (161 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.47 is flashed and on the user's FM-1** ("seems to be working"; identity FM-1_10004700; installer `app/build/site`, way back `app/build/site-0.46`; older ones kept down to `site-0.34`). **Next version: 0.48** (copy `app/build/site` to `app/build/site-0.47` first).
+- **Nothing is in progress or waiting.** The user put a pin in the ARP work (2026-12-13) and will start a new session for their next task: wait for it, do not start on the open items.
+- **Git: 0.35 to 0.47 are committed on `mod-row` and pushed to `origin`** (0.46 and 0.47 in one commit on 2026-12-13, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
+- Sizes on 0.47: image 553,644 of 597,948 B (44,304 B free); RAM free 25,008 B of which 1,656 must stay. All tests passed (163 ok, 3 skipped: no node / emcc), update-path tests on the package too.
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
 - **Open items (none asked for yet; do not start or guess which comes first):**
   - SEL lists not yet gone through: EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. (HOME's list is gone with its page.)
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
   - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
   - Still deciding whether to keep CONTROL X-Y (0.31).
+  - Random player: loops, new blocks and PLAY restart its phrase (see 0.46); a change was offered, not decided.
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.47: a chord keeps its note order through box edits (the user, 2026-12-13)
+
+- The user asked whether the arp's PATTERN "played" follows piano roll chords: it does (the step's `note[]` is in the order added), but LENGTH, ROTATE, a drag and a paste took the notes off and put them back low to high. They said fix it.
+- **How:** `bnote_t.at` (shares `hv`, a kit's only, so no RAM): a synth note's place in its step; `box_collect` walks the step's own order; `box_put(.., at)` inserts there, or after what is there (`SN`: a paste, or a note arriving on another step); `box_dx / box_dy` tell a drag back home. `app/ui.c`. Test `noteorder.xy`. No format change.
+- Told the user, unchanged: notes must start on one step to be a chord; back-to-back chords do not restart the arp, so the second starts partway through its order (a gap restarts it); the roll does not show the order.
+
+## 0.46: the random player's note pool, picked on the ARP pages (the user, 2026-12-13)
+
+- **The user's design:** with PLAYER on random, the keys pick the pool, **SEL held** so that playing cannot change it; the pool shows on the keyboard drawn above the knobs and on the key lights. From mock-ups (`app/build/mock_pool/`) they chose **dots (B)** over filled keys. Why: the only way in was hold a step + SEQ on the old grid, which the piano roll took from T1-T8.
+- **Claude's choices (told to the user):** any of the three ARP pages; pitch classes only (any C toggles C); "pool P1: C Eb G" / "all notes" over the keys (the app's note names, with flats); the keys drawn 8 px lower on random; a pick sounds, but while recording it is silent and not recorded; with a SEL list up no pick.
+- **Existing behaviour, told or worth telling:** leaving PLAYER random empties all the track's pools (`lane_pool_free`); pattern paste does not carry the pool; SEL + REC undoes picks (one run of picks together).
+- **How:** `pool_page / pool_pick`, `key_down`, `key_plays`, `leds` (`app/ui.c`); `draw_players` (`app/pages.c`). Test `poolpick.xy`. The old grid picker (`draw_step_pool`, chord mode) is still there, reachable only with the simulator's `grid 1`. No format change.
+
+### Random, as explained to the user (they found it confusing; use these words, no metaphors)
+
+- Screen labels: "new note" shows as **NEW PIT**, "new beat" as **NEW RHY** (`knob_short`). Name knobs as the screen does.
+- NEW PIT 0 % = repeat this tune, 100 % = a new one each time. No tune can be picked or gone back to.
+- **Open, not decided:** every loop wrap, new block and PLAY resets the random seeds (`track_reset` from `song_wrap` / `restart`), so with blocks on the song a liked phrase cannot be kept (confirmed in the simulator). Offered: stop loops resetting it. The user has not said yes.
 
 ## 0.45: velocity as the MOD strip's first row (the user, 2026-12-13)
 
@@ -274,6 +294,7 @@ The user wanted resources freed before new features. Their decisions and what wa
 - New to GitHub and the terminal. Explain things simply, in plain language, and say what a command does before running it.
 - **Ask before installing anything**, and **ask before changing anything outside this folder** (this includes WSL's home folder, `~/.jieli`, `~/fw-AC79_AIoT_SDK`, system packages, and git/global settings).
 - **Never commit or push to GitHub without asking first.**
+- When explaining how a feature works: short, plain, the labels as the screen shows them, and concrete steps to try. No metaphors (they made it harder, 2026-12-13).
 
 ## The project
 
