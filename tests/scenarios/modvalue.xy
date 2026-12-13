@@ -29,7 +29,7 @@ turn K1 1
 expect knobnum1 1
 # a value: up from "-" starts at the knob's own (40); down to the lowest, one more takes it off; down again nothing
 turn K4 1
-expect lock 2 1 1 cut 41
+expect lock 2 1 1 cut 44
 shot set.png
 spin K4 -127
 expect lock 2 1 1 cut 0
@@ -48,7 +48,7 @@ expect lock 2 1 1 cut 255
 turn ALGO 1
 turn ALGO -1
 turn K4 1
-expect lock 2 1 1 cut 41
+expect lock 2 1 1 cut 44
 shot own.png
 # Steps' SEL list while MOD is on: its knob rows are their own (SHAPE, GATE), MOD stays
 tap SEL
@@ -63,11 +63,11 @@ expect rowval SHAPE 0
 turn ALGO -1
 tap HOME
 expect knobnum1 1
-expect lock 2 1 1 cut 41
-# SEL + KNOB 4: gone
-press SEL
+expect lock 2 1 1 cut 44
+# HOME + KNOB 4: gone
+press HOME
 turn K4 1
-release SEL
+release HOME
 expect lock 2 1 1 cut 255
 # SHAPE on Steps: a smooth slope
 turn K4 -10
@@ -94,9 +94,9 @@ tap SEQ
 expect page Lanes
 expect knobnum1 1
 turn K4 1
-expect modval 1 2 cut 1 41
+expect modval 1 2 cut 1 44
 turn ALGO 8
-spin K4 60
+spin K4 15
 expect modval 1 2 cut 9 100
 wait 2500
 shot lanes_smooth.png

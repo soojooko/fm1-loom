@@ -519,6 +519,12 @@ int app_expect(const char *what, int *got)
         int a, b;
         loop_get(1, &a, &b);
         *got = what[4] == 'f' ? a + 1 : b;
+    } else if (!strcmp(what, "msfrom") || !strcmp(what, "msto")) {   /* the MOD strip's selection, from 1 (0: none) */
+        *got = !ms_live() ? 0 : what[2] == 'f' ? ui.ms_c0 + 1 : ui.ms_c1 + 1;
+    } else if (!strcmp(what, "multi")) {            /* KNOB 4 says "multi" */
+        knob_t k[4];
+        page_knobs(k);
+        *got = !strcmp(k[3].val, "multi");
     } else if (!strcmp(what, "sloopfrom") || !strcmp(what, "sloopto")) {   /* the pattern on screen's, the same */
         int a, b;
         loop_get(0, &a, &b);

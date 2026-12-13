@@ -87,7 +87,10 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | add a knob lane | On a sound page, hold **SEQ** and turn the knob. <!-- hint: hold SEQ; turn KNOB 1 --> |
 | edit a pattern's knob moves | On the piano roll, turn **KNOB 1** (MOD) to the knob, move with **ALGORITHM** and set values with **KNOB 4**. |
 | open a filter over 8 bars | On the song, turn **KNOB 1** right to the MD row, hold **SEQ** and place a block of 8 bars. Click **REC**, turn the cutoff on its page, and click **REC** again. |
-| remove one value | With the cursor on it, turn **KNOB 4** left past its lowest value, or hold **SEL** and turn it. <!-- hint: hold SEL; turn KNOB 4 --> |
+| remove one value | With the cursor on it, turn **KNOB 4** left past its lowest value, or hold **HOME** and turn it. <!-- hint: hold HOME; turn KNOB 4 --> |
+| select knob values | On the piano roll with MOD on, hold **HOME** and turn **ALGORITHM**, or tap **HOME** twice for the bar, three times for the pattern. |
+| change many values at once | With the cursor in the selection, turn **KNOB 4**. |
+| delete many values | With the cursor in the selection, hold **HOME** and turn **KNOB 4**. |
 | clear a knob's moves | On the knob's page, hold **SEL** and turn it. This clears the pattern's lane. <!-- hint: hold SEL; turn KNOB 1 --> |
 | record what you play | Tap **REC**, then press **PLAY**. |
 | record while it plays | Click **REC**, and click it again to stop. |
@@ -265,9 +268,20 @@ A pattern can move any knob of its sound, and the moves repeat with it. A thin m
 <img src="img/screen-steps-mod.png" width="240" alt="MOD on: the cutoff's strip under the piano roll, the cursor running through notes and strip" title="MOD on the piano roll">
 
 - **ALGORITHM** moves the cursor through notes and strip together, and with **SEQ** held a bar.
-- **KNOB 4** (VALUE) sets the value at the cursor. Turn it past the lowest value, or hold **SEL** while you turn it, to take the value off.
+- **KNOB 4** (VALUE) sets the value at the cursor, in at most 32 [steps](#value-steps). Turn it past the lowest value, or hold **HOME** while you turn it, to take the value off.
 - **KNOB 2** (SHAPE) is the pattern's: at 0 a value holds until the next note, which goes back to the knob's own setting unless it has a value too. Turned up, the values slope from one to the next.
 - **SELECT** still moves the rows, and the keys only play (while a live take runs, they are still recorded).
+
+**Selecting dots.** **HOME** works on the strip as it does on the notes, for steps only:
+
+- Hold **HOME** and turn **ALGORITHM** to draw a selection from the cursor.
+- Tap **HOME** twice quickly for the cursor's bar, three times for the whole pattern. One tap drops the selection.
+- With the cursor in the selection, turn **KNOB 4**: every dot in it moves by the same amount, and empty steps stay empty. VALUE reads "multi" when they differ.
+- A dot turned below the lowest value disappears, and one that reaches the top stays there. Turn back and each returns to where it was, for as long as the selection stays.
+- With the cursor in the selection, hold **HOME** and turn **KNOB 4** to delete all its dots. This clears an area, a bar or the whole pattern.
+- With the cursor in the selection, hold **HOME** and turn **ALGORITHM** to drag the dots. Dots they pass over are left alone; ones they are dropped on are replaced.
+
+The dot selection is separate from the note selection, and you can keep it while you turn **KNOB 1** to another knob. Turning MOD off drops it.
 
 Turn **KNOB 1** back to "off" to leave. Changing page, track or pattern does too. To clear a knob's moves altogether, hold **SEL** on the knob's own page and turn it.
 
@@ -291,9 +305,12 @@ With the cursor on MD, press **SEQ**. Press it again to go back to the song. **P
 - **KNOB 1** (MOD) chooses the lane.
 - **PRESETS** chooses the lane's shape: **step** jumps at each value, **ramp** moves in an even line, **slow start** goes slow and then fast, **slow end** the opposite, and **smooth** is slow at both ends. The **SEL** list has it too.
 - **KNOB 3** (ZOOM): 1 bar, 2 bars or the whole pattern.
-- **KNOB 4** (VALUE): the value at the cursor. Turn it past the lowest, or hold **SEL** while you turn it, to take the value off.
+- **KNOB 4** (VALUE): the value at the cursor, in at most 32 [steps](#value-steps). Turn it past the lowest, or hold **HOME** while you turn it, to take the value off.
 - With **SEQ** held, **KNOB 1** chooses which MOD pattern you edit (it never changes the song) and **KNOB 2** its length, up to 256 steps.
 - The keys play the lane's track, so you can play along. **OCT−** and **OCT+** change their octave (on a drum lane, they move a bar).
+
+<a id="value-steps"></a>
+**VALUE steps.** On the Lanes page and the piano roll's MOD strip, VALUE crosses a knob's whole range in at most 32 clicks, however fast you turn. The lowest, highest and middle values are all still there, and so is the knob's curve. A value in between, such as one recorded live, moves to the next step on the first click. Choices, counts and semitones still move one at a time. For a finer setting, use the knob on the sound's own page.
 
 **Adding a lane.** With the song's cursor on MD, go to the knob's page, hold **SEQ** and turn the knob. Any knob of a sound, a kit's keys, FX I, FX II and the master can have a lane. Knobs that choose something, such as an engine or an effect, can't. A lane keeps its knob: to move it to another, remove the lane and add one there.
 

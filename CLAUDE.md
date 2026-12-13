@@ -2,20 +2,27 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (end of the 2026-12-12 sessions; read this first, it overrides older notes below)
+## Where things stand (end of the 2026-12-13 session; read this first, it overrides older notes below)
 
-- **Version 0.43 is packaged** (identity FM-1_10004300, build id 1E44CC20; installer `app/build/site`, way back `app/build/site-0.42`; older ones kept down to `site-0.34`). The user flashed 0.43 and said "works well" (2026-12-12). **Next version: 0.44** (copy `app/build/site` to `app/build/site-0.43` first).
-- **Git: 0.35 to 0.43 are committed on `mod-row` and pushed to `origin`** (2026-12-12, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
-- Sizes on 0.43: image 548,428 of 597,948 B (49,520 B free); RAM free 26,048 B of which 1,656 must stay. All tests passed (3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.44 is packaged** (identity FM-1_10004400, build id 8198869C; installer `app/build/site`, way back `app/build/site-0.43`; older ones kept down to `site-0.34`). The user flashed it and said "that's working perfectly" (2026-12-13). **Next version: 0.45** (copy `app/build/site` to `app/build/site-0.44` first).
+- **Git: 0.35 to 0.44 are committed on `mod-row` and pushed to `origin`** (0.44 on 2026-12-13, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
+- Sizes on 0.44: image 550,860 of 597,948 B (47,088 B free); RAM free 25,024 B of which 1,656 must stay. All tests passed (3 skipped: no node / emcc), update-path tests on the package too.
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format.
 - **Open items (none asked for yet; do not start or guess which comes first):**
   - SEL lists not yet gone through: EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. (HOME's list is gone with its page.)
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
-  - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
+  - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for. (Steps' MOD strip has one since 0.44.)
   - Still deciding whether to keep CONTROL X-Y (0.31).
   - About fifteen of the manual's screenshots are older than the app (not the piano roll's two, redone at 0.42).
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it.
+
+## 0.44: dot selection on the MOD strip, VALUE in 32 steps (the user, 2026-12-13)
+
+- **The user's design:** HOME on the strip as on the roll (held + the cursor's knob draws; a tap drops; two taps the bar, three the pattern; no single-dot selection). VALUE with the cursor in the selection moves every dot by the same amount and reads "multi"; **the dots' heights are remembered**, so ones gone off the bottom or held at the top come back when turned back. Held HOME with the cursor in the selection drags the dots. **SEL + VALUE became HOME + VALUE** (Steps' strip and Lanes): the dot at the cursor, or all the selection's with the cursor in it. VALUE never has more than 32 steps, on the strip and Lanes only (sound pages unchanged).
+- **Claude's choices (told to the user):** the selection is its own (not the note selection), kept when MOD's knob changes, dropped with MOD off; it keeps empty steps empty; a turn's step is `ceil(range / 32)` (0-127: 4), counted from the middle on centred knobs; lists, switches, semitones and counts stay 1; no fast-spin speed-up on VALUE; a lone off-grid dot snaps to the grid, a selection's dots move by whole steps without snapping (shape kept); no song-page (Lanes) selection.
+- **How:** `ui.ms_*`, `ms_live / ms_in` and the band in `mm_strip` (`app/pages.c`); `val_step / val_snap`, `ms_turn / ms_value / mm_delete / ms_wide` and `ms_mem / ms_off` in `app/ui.c` (a step changed by anything else is taken as it is). Test `modsel.xy` (host: `expect msfrom / msto / multi`). No format change.
+- **Packaged as 0.44** (2026-12-13; flashed, "working perfectly"): sizes and package details are in "Where things stand".
 
 ## The piano roll now (as of 0.42; the user's design, built 0.35 to 0.42)
 

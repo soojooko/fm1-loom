@@ -74,10 +74,10 @@ shot shape.png
 expect knobnum2 100
 turn K2 -100
 expect knobnum2 0
-# SEL + KNOB 1: the value at the cursor gone, no list opened
-press SEL
+# HOME + KNOB 4: the value at the cursor gone
+press HOME
 turn K4 1
-release SEL
+release HOME
 expect knobnum4 0
 expect page Steps
 shot cleared.png

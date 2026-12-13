@@ -322,6 +322,9 @@ static struct {
      * draws, 2 drags) */
     uint8_t box_on, box_trk, box_pat, box_c0, box_c1, box_end, box_lo, box_hi, box_ac, box_av, box_mode;
     uint8_t box_fit;             /* the selection is a tapped note's: it fits it (a drawn one keeps its size) */
+    /* the MOD strip's selection (HOME, as the roll's): steps ms_c0..ms_c1 of the knob shown, the corner it was drawn
+     * from; what this hold of HOME does (0 nothing yet, 1 draws, 2 drags) */
+    uint8_t ms_on, ms_c0, ms_c1, ms_ac, ms_mode;
     uint8_t fn_c0;               /* a drawn selection's left edge when a LENGTH run began (it stretches, and back) */
     /* the roll's NOTES (KNOB 3) and FUNC (KNOB 4): fn what FUNC does; fn_live a run of LENGTH or ROTATE turns (FL_*),
      * on fn_trk's pattern fn_pat, fn_d clicks from how the notes were, fn_box: the selection's, fn_w: the columns a
@@ -1872,6 +1875,15 @@ static void mm_held(const lane_t *const *pg, const tpat_t *tp, int len, int firs
                 out[st - first] = (int16_t)held;
         }
 }
+static int ms_live(void)                             /* a selection on the MOD strip, as it is shown */
+{
+    return ui.ms_on && mm_on() && ui.ms_c1 < tp_len(tpat(sel_trk()));
+}
+static int ms_in(void)                               /* and the cursor in it */
+{
+    const int at = ms_live() ? roll_at(sel_trk()) : 0;
+    return ms_live() && at >= ui.ms_c0 && at <= ui.ms_c1;
+}
 static int pat_marks(int trk, int pt, int len, uint32_t *bm)   /* the steps with a knob's value: any */
 {
     int any = 0;
@@ -2364,14 +2376,30 @@ static void mm_knobs(knob_t *k)
     const int trk = sel_trk(), pt = cur_pat(trk), p = ui.mm_par - 1, st = roll_at(trk);
     uint16_t pl[NPKN];
     const int n = pat_knobs(trk, pt, pl), ln = lane_find(pats.lane, trk, pt, p, st);
-    const int v = ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(st)];
-    int i = 0;
+    int v = ln < 0 ? LOCK_NONE : pats.lane[ln].val[LV(st)];
+    int i = 0, multi = 0;
     while (i < n && pl[i] != p)
         i++;
+    if (ms_in()) {                                   /* (the selection's dots: one value, or "multi") */
+        const lane_t *pg[NQUART];
+        mm_pages(trk, pt, p, pg);
+        v = LOCK_NONE;
+        for (int s = ui.ms_c0; s <= ui.ms_c1; s++) {
+            const int w = mm_lock(pg, s);
+            if (w == LOCK_NONE)
+                continue;
+            if (v == LOCK_NONE)
+                v = w;
+            else
+                multi |= w != v;
+        }
+    }
     ktp_val(&k[3], trk, p, v == LOCK_NONE ? proj.trk[trk].par[p] : v);
     k[3].name = "VALUE";
     if (v == LOCK_NONE)
         kv(&k[3], "VALUE", "-", 0, 0);
+    else if (multi)
+        kv(&k[3], "VALUE", "multi", 0, 0);
     kn(&k[1], "SHAPE", tpat(trk)->shape, 100);
     par_name(trk, p, nm);
     kv(&k[0], "MOD", nm, i + 1, n);
@@ -4217,6 +4245,12 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
     for (int c = 0; c <= 16 && first + c <= len; c++)
         if ((first + c) % 4 == 0 || first + c == len)
             cv_rect(RL_X + c * RL_CW - (c == 16), y0, 1, h, (first + c) % 16 ? K_LINE : K_DIM);
+    const int sa = ms_live() ? clampi(ui.ms_c0 - first, 0, 16) : 0;   /* the selection: tinted, framed below */
+    const int sb = ms_live() ? clampi(ui.ms_c1 - first + 1, 0, 16) : 0;
+    const int32_t sx = RL_X + sa * RL_CW, sw = (sb - sa) * RL_CW + 1;
+    for (int32_t j = y0; sa < sb && j < y0 + h; j++)
+        for (int32_t i = sx; i < sx + sw && i < 240; i++)
+            cv_blend(i, j, K_TEXT, 55u);
     for (int32_t x = RL_X + 2; x < RL_X + 206; x += 4)   /* the knob's own value */
         cv_rect(x, MM_Y(own), 2, 1, K_DIM);
     if (shape) {                                     /* SHAPE: it slopes, a smooth line */
@@ -4257,6 +4291,14 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
             cv_dotf((float)(RL_X + c * RL_CW) + (float)RL_CW / 2.0f + 0.5f, (float)MM_Y(v) + 0.5f, 2.8f, K_TEXT);
     }
 #undef MM_Y
+    if (sa < sb) {
+        cv_rect(sx, y0, sw, 2, K_TEXT);
+        cv_rect(sx, y0 + h - 2, sw, 2, K_TEXT);
+        if (ui.ms_c0 >= first)                       /* (no side where it runs on past the screen) */
+            cv_rect(sx, y0, 2, h, K_TEXT);
+        if (ui.ms_c1 < first + 16)
+            cv_rect(sx + sw - 2, y0, 2, h, K_TEXT);
+    }
     if (at >= first && at < first + 16) {
         const int32_t x = RL_X + (at - first) * RL_CW + 1;
         const uint16_t fr = recording() ? K_REC : K_TEXT;
@@ -4336,6 +4378,7 @@ static void draw_roll(void)
                           (uint32_t)proj.trk[trk].par[ui.mm_par - 1] << 24);
         for (int i = 0; i < len; i++)
             h = hash_u(h, (uint32_t)mm_lock(pg, i));
+        h = hash_u(h, ms_live() ? 1u << 16 | (uint32_t)ui.ms_c1 << 8 | ui.ms_c0 : 0u);
     }
     if (!begin_main(h))
         return;

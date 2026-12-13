@@ -66,10 +66,10 @@ shot stepshape.png
 turn PRESET -1
 wait 100
 shot smooth.png
-# SEL + KNOB 1: gone, no list
-press SEL
+# HOME + KNOB 4: gone
+press HOME
 turn K4 1
-release SEL
+release HOME
 expect knobnum4 0
 expect page Lanes
 # a second lane (T3), KNOB 4 picks

@@ -70,18 +70,18 @@ turn K4 -1
 wait 100
 expect modval 1 2 cut 1 40
 turn ALGO 8
-spin K4 60
+spin K4 15
 wait 100
 expect modval 1 2 cut 9 100
 expect par2.cut 40
-# SEL + KNOB 1 takes a value off
+# HOME + KNOB 4 takes a value off
 turn ALGO -4
 turn K4 1
 turn K4 -1
 expect modval 1 2 cut 5 40
-press SEL
+press HOME
 turn K4 1
-release SEL
+release HOME
 expect modval 1 2 cut 5 255
 # SEL's SCALE: a step a beat
 expect modchosen 1
@@ -104,9 +104,9 @@ wait 200
 shot mod_playing.png
 # KNOB 1 sets the lane's value at the cursor (step 5, empty: from the knob's 40), never the cutoff itself
 # (the hand takes over on the parameter's own page: modknobs.xy); the lane plays on
-spin K4 10
+spin K4 3
 wait 50
-expect modval 1 2 cut 5 50
+expect modval 1 2 cut 5 52
 expect par2.cut 40
 shot mod_tap.png
 bars 1
