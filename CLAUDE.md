@@ -14,6 +14,7 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
   - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
   - Still deciding whether to keep CONTROL X-Y (0.31).
+  - **ARP knob moves record but do nothing on playback** (noted 2026-12-13 at the user's request, "for later"; not asked to fix). Live REC, SEQ + knob and MOD lanes all accept the numeric ones (random: all; arp: RANGE, GATE, HOLD), but recorded values only reach the synth (`s_lock` -> `synth_lock`, `app/engine.c`), while the players read the knob (`s->par` in `app/seq/seq.c`). Simulator: DENSITY locked 0 % on every step still played them all (arp / strum: from the code, not tested). RATE, PATTERN, STYLE, GLIDE, STEREO are named choices and cannot be recorded at all (`lockable` in `app/pages.c`). A fix: the players read the recorded values.
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
