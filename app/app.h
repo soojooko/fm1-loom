@@ -35,7 +35,7 @@
  * what a development build saved in slots 1 to 3 and the presets carry over (the sample bank moved: upload it
  * again) */
 #define NPROJ 3                         /* project slots in flash */
-#define PROJ_NOSLOT 0xFFu                /* proj_slot of a new project when every slot is taken: SAVE TO gives it one */
+#define PROJ_NOSLOT 0xFFu                /* proj_slot with no slot: another format's project loaded (SETUP's SAVE gives it one) */
 #define PROJ_NOBJ 7
 /* OBJ_UP0, OBJ_UP1: the user presets, 32 each (presets format 19, 2026-11-27: 64 of them; the presets object the kits
  * alone), pooled after the projects' objects; OBJ_BLE after them (its id moved from 23: the radio's pairing kept in

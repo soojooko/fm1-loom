@@ -30,7 +30,7 @@ tap GLO
 tap GLO
 wait 100
 expect page Setup
-spin SELECT 1
+track 2
 wait 60
 knob 2 engine 2
 tap EDIT

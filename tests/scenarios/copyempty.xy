@@ -2,6 +2,7 @@
 # the track then plays; the one it was copied from keeps the original), DELETE BAR (undone), each list
 # opening on the row used last; the theme the FM-1's, kept when a project loads
 # (written for the grid of steps T1-T8 had before the piano roll: run on it, in the simulator only; 2026-12-07)
+setupfull 1                 # (Setup's Bluetooth and USB / MIDI rows: left off the FM-1's list)
 grid 1
 wait 300
 projnew
@@ -70,10 +71,9 @@ turn ALGO -1
 tap HOME
 expect theme 0
 expect sendnotes 0
-# SAVE TO its own slot (Setup's list): the settings reach the slot's header, kept over a restart
-tap SEL
-row SAVE TO
-tap SEL
+# SETUP's SAVE on its own slot: the settings reach the slot's header, kept over a restart
+turn ALGO 1
+tap HOME
 wait 100
 expect theme 0
 expect sendnotes 0

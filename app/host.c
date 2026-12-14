@@ -12,7 +12,7 @@
  *   chord T PAT S LEN N1 N2 [N3 [N4]]  notes together on step S, LEN quarter steps long
  *   scene N                      switch to scene N now
  *   bpm N                        the project's tempo (a decimal allowed: 0.1 BPM steps)
- *   projnew                      a new project (Setup's NEW PROJECT)
+ *   projnew                      a new project in the first free slot, with a random set of sounds, not yet saved
  *   projsave SLOT [NAME]         the project saved into slot SLOT (1..3), named NAME ('_' for a space) if given
  *   storesave FILE, storeload FILE   the simulated flash's store to a file, and back (an old build's projects)
  *   cores N                      the second core on (1) or off (0): its job then runs in place
@@ -479,6 +479,10 @@ static int keys_held(void)
 int app_expect(const char *what, int *got)
 {
     sl_t slv;
+    if (!strcmp(what, "listrows")) {                /* the rows of the list open, names and all (0: none) */
+        *got = lst.open ? lst.n : 0;
+        return 1;
+    }
     if (!strcmp(what, "keysheld")) {
         *got = keys_held();
         return 1;
@@ -557,6 +561,13 @@ int app_expect(const char *what, int *got)
         *got = 0;
         for (int i = 0; i < 11; i++)
             *got |= (int)(m >> BLACK_K[i] & 1u) << i;
+    } else if (!strcmp(what, "openmark")) {       /* SETUP: the row whose number is in a square on screen (0 none) */
+        *got = 0;
+        for (int i = 0; i < NPROJ; i++) {             /* (a pixel of the square against one of the row beside it) */
+            const uint16_t *p = fb + (24 + 3 + i * 49 + 23) * 240;
+            if (p[11] != p[36])
+                *got = *got ? -1 : i + 1;
+        }
     } else if (!strncmp(what, "ksolo", 5) && isnum(what + 5))   /* ksoloT: kit T's sounds soloed (bit k-1) */
         *got = ui.ksolo[(atoi(what + 5) - 1) & 7];
     else if (!strcmp(what, "solo"))                 /* Mix: the tracks soloed (bit t-1) */
@@ -797,9 +808,9 @@ static int cuts_kept(const cuts_t *want, const char *what, int a)   /* (cutsweep
 }
 static void cuts_sweep(void)
 {
-    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
+    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_USB_AUDIO, A_AUTOSAVE, A_SAVE_KIT,
                                   A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
-                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3};
+                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU};
     cuts_t c[NTRK];
     int done = 0, locks = 0;
     for (int t = 0; t < NTRK; t++) {
@@ -1574,6 +1585,9 @@ static int song_cmd(const char *cmd)
     } else if (!strcmp(cmd, "pagemem")) {           /* pagemem 0|1: page buttons open the page last on (1), or their
                                                      * first (0: the tests from before) */
         host_firstpage = (uint8_t)(n > 1 && atoi(w[1]) == 0);
+    } else if (!strcmp(cmd, "setupfull")) {        /* setupfull 0|1: Setup's list with its Bluetooth and USB / MIDI
+                                                    * rows (pages.c SETUP_BT_USB: left off) */
+        host_setup_full = (uint8_t)(n > 1 && atoi(w[1]) != 0);
     } else if (!strcmp(cmd, "grid")) {              /* grid 0|1: T1-T8's SEQ pages as the old grid of steps (1: the
                                                      * tests from before the piano roll) or the piano roll (0) */
         host_grid = (uint8_t)(n > 1 && atoi(w[1]) != 0);
@@ -2260,8 +2274,19 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         pat_stw(&pats, tp, s)->len = (uint8_t)atoi(d);
     } else if (!strcmp(cmd, "bpm"))
         set_tempo_x10((int)(atof(a) * 10.0 + 0.5));     /* the project's tempo (saved with it), as SELECT turns it */
-    else if (!strcmp(cmd, "projnew"))              /* as Setup's NEW PROJECT */
-        do_new_proj();
+    else if (!strcmp(cmd, "projnew")) {            /* (the old NEW PROJECT, for the tests: the first free slot, a
+                                                    * random band, not yet saved) */
+        engine_transport(0);
+        engine_panic();
+        project_defaults();
+        project_random_sounds(plat_ms() * 2654435761u ^ proj_seed++);
+        after_load();
+        ui.dirty = 1;
+        proj_slot = PROJ_NOSLOT;
+        for (int s = NPROJ - 1; s >= 0; s--)
+            if (!project_exists(s))
+                proj_slot = (uint8_t)s;
+    }
     else if (!strcmp(cmd, "ccreset"))              /* the CCs-out count from 0 (expect ccouts) */
         cc_out_n = 0;
     else if (!strcmp(cmd, "upgrade9")) {           /* upgrade9 SLOT: a format-9 project (before the kit's keys had their

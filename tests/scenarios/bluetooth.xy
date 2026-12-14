@@ -3,6 +3,7 @@
 # the simulator's stand-in ("Speaker": found half a second into a scan, playing 0.3 s after a connect), FORGET asked
 # first; the MIDI devices' list with fm1-base's stand-in ("BLE MIDI"); a computer's link refusing devices; BT MIDI
 # off (no advertising, MIDI DEVICE refused) and audio on, both kept over a restart; a pairing's code in the header
+setupfull 1                 # (Setup's Bluetooth and USB / MIDI rows: left off the FM-1's list)
 wait 1500
 tap GLO
 tap GLO

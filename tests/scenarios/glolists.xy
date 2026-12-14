@@ -65,13 +65,21 @@ tap GLO
 expect page Setup
 tap SEL
 expect listopen 1
-row PROJ 1 (OPEN)
-row SAVE TO
-row NEW PROJECT
+row LIGHTS
+row THEME
 row CONTROL
+expect listrows 9
 wait 100
 shot setup_list.png
 tap HOME
+# the Bluetooth and USB / MIDI rows are left off (pages.c SETUP_BT_USB); with them, nine rows more, and the sections' names
+setupfull 1
+tap SEL
+row BT MIDI
+row CC OUT
+expect listrows 21
+tap HOME
+setupfull 0
 # SEL held is still the shift on a page with no list: the tempo
 tap GLO
 tap GLO

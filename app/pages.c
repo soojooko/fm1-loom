@@ -321,7 +321,9 @@ static struct {
     uint16_t ksolo[NTRK], ksolo_lat[NTRK];           /* Mix: a kit's sounds soloed within it (bit k: sound k), and
                                                       * those a double tap soloed (solo and solo_lat, a kit's) */
     uint16_t preset_i, pick_preset;               /* (more than 255 presets and user slots) */
-    uint8_t pick_engine, pick_slot, pick_save;   /* (pick_save: SAVE TO's slot) */
+    uint8_t pick_engine, pick_slot;
+    uint8_t slot_row, slot_act, slot_q;          /* SETUP's projects: the row picked + 1 (0: the open one's), the
+                                                  * action (SA_*), the question its row asks (SQ_*, 0 none) */
     uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user) and SAVE KIT */
     uint8_t pick_bt;                                 /* Bluetooth audio's FORGET: the remembered device */
     uint8_t pick_paste;
@@ -397,14 +399,14 @@ enum { LK_KNOB, LK_MORE, LK_ACTION, LK_PICK, LK_NOTE, LK_HEAD };   /* LK_NOTE: a
                                                                     * a section's name (neither ever picked) */
 enum { A_COPY_PAT, A_PASTE_PAT,
        A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_AT_END,
-       A_NEW_PROJ, A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
+       A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
        A_PLAYMODE, A_FTYPE, A_FX_HP, A_FX_LP, A_FX_SEND, A_THEME, A_PUMP_BY, A_PUMP_REL,
-       A_PUMP_ACC, A_LEVEL, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT,
+       A_PUMP_ACC, A_LEVEL, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT,
        A_COPY_STEP, A_PASTE_STEP, A_PASTE_LOCKS, A_DOUBLE, A_CLEAR_STEP_LOCKS, A_CC_OUT, A_GROOVE_TYPE,
        A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
        A_BT_FORGET, A_BT_DISCONNECT, A_PASTE, A_COPY_EMPTY,
        A_COPY_SOUND, A_PASTE_SOUND, A_COPY_KEY, A_PASTE_KEY, A_KIT_FILTER,
-       A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
+       A_LARGE_TYPE, A_CC_IN, A_MOD_VIEW, A_CPU, A_LIGHTS, A_CLOCK, A_NOTES,
        A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_KIND, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_TEMPO, A_DEL_BAR, A_SCALE, A_GROOVE_AMT, A_CONTROL, NACTIONS };   /* (A_ME_*: the mod envelopes' rows,
@@ -412,18 +414,18 @@ enum { A_COPY_PAT, A_PASTE_PAT,
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
     "COPY PATTERN", "PASTE PATTERN", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND",
-    "AT END", "NEW PROJECT", "USB AUDIO",
+    "AT END", "USB AUDIO",
     "ALL NOTES OFF", "EFFECT", "REMOVE", "PLAY MODE", "FILTER TYPE", "HIGH-PASS", "LOW-PASS",
-    "SEND TO FX2", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
+    "SEND TO FX2", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "AUTOSAVE",
     "RANDOMIZE SOUNDS", "MIDI OUT", "COPY STEP", "PASTE STEP",
     "PASTE LOCKS ONLY", "DOUBLE PATTERN", "CLEAR LOCKS", "CC OUT", "GROOVE TYPE", "KIT", "SAVE KIT", "KNOB CC",
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
     "PASTE", "COPY TO EMPTY", "COPY SOUND", "PASTE SOUND", "COPY DRUM", "PASTE DRUM",
     "KIT FILTER", "LARGE TYPE", "CC IN",
-    "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "REMOVE LANE", "CLEAR LANE", "SHAPE", "FX1", "FX2", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
+    "MOD VIEW", "CPU", "LIGHTS", "CLOCK", "NOTES", "REMOVE LANE", "CLEAR LANE", "SHAPE", "FX1", "FX2", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT", "CONTROL"};
-_Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
+_Static_assert(NPROJ == 3, "SETUP's screen: a row a project");
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
 static int pick_sets(int a)
 {
@@ -437,6 +439,7 @@ static int pick_sets(int a)
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOD_VIEW: case A_CPU:
     case A_MOD_KIND:
     case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_SCALE: case A_GROOVE_AMT: case A_CONTROL:
+    case A_LIGHTS: case A_CLOCK: case A_NOTES:
         return 1;
     default:
         return 0;
@@ -756,6 +759,14 @@ static uint8_t host_grid;                            /* the simulator's "grid 1"
                                                       * show the grid of steps, as the aux tracks do */
 #else
 #define host_grid 0
+#endif
+/* Setup's SEL list, its Bluetooth and its USB / MIDI rows: left off (the user, 2026-12-15: not used;
+ * docs/MENUS-REMOVED.md). 1 puts them back. The simulator's "setupfull 1" shows them, for their tests */
+#define SETUP_BT_USB 0
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+static uint8_t host_setup_full;
+#else
+#define host_setup_full 0
 #endif
 static int roll_page(void) { return !host_grid && steps_page(ui.page) && sel_trk() < NTRK; }
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
@@ -1343,6 +1354,14 @@ static float ease_exp(float t)                       /* 1 -> 0 along an exponent
 }
 
 /* ---------------------------------------------------------- alerts --- */
+static void bpm_text(uint32_t x10, char *t)          /* "122", "98.5" (SETUP's rows and KNOB 4) */
+{
+    char *e = num_s(x10 / 10u, t);
+    if (x10 % 10u) {
+        *e++ = '.';
+        num_s(x10 % 10u, e);
+    }
+}
 static void tempo_text(char *t)                      /* "120.0" */
 {
     char *e = num_s(proj.tempo_x10 / 10u, t);
@@ -1502,11 +1521,20 @@ static int hdr_trk(void)
         return page_trk(ui.page);
     return sec == GLS_MIX || sel_trk() < NTRK ? sel_trk() : ui.last_inst;
 }
+/* SETUP's projects (the user, 2026-12-15): a row each, ALGORITHM's role along (OPEN, SAVE, NEW), SELECT's the rows,
+ * HOME does it. What loses work is asked in the row itself (SEL yes, HOME no) */
+enum { SA_OPEN, SA_SAVE, SA_NEW, NSA };
+enum { SQ_NONE, SQ_LOSE, SQ_REPLACE, SQ_WIPE };
+static int slot_row(void)                            /* the row picked: until one is, the open project's */
+{
+    return ui.slot_row ? (ui.slot_row - 1) % NPROJ : proj_slot < NPROJ ? proj_slot : 0;
+}
+static int setup_asking(void) { return ui.ask && ui.slot_q && ui.page == P_SETUP && !lst.open; }
 static void draw_header(void)
 {
     char t[40];
     const int batt = batt_state();
-    int msg = plat_ms() < ui.msg_until, rec = recording(), ext = seq.ext, ask = ui.ask, cnt = seq.count_in;
+    int msg = plat_ms() < ui.msg_until, rec = recording(), ext = seq.ext, ask = ui.ask && !setup_asking(), cnt = seq.count_in;
     int pk = BT_PASSKEY();                     /* a pairing's code, waiting to be typed on the phone */
     uint32_t h = hash_u(2166136261u + (uint32_t)(pk + 1) + ((uint32_t)lst.bt << 24), ui.page | (uint32_t)msg << 8 | (uint32_t)ui.dirty << 9 | (uint32_t)rec << 11 |
                                          (uint32_t)ext << 12 | (uint32_t)ask << 14 | (uint32_t)proj.tempo_x10 << 16);
@@ -2653,11 +2681,15 @@ static int glo_extra(int r)                          /* extra r's parameter on t
     const int p = TP_SLOT[q][SL_X1 + r];
     return tp_info_par(p, par)->name[0] == '-' ? -1 : p;
 }
-static int glo_held(void)
+static int glo_down(void)                            /* GLO held alone, long enough (or a knob turned under it) */
 {
     if (!(ui.btn >> B_GLO & 1u) || (ui.btn & (1u << B_SEQ | 1u << B_SEL | 1u << B_HOME)) || lst.open || ui.ask)
         return 0;
-    if (!((ui.btn_used >> B_GLO & 1u) || plat_ms() - ui.btn_t[B_GLO] >= HOLD_MS))
+    return (ui.btn_used >> B_GLO & 1u) || plat_ms() - ui.btn_t[B_GLO] >= HOLD_MS;
+}
+static int glo_held(void)
+{
+    if (!glo_down())
         return 0;
     return ui.page == P_MASTER3 || glo_extra(0) >= 0 || glo_extra(1) >= 0 || glo_extra(2) >= 0 || glo_extra(3) >= 0;
 }
@@ -2879,12 +2911,13 @@ static void page_knobs(knob_t *k)
         kname(&k[3], "TARGET", GLFO_DEST, g[TP_LDEST] % NGD, NGD);
         break;
     }
-    case P_SETUP:
-        kname(&k[0], "LIGHTS", LIGHTS_NAME, proj.lights, 3);
-        kname(&k[1], "CLOCK", CLOCK_NAME, CLOCK_POS[proj.clock % SEQ_NCLK], SEQ_NCLK);
-        kname(&k[2], "NOTES", ONOFF, proj.send_notes != 0, 2);
-        kv(&k[3], "THEME", THEME_OF_PROJ()->name, 0, 0);
+    case P_SETUP: {                                  /* (the settings are SEL's) */
+        static char bt[8];
+        bpm_text(proj.tempo_x10, bt);
+        kv(&k[2], "STOP", "NOTES", 0, 0);
+        kv(&k[3], "BPM", bt, 0, 0);
         break;
+    }
     case P_STATUS:
         kv(&k[0], "CORES", proj.one_core ? "one" : "two", 0, 0);
         break;
@@ -3329,15 +3362,6 @@ static void list_add(const char *name, const char *val, int kind, int id)
     lst.row[lst.n].id = (uint8_t)id;
     lst.n++;
 }
-static void proj_slot_text(int slot, char *t)     /* "Proj 2", "Proj 3 (open)", "Proj 1 (empty)": a project is its slot
-                                                   * (no names) */
-{
-    char *e = num_s((uint32_t)slot + 1u, s_cat(t, "Project "));
-    if (slot == proj_slot)
-        s_cat(e, " (open)");
-    else if (!project_exists(slot))
-        s_cat(e, " (empty)");
-}
 /* the kits (a kit track's SELECT list): the factory kits (Loom, then tools/gen_kits.py's), then the
  * user's (project.c user_kit_name) */
 #include "kits.h"
@@ -3444,40 +3468,6 @@ static int pat_first_empty(int trk)
     return -1;
 }
 static void list_head(const char *t) { list_add(t, 0, LK_HEAD, 0); }
-/* Setup's list, first: the slots (the open one marked) with their tempo and song bars as saved, then SAVE TO and NEW
- * PROJECT */
-static const char *const PROJ_ROW[2][NPROJ] = {{"PROJ 1", "PROJ 2", "PROJ 3"},
-                                                {"PROJ 1 (OPEN)", "PROJ 2 (OPEN)", "PROJ 3 (OPEN)"}};
-static void proj_summary(int slot, char *t)        /* "122 bpm, 16 bars", "98.5 bpm", "empty" */
-{
-    uint16_t tx;
-    uint8_t ns;
-    char *e;
-    if (!project_slot_info(slot, &tx, &ns)) {
-        s_cat(t, "empty");
-        return;
-    }
-    e = num_s(tx / 10u, t);
-    if (tx % 10u) {
-        *e++ = '.';
-        e = num_s(tx % 10u, e);
-    }
-    e = s_cat(e, " bpm");
-    if (ns)                                        /* (0: no song, or saved before it) */
-        s_cat(num_s(ns, s_cat(e, ", ")), ns == 1 ? " bar" : " bars");
-}
-static void list_projects(void)
-{
-    static char val[NPROJ][24], save_t[24];
-    list_head("projects");
-    for (int s = 0; s < NPROJ; s++) {
-        proj_summary(s, val[s]);
-        list_add(PROJ_ROW[s == proj_slot][s], val[s], LK_ACTION, A_PROJ1 + s);
-    }
-    proj_slot_text(ui.pick_save % NPROJ, save_t);
-    list_add(ACTION_NAME[A_SAVE_TO], save_t, LK_PICK, A_SAVE_TO);
-    list_add(ACTION_NAME[A_NEW_PROJ], 0, LK_ACTION, A_NEW_PROJ);
-}
 static void list_page_knobs(int p, uint32_t mask)  /* page P's knobs (bit i: knob i) not listed yet */
 {
     knob_t k[4];
@@ -3689,25 +3679,28 @@ static void list_setup(void)
     static char bmid_t[24], baud_t[24];
     list_add("VERSION " APP_VERSION, 0, LK_NOTE, 0);   /* (first, seen on opening: large type has no room for it on
                                                       * the page) */
-    list_tempo();                                    /* (where a tester looked for it first, 2026-12-04) */
-    list_head("Bluetooth");
-    list_add(ACTION_NAME[A_BT_MIDI], bt.midi ? "on" : "off", LK_PICK, A_BT_MIDI);   /* (two pairs: on / off, then
-                                                                                  * where devices are chosen) */
-    bt_dev_text(bmid_t, "choose", "BT MIDI off");
-    list_add(ACTION_NAME[A_BT_DEVICE], bmid_t, LK_ACTION, A_BT_DEVICE);
-    list_add(ACTION_NAME[A_BT_AUDIO], bt.want ? "on" : "off", LK_PICK, A_BT_AUDIO);
-    bt_adev_text(baud_t);
-    list_add(ACTION_NAME[A_BT_ADEV], baud_t, LK_ACTION, A_BT_ADEV);
-    list_head("USB and MIDI");
-    list_add(ACTION_NAME[A_USB_AUDIO], USBA_NAME[proj.usb_full < 3u ? proj.usb_full : 0u], LK_PICK, A_USB_AUDIO);
+    if (SETUP_BT_USB || host_setup_full) {      /* (left off: not used, above) */
+        list_head("Bluetooth");
+        list_add(ACTION_NAME[A_BT_MIDI], bt.midi ? "on" : "off", LK_PICK, A_BT_MIDI);   /* (two pairs: on / off, then
+                                                                                      * where devices are chosen) */
+        bt_dev_text(bmid_t, "choose", "BT MIDI off");
+        list_add(ACTION_NAME[A_BT_DEVICE], bmid_t, LK_ACTION, A_BT_DEVICE);
+        list_add(ACTION_NAME[A_BT_AUDIO], bt.want ? "on" : "off", LK_PICK, A_BT_AUDIO);
+        bt_adev_text(baud_t);
+        list_add(ACTION_NAME[A_BT_ADEV], baud_t, LK_ACTION, A_BT_ADEV);
+        list_head("USB and MIDI");
+        list_add(ACTION_NAME[A_USB_AUDIO], USBA_NAME[proj.usb_full < 3u ? proj.usb_full : 0u], LK_PICK, A_USB_AUDIO);
 #if FM1B_USB_HOST
-    list_add(ACTION_NAME[A_USB_HOST], plat_usb_host_state() ? "MIDI host" : "computer", LK_PICK, A_USB_HOST);
+        list_add(ACTION_NAME[A_USB_HOST], plat_usb_host_state() ? "MIDI host" : "computer", LK_PICK, A_USB_HOST);
 #endif
-    list_page_knobs(P_SETUP, 6u);                    /* CLOCK, NOTES */
-    list_add(ACTION_NAME[A_CC_IN], proj.rsv[3] & CC_IN_ENDLESS ? "relative" : "absolute", LK_PICK, A_CC_IN);
-    list_add(ACTION_NAME[A_CC_OUT], proj.rsv[2] & CC_OUT_OFF ? "off" : "on", LK_PICK, A_CC_OUT);
+        list_add(ACTION_NAME[A_CLOCK], CLOCK_NAME[CLOCK_POS[proj.clock % SEQ_NCLK]], LK_PICK, A_CLOCK);
+        list_add(ACTION_NAME[A_NOTES], ONOFF[proj.send_notes != 0], LK_PICK, A_NOTES);
+        list_add(ACTION_NAME[A_CC_IN], proj.rsv[3] & CC_IN_ENDLESS ? "relative" : "absolute", LK_PICK, A_CC_IN);
+        list_add(ACTION_NAME[A_CC_OUT], proj.rsv[2] & CC_OUT_OFF ? "off" : "on", LK_PICK, A_CC_OUT);
+    }
     list_head("LOOM-8");
-    list_page_knobs(P_SETUP, 9u);                    /* LIGHTS, THEME */
+    list_add(ACTION_NAME[A_LIGHTS], LIGHTS_NAME[proj.lights % 3], LK_PICK, A_LIGHTS);
+    list_add(ACTION_NAME[A_THEME], THEME_OF_PROJ()->name, LK_PICK, A_THEME);
     list_add(ACTION_NAME[A_AUTOSAVE], proj.rsv[2] & AUTOSAVE_OFF ? "off" : "on", LK_PICK, A_AUTOSAVE);
     list_add(ACTION_NAME[A_MOD_VIEW], proj.rsv[3] & MOD_VIEW_OFF ? "off" : "on", LK_PICK, A_MOD_VIEW);
     {                                                /* the CPU's clock from the next start (project.c app_cpu_396): as
@@ -3803,7 +3796,6 @@ static void list_build(void)
                                                       * Debug's) the projects and settings; the others have none: their
                                                       * all is on knobs (2026-12-14, 12-15) */
         if (list_is_setup(keep)) {
-            list_projects();
             list_setup();
         }
         knobs = 0;
@@ -7374,38 +7366,83 @@ static void draw_glfo(void)
     }
     main_blit();
 }
-static void draw_setup(void)
+static void setup_slot(int i, int on, int act, int have, uint32_t tx, uint32_t bars)
 {
-    char ta[24], td[24];
-    uint32_t h = hash_u(2166136261u + proj.clock, 0x5E700u | (uint32_t)proj_slot | (uint32_t)proj.usb_full << 4 | (uint32_t)seq.ext << 8 |
-                                          (uint32_t)proj.rsv[0] << 12 | (uint32_t)proj.send_notes << 17 |
-                                          (uint32_t)proj.rsv[1] << 20 | (uint32_t)(proj.rsv[2] & AUTOSAVE_OFF) << 26);
-    bt_audio_text(ta);
-    bt_dev_text(td, "on", "off");
-    h = hash_s(hash_s(h, ta), td);
-    if (!begin_main(h))
-        return;
-    if (LARGE) {                                     /* large type: the rows the knobs under them do not show (clock,
-                                                      * notes, theme: their values right there), at 15 px */
-        setup_f = &LFONT_S;
-        setup_row(1, "tempo from", seq.ext ? "MIDI clock in" : "LOOM-8");
-        setup_row(17, "USB audio", USBA_NAME[proj.usb_full < 3u ? proj.usb_full : 0u]);
-        setup_row(33, "autosave", proj.rsv[2] & AUTOSAVE_OFF ? "off, press SAVE" : "on");
-        setup_row(49, "BT audio", ta);
-        setup_row(65, "BT MIDI", td);
-        setup_f = 0;
-        main_blit();
+    static const char *const ACT[NSA] = {"OPEN", "SAVE", "NEW"};
+    const int32_t y = 3 + i * 49, h = 46;
+    const int open = i == proj_slot, ask = on && setup_asking();
+    char n[2] = {(char)('1' + i), 0}, t[16];
+    if (on)
+        cv_frame(4, y, 232, h, 8, ask ? RGB(235, 170, 50) : K_TEXT, K_PANEL);
+    else
+        cv_round(4, y, 232, h, 8, K_PANEL);
+    if (ask) {
+        static const char *const Q[4] = {"", "LOSE UNSAVED CHANGES?", "REPLACE PROJECT ", "WIPE PROJECT "};
+        static const char *const Q2[4] = {"", "in the open project", "with the open project", "everything in it is lost"};
+        t[0] = 0;
+        if (ui.slot_q == SQ_LOSE)
+            cv_text(12, y + 7, &FONT_B, Q[SQ_LOSE], K_TEXT);
+        else {
+            s_cat(s_cat(s_cat(t, Q[ui.slot_q]), n), "?");
+            cv_text(12, y + 7, &FONT_B, t, K_TEXT);
+            text_r(228, y + 8, &FONT_XS, "SEL yes", K_TEXT);
+        }
+        cv_text(12, y + 27, &FONT_XS, ui.slot_q == SQ_WIPE && ui.dirty && !open ? "and unsaved changes"
+                                                                                : Q2[ui.slot_q], K_DIM);
+        if (ui.slot_q == SQ_LOSE) {                  /* (the long question: the keys share the second line) */
+            const int32_t x = 228 - text_w(&FONT_XS, "HOME no");
+            text_r(228, y + 27, &FONT_XS, "HOME no", K_DIM);
+            text_r(x - 10, y + 27, &FONT_XS, "SEL yes", K_TEXT);
+        } else
+            text_r(228, y + 27, &FONT_XS, "HOME no", K_DIM);
         return;
     }
-    setup_row(2, "tempo from", seq.ext ? "MIDI clock in" : "LOOM-8");
-    setup_row(16, "clock", CLOCK_ROW[proj.clock % SEQ_NCLK]);
-    setup_row(30, "notes out", proj.send_notes ? "yes" : "no");
-    setup_row(44, "USB audio", USBA_NAME[proj.usb_full < 3u ? proj.usb_full : 0u]);
-    setup_row(58, "autosave", proj.rsv[2] & AUTOSAVE_OFF ? "off, press SAVE" : "on");
-    setup_row(72, "BT audio", ta);
-    setup_row(86, "BT MIDI", td);
-    setup_row(100, "version", APP_VERSION);   /* (2026-11-27: in the theme's place, the THEME knob under it says it; the
-                                                * version was the Debug page's alone, a release without it) */
+    if (open)
+        cv_round(9, y + 11, 23, 24, 5, K_NOW);
+    text_c(20, cap_y(y + 11, 24, &FONT_M), &FONT_M, n, open ? K_BG : have ? K_TEXT : K_DIM);
+    if (have) {
+        bpm_text(tx, t);
+        s_cat(t + s_len(t), " BPM");
+        cv_text(39, y + 7, &FONT_B, t, K_TEXT);
+        if (bars)
+            s_cat(num_s(bars, t), bars == 1u ? " BAR" : " BARS");
+        else {
+            t[0] = 0;
+            s_cat(t, "NO SONG");
+        }
+        cv_text(39, y + 27, &FONT_XS, t, K_DIM);
+    } else
+        cv_text(39, y + 15, &FONT_B, "EMPTY", K_DIM);
+    if (!on)
+        return;
+    for (int a = 0; a < NSA; a++) {                  /* all three, the one picked white */
+        const int32_t x = 108 + a * 41;
+        const int pick = a == act, off = !have && a == SA_OPEN;
+        cv_round(x, y + 9, 39, 28, 6, pick ? (off ? K_DIM : K_TEXT) : K_LINE);
+        text_c(x + 19, cap_y(y + 9, 28, &FONT_XS), &FONT_XS, ACT[a], pick ? K_BG : off ? K_FAINT : K_TEXT);
+    }
+}
+static void draw_setup(void)
+{
+    const int row = slot_row(), act = ui.slot_act % NSA;
+    uint16_t tx[NPROJ];
+    uint8_t bars[NPROJ], have[NPROJ];
+    uint32_t h = hash_u(2166136261u, 0x5E700u | (uint32_t)row << 1 | (uint32_t)act << 4);
+    h = hash_u(h, (uint32_t)proj_slot | (uint32_t)K_NOW << 8);   /* (the open one's mark, in the track's colour) */
+    h = hash_u(h, (uint32_t)setup_asking() | (uint32_t)ui.slot_q << 1 | (uint32_t)ui.dirty << 4);
+    for (int s = 0; s < NPROJ; s++) {
+        have[s] = (uint8_t)project_slot_info(s, &tx[s], &bars[s]);
+        if (s == proj_slot) {                        /* (the open one: as it is now, not as last saved) */
+            have[s] = 1;
+            tx[s] = proj.tempo_x10;
+            bars[s] = (uint8_t)song_len(&pats.song);
+        }
+        h = hash_u(h, have[s] ? (uint32_t)tx[s] | (uint32_t)bars[s] << 16 | 1u << 30 : 0u);
+    }
+    if (!begin_main(h))
+        return;
+    for (int s = 0; s < NPROJ; s++)
+        setup_slot(s, s == row, act, have[s], tx[s], bars[s]);
     main_blit();
 }
 static uint32_t status_peak;                          /* the highest peak shown since the screen reader said it (ui.c) */
@@ -7479,7 +7516,7 @@ static void ink_follow(void)                         /* another track: its ink, 
 {
     int trk = sel_trk();
     const int big = loom_type(large_type());             /* (gfx_loom.c) */
-    const bands_t *b = &BANDS[!big ? (lst.open ? 0 : roll_page() || ui.page == P_SONG || ui.page == P_MOD || ui.page == P_MIX ? 3
+    const bands_t *b = &BANDS[!big ? (lst.open ? 0 : roll_page() || ui.page == P_SONG || ui.page == P_MOD || ui.page == P_MIX || ui.page == P_SETUP ? 3
                                       : glo_tab_n(ui.page) ? 4 : 0)
                               : steps_page(ui.page) && is_seqt(trk) ? 2 : 1];
     theme = THEME_OF_PROJ();

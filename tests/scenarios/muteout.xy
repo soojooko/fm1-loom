@@ -1,6 +1,7 @@
 # a track's mute (the Mix page's, since scenes and their note mutes went: 2026-12-08) goes out as CC 9 on its channel (127
 # muted, 0 not), whatever changed it: Mix's white key or a CC 9 in (sent back, the same value in again changes
 # nothing); MIDI OUT off on the track or CC OUT off: nothing (#31)
+setupfull 1                 # (Setup's Bluetooth and USB / MIDI rows: left off the FM-1's list)
 wait 200
 tap GLO
 expect page Mix

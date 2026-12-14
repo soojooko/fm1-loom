@@ -2567,6 +2567,7 @@ static void button_down(int b)
         play_press();
 }
 static void box_tap(void);
+static void setup_act(void);
 static void sbox_tap(void);
 static void button_up(int b)
 {
@@ -2598,6 +2599,8 @@ static void button_up(int b)
             ask_end(0);
         else if (lst.open)
             lst.open = 0;
+        else if (ui.page == P_SETUP)
+            setup_act();
         else
             box_tap();
         break;
@@ -2606,8 +2609,9 @@ static void button_up(int b)
             list_sel();
             break;
         }
-        if (proj_slot >= NPROJ)                  /* no slot yet: the one SAVE TO shows (asked if it holds another) */
-            act_save_slot(ui.pick_save % NPROJ);
+        if (proj_slot >= NPROJ)                  /* no slot (another format's project): project 1, asked if it holds
+                                                  * one (SETUP's SAVE picks any) */
+            act_save_slot(0);
         else if (save_project(proj_slot) == 0)
             say("SAVED", 0);
         break;
@@ -4297,17 +4301,13 @@ static void slot_turn(int pg, int j, int32_t e)
     else if (seq.rec && playing() && trk == sel_trk() && !is_aux(trk))   /* (recorded as it turns) */
         seq_rec_knob(&seq, trk, p, n);
 }
-static void setup_knob(int k, int32_t e)
+static void setup_knob(int k, int32_t e)        /* SETUP: KNOB 3 STOP (all notes off), KNOB 4 the tempo */
 {
-    if (k == 0)
-        proj.lights = (uint8_t)clampi(proj.lights + e, 0, 2);
-    else if (k == 1)
-        seq.clock = proj.clock = CLOCK_AT[clampi(CLOCK_POS[proj.clock % SEQ_NCLK] + (e > 0 ? 1 : -1), 0, SEQ_NCLK - 1)];
-    else if (k == 2)
-        seq.send_notes = proj.send_notes = (uint8_t)(e > 0);
-    else
-        theme_step(e > 0 ? 1 : -1);              /* the theme */
-    mark_dirty();
+    if (k == 2) {
+        engine_panic();
+        say("ALL NOTES OFF", 0);
+    } else if (k == 3)
+        set_tempo_x10((int)proj.tempo_x10 + e * 10);
 }
 static void debug_knob(int k, int32_t e)         /* Debug: KNOB 1 the cores */
 {
@@ -4993,6 +4993,7 @@ static void ask(const char *q, void (*yes)(void))
         ui.ask_q[i] = q[i];
     ui.ask_q[i] = 0;
     ui.ask = 1;
+    ui.slot_q = 0;
     ui.ask_yes = yes;
     ui.ask_no = 0;
     ui.msg_until = plat_ms();
@@ -5001,6 +5002,7 @@ static void ask_end(int yes)
 {
     void (*f)(void) = ui.ask_yes, (*n)(void) = ui.ask_no;
     ui.ask = 0;
+    ui.slot_q = 0;
     ui.ask_yes = 0;
     ui.ask_no = 0;
     if (yes) {
@@ -5052,8 +5054,6 @@ static void list_open(void)
     lst.sel = lst.top = 0;
     list_sec = 0;
     ui.pick_engine = proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE;
-    if (PAGE_BTN[page_group(ui.page)].btn == B_GLO && proj_slot < NPROJ)   /* SAVE TO starts on the slot open */
-        ui.pick_save = proj_slot;
     list_build();
     if (!lst.n) {
         lst.open = 0;
@@ -5125,7 +5125,6 @@ static void list_change_do(int32_t e)
         case A_SAVE_PRESET: ui.pick_slot = (uint8_t)((ui.pick_slot + d + NUSER_PRESETS) % NUSER_PRESETS); break;
         case A_KIT: ui.pick_kit = (uint8_t)((ui.pick_kit + d + NKITS) % NKITS); break;
         case A_SAVE_KIT: ui.pick_kslot = (uint8_t)((ui.pick_kslot + d + NUSER_KITS) % NUSER_KITS); break;
-        case A_SAVE_TO: ui.pick_save = (uint8_t)((ui.pick_save + d + NPROJ) % NPROJ); break;
         case A_USB_AUDIO: {                           /* follows knob, full, stereo */
             int v = (int)proj.usb_full + (d > 0 ? 1 : -1);
             v = v < 0 ? 0 : v > 2 ? 2 : v;
@@ -5186,6 +5185,18 @@ static void list_change_do(int32_t e)
             break;
         case A_THEME:
             theme_step(d);
+            mark_dirty();
+            break;
+        case A_LIGHTS:
+            proj.lights = (uint8_t)clampi(proj.lights + d, 0, 2);
+            mark_dirty();
+            break;
+        case A_CLOCK:
+            seq.clock = proj.clock = CLOCK_AT[clampi(CLOCK_POS[proj.clock % SEQ_NCLK] + d, 0, SEQ_NCLK - 1)];
+            mark_dirty();
+            break;
+        case A_NOTES:
+            seq.send_notes = proj.send_notes = (uint8_t)(d > 0);
             mark_dirty();
             break;
         case A_LARGE_TYPE:                       /* ("on (reinstall)" while L's data is missing: drawn from B) */
@@ -5860,46 +5871,60 @@ static void do_random_sounds(void)               /* HOME's RANDOMIZE PRESETS: T2
     mark_dirty();
     say("RANDOMIZED", "T2 to T8");
 }
-static void new_proj(int slot)                   /* slot < 0: the first free one (none free: SAVE TO picks one) */
+static void new_proj(int slot)                   /* SETUP's NEW: the slot wiped to the plain sounds, saved, open */
 {
+    char t[16];
     engine_transport(0);
     engine_panic();
-    project_defaults();
-    project_random_sounds(plat_ms() * 2654435761u ^ proj_seed++);   /* a band of its own each time */
+    project_defaults();                          /* (the FM-1's own settings stay) */
     after_load();
-    ui.dirty = 1;
-    proj_slot = PROJ_NOSLOT;
-    if (slot >= 0 && slot < NPROJ)
-        proj_slot = (uint8_t)slot;
-    else
-        for (int s = NPROJ - 1; s >= 0; s--)
-            if (!project_exists(s))
-                proj_slot = (uint8_t)s;
-    if (proj_slot < NPROJ) {
-        char t[16];
-        num_s((uint32_t)proj_slot + 1u, s_cat(t, "slot "));
-        say("NEW PROJECT", t);
-    } else
-        say("NEW PROJECT", "no free slot");
-}
-static void do_new_proj(void) { new_proj(-1); }
-static void do_new_proj_here(void) { new_proj(ui.ask_arg % NPROJ); }
-/* GLO's list: a slot's row. The open one: nothing; an empty one: a new project there, asked; a saved one: loaded,
- * asked first when the open project has unsaved changes */
-static void act_project(int slot)
-{
-    char q[32];
-    if (slot == proj_slot)
+    proj_slot = (uint8_t)slot;
+    if (project_save(slot) != 0) {               /* (at once: the slot's old project is gone, autosave or not) */
+        ui.dirty = 1;
+        say_not_saved();
         return;
+    }
+    ui.dirty = 0;
+    num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
+    say("NEW PROJECT", t);
+}
+static void do_new_proj_here(void) { new_proj(ui.ask_arg % NPROJ); }
+static void setup_ask(const char *q, void (*yes)(void), int kind)
+{
+    ask(q, yes);                                 /* (drawn in the row: pages.c setup_slot) */
+    ui.slot_q = (uint8_t)kind;
+}
+static void setup_act(void)                      /* SETUP, HOME: the picked action on the picked project */
+{
+    const int slot = slot_row(), used = slot == proj_slot || project_exists(slot), lose = ui.dirty && slot != proj_slot;
+    char q[32];
     ui.ask_arg = (uint8_t)slot;
-    if (!project_exists(slot)) {
-        s_cat(num_s((uint32_t)slot + 1u, s_cat(q, "NEW PROJECT IN PROJ ")), "?");
-        ask(q, do_new_proj_here);
-    } else if (ui.dirty)
-        ask("LOSE UNSAVED CHANGES?", do_load_proj);
-    else {
-        do_load_proj();
-        lst.open = 0;                            /* (the other song: back to its page, as after the question) */
+    switch (ui.slot_act % NSA) {
+    case SA_OPEN:
+        if (slot == proj_slot)
+            say("ALREADY OPEN", 0);
+        else if (!used)
+            say_no("EMPTY SLOT", "use NEW");
+        else if (ui.dirty)
+            setup_ask("LOSE UNSAVED CHANGES?", do_load_proj, SQ_LOSE);
+        else
+            do_load_proj();
+        break;
+    case SA_SAVE:
+        act_save_slot(slot);                     /* (asks if it holds another project) */
+        if (ui.ask)
+            ui.slot_q = SQ_REPLACE;
+        break;
+    default:
+        num_s((uint32_t)slot + 1u, s_cat(q, "WIPE PROJECT "));
+        s_cat(q + s_len(q), "?");
+        if (used)
+            setup_ask(q, do_new_proj_here, SQ_WIPE);
+        else if (lose)
+            setup_ask("LOSE UNSAVED CHANGES?", do_new_proj_here, SQ_LOSE);
+        else
+            new_proj(slot);
+        break;
     }
 }
 static void act_remove_note(int row)             /* a step held: the row's note off the step */
@@ -6168,14 +6193,12 @@ static void action_run(int a)
     case A_KIT_FILTER:
     case A_CC_IN: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
     case A_K1LEVEL: case A_KSWTO: case A_TEMPO: case A_GROOVE_AMT: case A_CONTROL:
+    case A_LIGHTS: case A_CLOCK: case A_NOTES:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2:
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
-    case A_PROJ1: case A_PROJ2: case A_PROJ3: act_project(a - A_PROJ1); return;
-    case A_NEW_PROJ: ask("NEW PROJECT?", do_new_proj); return;
     case A_RANDOM_SOUNDS: ask("NEW SOUNDS ON T2 TO T8?", do_random_sounds); return;
-    case A_SAVE_TO: act_save_slot(ui.pick_save % NPROJ); break;
     case A_PANIC: engine_panic(); say("ALL NOTES OFF", 0); break;
     case A_BT_AUDIO:                             /* (ALGORITHM or SEL: on or off) */
         bt_audio_set(!bt.want);
@@ -6476,6 +6499,8 @@ static void input(void)
             else
                 roll_row((int)e);
         }
+        else if (ui.page == P_SETUP)             /* SETUP: the projects, a row a click */
+            ui.slot_row = (uint8_t)(clampi(slot_row() + (e > 0 ? 1 : -1), 0, NPROJ - 1) + 1);
         else if (ui.page == P_MOD && mod_sel())  /* Lanes: the tracks (SEQ held too: a held turn from the roll to
                                                   * MD comes back) */
             editor_track((int)e);
@@ -6508,6 +6533,8 @@ static void input(void)
             ;
         else if (lst.open)
             list_change(e);
+        else if (ui.page == P_SETUP)             /* SETUP: along OPEN, SAVE, NEW */
+            ui.slot_act = (uint8_t)clampi(ui.slot_act + (e > 0 ? 1 : -1), 0, NSA - 1);
         else if (ui.page == P_MOD && mod_sel())
             cursor_move((int)e, 0);
         else if (ui.page == P_MIX)               /* the selected track's level (KNOB 4's before, 2026-12-14) */
@@ -6762,6 +6789,8 @@ void ui_frame(void)
         if (glo_tab_n(ui.page))                  /* (GLO's FX and Master: each its tab) */
             ui.glo_tab[glo_sec(ui.page) - GLS_FX] = ui.page;
     }
+    if (ui.page != P_SETUP)                      /* (SETUP's projects: back on the open one, OPEN) */
+        ui.slot_row = ui.slot_act = 0;
     if (ui.page == P_SONG || steps_page(ui.page))
         ui.last_roll = ui.page != P_SONG;
     eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */

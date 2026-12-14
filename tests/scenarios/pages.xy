@@ -158,19 +158,25 @@ tap GLO
 expect page Setup
 wait 40
 shot setup.png
-# CLOCK: internal, receive (a new project's), send; the knob stops at either end
+# CLOCK: internal, receive (a new project's), send; it stops at either end. (A row of the hidden USB and MIDI group:
+# setupfull)
+setupfull 1
+tap SEL
+row CLOCK
 expect clock 2
-turn K2 1
+turn ALGO 1
 expect clock 1
-turn K2 1
+turn ALGO 1
 expect clock 1
-turn K2 -1
-turn K2 -1
+turn ALGO -1
+turn ALGO -1
 expect clock 0
-turn K2 -1
+turn ALGO -1
 expect clock 0
-turn K2 1
+turn ALGO 1
 expect clock 2
+tap HOME
+setupfull 0
 wait 40
 tap GLO
 expect page Debug

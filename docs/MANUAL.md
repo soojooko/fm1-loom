@@ -1,6 +1,6 @@
 # LOOM-8 manual
 
-LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox: eight tracks of sound and a song to arrange them in. This is the manual for a personal fork of [LOOM-8](https://github.com/charlesvestal/fm1-loom), version 0.42. It differs a lot from the original: patterns are written on a piano roll and placed on a song as blocks, and knob moves are drawn under the notes. The original's step tricks, conductor, throws, weave, scenes and screen reader are not in it.
+LOOM-8 turns your M-VAVE FM-1 into a pocket groovebox: eight tracks of sound and a song to arrange them in. This is the manual for a personal fork of [LOOM-8](https://github.com/charlesvestal/fm1-loom), version 0.58. It differs a lot from the original: patterns are written on a piano roll and placed on a song as blocks, and knob moves are drawn under the notes. The original's step tricks, conductor, throws, weave, scenes and screen reader are not in it.
 
 Each track plays one of nine synths, a sample, a chopped-up break, a cloud of grains, a drum kit, or another synth over MIDI. Write patterns of up to 256 steps, place them on the song, and move any knob, inside a pattern or across the whole song.
 
@@ -110,10 +110,10 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | play | Press **PLAY**. Twice quickly starts from the top. |
 | pick the random player's notes | On the **ARP** pages, hold **SEL** and tap keys. See [the note pool](#the-note-pool). |
 | undo | Hold **SEL** and press **REC**. Hold **SEL** and press **PLAY** to redo. |
-| set the tempo | Hold **SEL** and turn **SELECT**, or use TEMPO in the song's or Setup's **SEL** list. |
+| set the tempo | Hold **SEL** and turn **SELECT**. Or turn **KNOB 4** on SETUP, or use TEMPO in the song's **SEL** list. |
 | save | LOOM-8 saves by itself when stopped and quiet. Press **SAVE** to save at once. |
 | keep a sound | On a sound page, hold **SAVE** and press a white key (U1 to U16). <!-- hint: hold SAVE; white 1 --> |
-| load a project | Press **GLO** until you reach SETUP, and press **SEL**. |
+| load a project | Press **GLO** until you reach [SETUP](#setup-the-projects). Turn **SELECT** to the project and press **HOME** (OPEN). |
 
 ### The buttons
 
@@ -122,7 +122,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | **PLAY** | Starts and stops, from where START says (hold **SEQ**, **KNOB 3**). A message says where it started. Twice quickly starts from the top. With **REC** on, it records. |
 | **REC** | A click turns recording on and off. Hold it for the record settings. |
 | **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob clears its recorded moves. |
-| **HOME** | On the piano roll and the song, draws and drags the selection (of [notes](#selecting-notes) or [blocks](#selecting-blocks)); a tap selects or drops it, two or three quick taps select more. Answers "no" to a question and closes a list. |
+| **HOME** | On the piano roll and the song, draws and drags the selection (of [notes](#selecting-notes) or [blocks](#selecting-blocks)); a tap selects or drops it, two or three quick taps select more. Answers "no" to a question and closes a list. On SETUP, does the action picked for the project. |
 | **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs; on the song, the white keys then [mute and solo tracks](#muting-on-the-song). |
 | **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one (**GLO**: the next [section](#glos-sections)). Every button comes back to the page you were last on (forgotten at power-off). |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
@@ -1018,7 +1018,7 @@ FX and MASTER have **tabs** under the header. Turn **ALGORITHM** to go from tab 
 **SEL** lists only what belongs to the page you are on:
 
 - FX1, FX2 and MASTER's FX tab: their effects.
-- SETUP: the projects and the FM-1's settings.
+- SETUP: the FM-1's settings.
 - The other pages have everything on their knobs, so there is no list, and **SEL** says "LIST nothing here".
 
 **Hold GLO** for a page's second knobs, as **SEQ** does on the song and the piano roll. They change after a moment, or as soon as you turn one, and letting go then stays on the page.
@@ -1033,17 +1033,31 @@ FX and MASTER have **tabs** under the header. Turn **ALGORITHM** to go from tab 
 - FILTER has DJ filters on the drums, on the synths and on the whole mix (below).
 - OUT sets the drums' level, the melodic tracks' level, the compressor and the pump. Hold **GLO** for what the pump follows, its release and accent, and the master level.
 
-On **SETUP**, use the knobs to set the lights, the MIDI clock, whether LOOM-8 sends MIDI notes, and the theme. The clock can be internal, receive or send (see MIDI, below). Sending notes is on to start with. The theme starts as b/w, and you can switch it to tape deck or blueprint. The page also shows where the tempo comes from (LOOM-8, or a MIDI clock coming in), the USB audio level, the autosave, Bluetooth audio, the Bluetooth MIDI device (see Bluetooth, below) and LOOM-8's version. The version is also the first line under the projects in the **SEL** list. Setup's **SEL** list has the tempo and the FM-1's own settings, in three groups:
+### SETUP: the projects
 
-- Bluetooth: BT MIDI, MIDI DEVICE, BT AUDIO and AUDIO DEVICE.
-- USB and MIDI: the USB audio level, CLOCK, NOTES, CC IN and CC OUT.
-- LOOM-8: LIGHTS, THEME, AUTOSAVE, MOD VIEW (see [The synth pages](#the-synth-pages)) and CPU, then ALL NOTES OFF and CONTROL.
+<img src="img/screen-setup.png" width="240" alt="SETUP: three rows, one a project, each with its tempo and song length; the picked row offers OPEN, SAVE and NEW" title="The projects">
+
+SETUP shows the three projects, one a row, with their tempo and the length of their song, or EMPTY. The open project has its number in a colored square.
+
+Turn **SELECT** to pick a project and **ALGORITHM** to pick what to do with it (with CONTROL set to X-Y, the other way round), then press **HOME**:
+
+- **OPEN** loads it.
+- **SAVE** saves the project you have open into that row. It's then the open one.
+- **NEW** wipes the row and opens a new project there, saved at once. It starts with plain sounds: T1 the kit, and T2 to T8 each engine's starting sound. The FM-1's settings stay as they are.
+
+LOOM-8 asks before anything that loses work: OPEN with unsaved changes, SAVE over another project, and NEW on a row that holds one. **SEL** means yes and **HOME** means no.
+
+**KNOB 3** (STOP) sends all notes off: every voice and held note goes quiet, and the transport carries on. **KNOB 4** (BPM) sets the tempo, a whole BPM a click. **KNOB 1** and **KNOB 2** do nothing.
+
+The FM-1's settings are in the **SEL** list. It has LIGHTS (what the key lights show), THEME (b/w to start with, or tape deck or blueprint), AUTOSAVE, MOD VIEW (see [The synth pages](#the-synth-pages)), CPU and CORES, then ALL NOTES OFF and CONTROL. The version is the first line.
+
+**This build leaves the Bluetooth and the USB and MIDI rows off that list**: BT MIDI, MIDI DEVICE, BT AUDIO, AUDIO DEVICE, the USB audio level, CLOCK, NOTES, CC IN and CC OUT. Nothing is switched off: each setting stays as it was last set. Where this manual mentions one of those rows, it describes the full list. How to put them back is in `docs/MENUS-REMOVED.md`.
 
 CONTROL is the last row. It is "Y-X" to start with: **SELECT** goes up and down (tracks, rows) and **ALGORITHM** goes along (bars, steps). Set it to "X-Y" and the two knobs swap jobs everywhere, including with a page button held (**SEQ** + **SELECT** then moves a bar, **SEQ** + **ALGORITHM** a row), the tempo on **HOME** + **ALGORITHM**, and the **SEL** lists (**ALGORITHM** moves between rows, **SELECT** changes the value). The rest of this manual describes Y-X. Since the swap applies at once, turn the other knob to set it back. Like the other settings here, it belongs to the FM-1.
 
 Use CPU to set the FM-1's processor speed. It comes set to 360 MHz, and 396 MHz gives about 10 % more room for voices and effects. The new speed starts the next time you turn the FM-1 on, and "(restart)" shows until then. 396 MHz is the top speed the chip's maker gives, but they don't use it for mass production, so it's off to start with. It uses a little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360 instead.
 
-All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. The projects are in Setup's **SEL** list. The count-in is COUNT-IN, on **KNOB 2** while you hold **REC**.
+All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. The count-in is COUNT-IN, on **KNOB 2** while you hold **REC**.
 
 The **LFO** section holds the shared LFO. The project has one, and it moves the tracks you choose. Use it to open the filters of a few tracks together in one sweep, or to make a one-bar loop breathe across a 16-bar section.
 
@@ -1076,7 +1090,9 @@ This pump works on the whole mix. A track's own pump LFO (above) still ducks jus
 
 ### Bluetooth
 
-LOOM-8 can play through Bluetooth headphones or a Bluetooth speaker, and it can connect to a Bluetooth MIDI keyboard or controller. You set both up on Setup, which also shows what each one is doing. Next to **BT audio** it shows off, the name of the device playing, or what it's doing, and next to **BT MIDI** it shows off, on, or the name of the MIDI device connected. When you press **SEL** on Setup, the list opens on BT MIDI. Its Bluetooth rows come in two pairs:
+*This build leaves the Bluetooth rows off Setup's list, and SETUP no longer shows their state (see `docs/MENUS-REMOVED.md`). Bluetooth MIDI stays on or off as you last set it.*
+
+LOOM-8 can play through Bluetooth headphones or a Bluetooth speaker, and it can connect to a Bluetooth MIDI keyboard or controller. You set both up in Setup's **SEL** list. Its Bluetooth rows come in two pairs:
 
 - **BT MIDI** turns Bluetooth MIDI on or off. To switch it, turn **ALGORITHM** or press **SEL**. When it's off, the FM-1 stops showing up as a Bluetooth MIDI device and lets go of any computer, phone or MIDI device connected. Bluetooth audio keeps working. BT MIDI is on to start with.
 - **MIDI DEVICE** shows the MIDI device connected, "choose", or "BT MIDI off". Press **SEL** to choose one. If BT
@@ -1105,7 +1121,7 @@ and what LOOM-8 sends goes out on both.
 
 While LOOM-8 runs, the FM-1 shows up as a Bluetooth MIDI device, unless BT MIDI is off. Its name is "FM-1" and four letters and digits of its own ("FM-1 5132"). The name stays the same every time, so you can tell two FM-1s apart. On a Mac, open Audio MIDI Setup, choose Window > Show MIDI Studio, click the Bluetooth button, and click Connect next to your FM-1. On an iPhone or iPad, connect from the app you play with. Most apps have a Bluetooth MIDI button in their MIDI settings. Bluetooth bunches messages together, so LOOM-8 plays a clock that comes over Bluetooth by the times the sender stamped on it. The tempo is as steady as over USB, but about 75 ms late. To line LOOM-8 up with your DAW, set the DAW's clock delay (or MIDI sync offset) to send the clock about 75 ms early. Notes and CCs play as they arrive.
 
-Use Setup's **CLOCK** knob to decide who keeps time:
+Use CLOCK, in Setup's **SEL** list, to decide who keeps time:
 
 - **receive** is the setting to start with. LOOM-8 follows a MIDI clock coming in, with its Start, Continue and
   Stop, and sends no clock. With no clock coming in, it plays at its own tempo. Half a second after a clock stops,
@@ -1188,9 +1204,9 @@ came in over MIDI isn't sent back.
 
 When you turn the FM-1 on, LOOM-8 opens the project you saved or loaded last. It saves by itself three seconds after your last change, once it is stopped and silent, because writing to the flash would cut the sound. Until then the header shows a small gray square and **SAVE** lights. Press **SAVE** to save at once.
 
-To save to another slot, hold **SAVE** and press white key 1 to 3, or choose SAVE TO on Setup's **SEL** list (**GLO**). If the slot holds another project, LOOM-8 asks first. NEW PROJECT starts in the first empty slot. To save only when you press **SAVE**, set AUTOSAVE to off on Setup's **SEL** list.
+To save to another slot, hold **SAVE** and press white key 1 to 3, or use SAVE on [SETUP](#setup-the-projects). If the slot holds another project, LOOM-8 asks first. To save only when you press **SAVE**, set AUTOSAVE to off on Setup's **SEL** list.
 
-A new project starts with a band chosen at random from the factory presets: T1 the kit, and T2 to T8 a bass, synths, a pad, a lead, keys and the like. Projects have no names; Setup's **SEL** list shows PROJ 1 to PROJ 3 with their tempo, and marks the empty slots and the open one.
+A new project (NEW on SETUP) starts with plain sounds: T1 the kit, and T2 to T8 each engine's starting sound. Projects have no names; SETUP shows the three of them with their tempo and song length, and which is open.
 
 **This fork loads only its own projects.** A project saved by the original LOOM-8, or by an earlier version of this fork with a different format, says OLD FORMAT and opens as a new one. User presets and user kits carry over.
 
@@ -1253,7 +1269,7 @@ These pages are the original's and have not been tested with this fork. From a t
 | | MASTER: FILTER | drums | melodic | mix | res | |
 | | MASTER: OUT | drums | melodic | comp | pump | hold GLO: pump source, release, accent, level |
 | GLO again | LFO | shape | rate | amount | dest | black: the tracks it moves; white 1-11: a kit's sound, 12 all |
-| GLO again | Setup | lights | clock | notes | theme | SEL: the projects, tempo, Bluetooth, USB, CC, autosave, MOD VIEW, CPU |
+| GLO again | Setup | | | STOP: notes off | BPM | SELECT: the project; ALGORITHM: OPEN, SAVE, NEW; HOME: do it; SEL: the settings |
 
 ## Questions
 
@@ -1283,7 +1299,7 @@ Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. T1 to T8 start 
 
 ### Where is the tempo?
 
-Hold **SEL** and turn **SELECT** on any page, or use TEMPO in the song's or Setup's **SEL** list.
+Hold **SEL** and turn **SELECT** on any page, or turn **KNOB 4** on SETUP, or use TEMPO in the song's **SEL** list.
 
 ### Can I export a song as audio?
 

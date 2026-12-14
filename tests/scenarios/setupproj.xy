@@ -1,0 +1,194 @@
+# SETUP is the projects (the user, 2026-12-15): three rows, each with OPEN / SAVE / NEW. SELECT's knob (ALGO in
+# scripts: SELECT) picks the row, ALGORITHM's the action, HOME does it; what loses work is asked in the row (SEL yes,
+# HOME no). KNOB 3 all notes off, KNOB 4 the tempo, KNOBs 1-2 empty; GLO held changes nothing
+wait 300
+bpm 122
+wait 50
+block 1 1 1 1
+projsave 1
+expect slot 1 1220 1
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+expect page Setup
+wait 100
+shot setup_1.png
+# the list has no project rows and no TEMPO any more, LIGHTS and THEME still
+tap SEL
+expect listopen 1
+row LIGHTS
+row THEME
+row CONTROL
+expect listrows 9
+tap HOME
+expect listopen 0
+
+# the open row, OPEN: nothing to do
+tap HOME
+expect ask 0
+expect projslot 1
+# SAVE to an empty row: at once, and it is the open one now
+turn SELECT 1
+turn ALGO 1
+wait 50
+shot setup_save_empty.png
+tap HOME
+wait 300
+expect ask 0
+expect projslot 2
+expect slot 2 1220 1
+# SAVE over another project: asked; HOME says no
+turn SELECT -1
+tap HOME
+wait 50
+expect ask 1
+shot setup_ask_replace.png
+tap HOME
+expect ask 0
+expect projslot 2
+# KNOB 4: the tempo, a BPM a click (the open project's row shows it at once)
+turn K4 3
+wait 50
+expect tempo 125
+turn K4 -1
+wait 50
+expect tempo 124
+# SAVE over it, yes
+tap HOME
+wait 50
+expect ask 1
+tap SEL
+wait 300
+expect ask 0
+expect projslot 1
+expect slot 1 1240 1
+
+# OPEN another project, nothing unsaved: at once (row 2 still at 122)
+turn SELECT 1
+turn ALGO -1
+tap HOME
+wait 200
+expect ask 0
+expect projslot 2
+expect tempo 122
+# OPEN with unsaved changes: asked
+turn K4 -2
+wait 50
+expect tempo 120
+expect dirty 1
+turn SELECT -1
+tap HOME
+wait 50
+expect ask 1
+shot setup_ask_lose.png
+tap HOME
+expect ask 0
+expect tempo 120
+tap HOME
+tap SEL
+wait 200
+expect projslot 1
+expect tempo 124
+
+# OPEN an empty row does nothing
+turn SELECT 5
+tap HOME
+expect ask 0
+expect projslot 1
+shot setup_empty_open.png
+# NEW on an empty row, nothing unsaved: at once, the plain project saved there
+turn ALGO 2
+tap HOME
+wait 300
+expect ask 0
+expect projslot 3
+expect tempo 120
+expect dirty 0
+expect slot 3 1200 0
+# NEW on a used row: asked; yes wipes it and saves
+turn SELECT -2
+wait 50
+tap HOME
+wait 50
+expect ask 1
+shot setup_ask_wipe.png
+tap HOME
+expect ask 0
+expect slot 1 1240 1
+tap HOME
+tap SEL
+wait 300
+expect projslot 1
+expect tempo 120
+expect dirty 0
+expect slot 1 1200 0
+# saved at once: a restart opens it
+reboot
+wait 400
+expect projslot 1
+expect tempo 120
+
+# the knobs: 1 and 2 nothing, 3 all notes off
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+expect page Setup
+turn K1 3
+turn K2 3
+wait 50
+expect dirty 0
+listen
+key w3 down
+wait 40
+turn K3 1
+wait 60
+said ALL NOTES OFF
+key w3 up
+# GLO held: the page stays the projects, and none is touched
+press GLO
+wait 500
+shot setup_held.png
+turn SELECT 1
+turn ALGO 2
+release GLO
+expect page Setup
+wait 50
+shot setup_after_held.png
+# leaving the page and coming back: the open project's row, OPEN
+turn SELECT 2
+turn ALGO 2
+tap EDIT
+tap GLO
+expect page Setup
+wait 50
+shot setup_back.png
+tap HOME
+expect ask 0
+expect projslot 1
+# the square moves with the open project at once, the two rows alike (seen on the FM-1, 0.57: it stayed until
+# the row was changed)
+projsave 2
+projsave 1
+wait 100
+expect projslot 1
+turn SELECT -2
+turn ALGO -2
+turn SELECT 1
+wait 100
+expect openmark 1
+tap HOME
+wait 100
+expect projslot 2
+expect openmark 2
+turn SELECT -1
+wait 100
+expect openmark 2
+tap HOME
+wait 100
+expect projslot 1
+expect openmark 1
+shot setup_opened.png

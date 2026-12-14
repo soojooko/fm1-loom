@@ -20,7 +20,7 @@ HOST, DIR = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]
 START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "track 3", "expect trk 3", "param 3 0 7",
          "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO"] + ["tap GLO"] * 4 + [
-         "expect page Setup", "spin K3 1"]
+         "expect page Setup"]
 PAGE = ["tap SEQ", "tap EDIT", "tap EDIT", "expect page Slices"]   # (a button again: its next page)
 COND = []                                  # (the conductor is gone)
 
@@ -86,8 +86,8 @@ EV = {
     "undo of an engine": ["param 3 0 2", "wait 20", "press HOME", "tap REC", "release HOME"],
     "list": ["tap SEL"], "list, ADD POINT": ["tap SEL", "tap SEL"], "a third key in a list": ["tap SEL", "tapkey w6"],
     "ALL NOTES OFF": ["tap GLO", "expect page Setup", "tap SEL", "row ALL NOTES OFF", "tap SEL"],
-    "question": ["tap GLO", "tap SEL", "row NEW PROJECT", "tap SEL"],
-    "question, yes": ["tap GLO", "tap SEL", "row NEW PROJECT", "tap SEL", "tap SEL"],
+    "question": ["tap GLO", "turn ALGO 2", "tap HOME"],        # (SETUP: NEW on the open project, asked)
+    "question, yes": ["tap GLO", "turn ALGO 2", "tap HOME", "tap SEL"],
     "SAVE": ["tap SAVE"], "play": ["tap PLAY"], "play and stop": ["tap PLAY", "wait 300", "tap PLAY"],
     "MIDI start": ["midi FA 00 00", "clock 12", "expect playing 1"], "MIDI start and stop": ["midi FA 00 00", "clock 12", "expect playing 1", "midi FC 00 00"],
     "player arp": ["knob 3 player 1"], "player strum": ["knob 3 player 2"], "player hold": ["knob 3 player 3"],

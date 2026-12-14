@@ -312,3 +312,19 @@ wait 150
 expect sel 5
 shot slices.png
 key w2 up
+# ---- SETUP, the projects: two saved, the third empty (at the end: it saves over the slots)
+wait 1500
+bpm 98.5
+wait 100
+block 1 1 1 1
+projsave 2
+bpm 122
+wait 100
+projsave 1
+tap GLO
+tap GLO
+tap GLO
+expect page Setup
+turn SELECT 1
+wait 2500
+shot setup.png

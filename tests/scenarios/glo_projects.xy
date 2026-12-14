@@ -1,5 +1,5 @@
-# GLO's projects (docs/superpowers/specs/2026-11-22-glo-projects-design.md): each slot's tempo and song bars, read
-# from its saved settings (the bars written by every save into rsv[8])
+# SETUP's projects: each slot's tempo and song bars, read from its saved settings (the bars written by every save into
+# rsv[8]). The screen itself: setupproj.xy
 wait 300
 bpm 122
 wait 50
@@ -13,49 +13,17 @@ wait 50
 projsave 2
 expect slot 2 985 2
 expect projslot 2
-# Setup's list: the projects first, the open one marked (GLO's sections: Mix on to Setup)
 tap GLO
 tap GLO
 tap GLO
 tap GLO
 tap GLO
 expect page Setup
-tap SEL
-expect listopen 1
-rowval PROJ 1 = 122 bpm, 1 bar
-rowval PROJ 2 (OPEN) = 98.5 bpm, 2 bars
-rowval PROJ 3 = empty
+wait 100
 shot glo_projects.png
-# a saved slot, nothing unsaved: loaded at once
-row PROJ 1
-tap SEL
+# row 1, OPEN
+turn SELECT -1
+tap HOME
 wait 200
-expect ask 0
 expect projslot 1
 expect tempo 122
-# unsaved changes
-tap HOME
-tap EDIT
-bpm 100
-wait 50
-expect dirty 1
-tap GLO
-tap SEL
-row PROJ 2
-tap SEL
-wait 50
-expect ask 1
-shot glo_projects_ask.png
-tap SEL
-wait 200
-expect projslot 2
-# an empty slot: a new project there, asked first
-tap SEL
-row PROJ 3
-tap SEL
-wait 50
-expect ask 1
-tap SEL
-wait 200
-expect projslot 3
-expect dirty 1

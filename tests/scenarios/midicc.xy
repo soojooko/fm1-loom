@@ -1,4 +1,5 @@
 # C3 (docs/superpowers/specs/2026-10-21-midi-cc-map-design.md): fixed channels, the CC map in and out
+setupfull 1                 # (Setup's Bluetooth and USB / MIDI rows: left off the FM-1's list)
 wait 300
 # fixed channels: channel 3 is T3 whichever track is selected (T2 here); MIDI OUT on by default
 projnew

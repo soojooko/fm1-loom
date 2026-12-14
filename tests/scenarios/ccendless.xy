@@ -1,5 +1,6 @@
 # CC IN endless (Setup's SEL list, the FM-1's setting): a mapped CC's value is a turn, in the knob's own steps.
 # 65 / 63 (about 64) and 1 / 127 (signed) are +1 / -1; 64 turns nothing. Absolute (the default) sets the value
+setupfull 1                 # (Setup's Bluetooth and USB / MIDI rows: left off the FM-1's list)
 wait 300
 projnew
 tap GLO

@@ -2,12 +2,14 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-15, 0.55 packaged; read this first, it overrides older notes below)
+## Where things stand (2026-12-14, 0.58 flashed, committed and pushed; read this first, it overrides older notes below)
 
-- **Version 0.55 (FX's SEND tabs and the held-GLO knobs) is built and packaged; not yet flashed** (identity FM-1_10005500, build id 24D1F9C0; installer `app/build/site`, way back `app/build/site-0.54`; older ones kept down to `site-0.34`). **Next version: 0.56** (copy `app/build/site` to `app/build/site-0.55` first). 0.53 and 0.54 were flashed; the user: "working well".
-- **Waiting:** the user to flash 0.55 and say how it is. The ARP work stays pinned (2026-12-13): do not start on the open items.
-- **Git: 0.53 to 0.55 are on branch `glo-sections` (off `lanes-select`), NOT committed** (committing was offered, not answered; `app/build/before-0.54.patch` is 0.53's state and `before-0.55.patch` 0.54's, against `lanes-select`, to commit them apart if wanted). 0.52 is committed on `lanes-select` and pushed; 0.35 to 0.49 are on `mod-row`, 0.50 and 0.51 on `mix-page`, also pushed. Nothing is merged into `main`. Commits and pushes need the user's say-so.
-- Sizes on 0.55: image 560,592 of 597,948 B (37,356 B free); RAM free 22,784 B of which 1,656 must stay. All tests pass (170 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.58 is flashed** (identity FM-1_10005800; installer `app/build/site`, way back `app/build/site-0.57`; older ones kept down to `site-0.34`). The user: "all working nicely. awesome", and asked to wrap up. **Next version: 0.59** (copy `app/build/site` to `app/build/site-0.58` first).
+  - 0.58 fixed 0.57's open-project square not moving on OPEN: `proj_slot` was OR-ed into bits `0x5E700` already sets in `draw_setup`'s redraw hash. `expect openmark N` (host) reads the square off the screen (`setupproj.xy`). A test that only reads state cannot catch a redraw that never happens.
+  - 0.58 also took the settings summary off GLO held on SETUP (the user: distracting; SEL has it all).
+- **Waiting:** nothing asked for. The ARP work stays pinned (2026-12-13): do not start on the open items.
+- **Git: 0.53 to 0.58 are committed on branch `glo-sections` (off `lanes-select`) and pushed to `origin`** (the user asked, 2026-12-14): one commit for 0.53 to 0.55 (GLO), one for 0.56 to 0.58 (the projects). Start new work from this branch. 0.52 is on `lanes-select`; 0.35 to 0.49 on `mod-row`, 0.50 and 0.51 on `mix-page`, all pushed. Nothing is merged into `main`. Further commits and pushes need the user's say-so.
+- Sizes on 0.58: image 560,648 of 597,948 B (37,300 B free); RAM free 22,888 B of which 1,656 must stay. All tests pass (171 ok, 3 skipped: no node / emcc), update-path tests on the package too.
 - **Read a whole test run's failures** (grep FAIL, no `head`): a cut-off list hid two failures while 0.50 was packaged. When replacing a span of a long doc by script, check `git diff --numstat` after (0.50's script took the manual's master / LFO / Setup text with it; restored in 0.51, so `site-0.50`'s manual lacks it). Do not rebuild the simulator while a full test run is going (it uses the same binary).
 - `git status` run inside WSL shows `base` as changed (CRLF, the files are untouched): use Windows git (Git Bash).
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
@@ -20,6 +22,21 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.57: SETUP is the projects (the user, 2026-12-15)
+
+(0.58 took the GLO-held settings view off SETUP: see "Where things stand".)
+
+- **The user's spec:** the main area loads / saves projects (the settings summary gone, or on GLO held): three rows, ALGO (their Y) picks the row, at its right end OPEN / SAVE / NEW picked with SELECT (X), HOME does it; each row what SEL showed (open one marked, BPM, song bars, none when empty); the four knobs gone; KNOB 3 STOP (all notes off), KNOB 4 BPM. From mock-ups (`app/build/mock_setup/`) they chose **B: all three actions shown**.
+- **Claude's choices (told with the mock-ups or after; the questions on the first three were not answered):** asks before what loses work (OPEN with unsaved changes, SAVE over another, NEW on a used row), in the row itself, SEL yes / HOME no; NEW = `project_defaults` (plain sounds, **no random band**), saved at once and open; CLOCK and NOTES left off (they are in the hidden USB group: `docs/MENUS-REMOVED.md`); the project rows and TEMPO gone from SEL; an empty row's OPEN is greyed; BPM a whole BPM a click ("122", "98.5"); STOP leaves the transport running; the pick goes back to the open row, OPEN, on leaving the page; SAVE (the button) with no slot: project 1, asked.
+- **How:** `ui.slot_row / slot_act / slot_q`, `SA_* / SQ_*`, `slot_row / setup_asking / setup_slot / draw_setup`, `setup_peek` (`glo_down`), `bpm_text` (`app/pages.c`); `setup_act / setup_ask / new_proj`, `setup_knob`, A_LIGHTS / A_CLOCK / A_NOTES (`app/ui.c`; LIGHTS, THEME, CLOCK, NOTES are list rows of their own, no longer knob rows); A_PROJ*, A_SAVE_TO, A_NEW_PROJ, `pick_save` gone. In scripts `turn SELECT` picks the row, `turn ALGO` the action; `projnew` still makes the old random project in the first free slot. Test `setupproj.xy`; manual shot `screen-setup.png`. No format change.
+
+## 0.56: Setup's Bluetooth and USB / MIDI rows left off (the user, 2026-12-15)
+
+- **The user's request:** they will not use them (but may one day): take them off SETUP's SEL list, "keep them documented so we can add them back".
+- **To put them back:** `#define SETUP_BT_USB 1` in `app/pages.c`. The rows and what they do: `docs/MENUS-REMOVED.md` (add to that file whenever rows are hidden this way).
+- Hidden only: nothing is switched off, the code and the manual's text stay. The simulator's `setupfull 1` shows them, so their tests still run (`expect listrows` counts an open list's rows).
+- Told the user: BT MIDI stays as last set (on for a new FM-1), so turn it off before flashing 0.56 if not wanted.
 
 ## 0.55: FX's SEND tabs and the held-GLO knobs (the user, 2026-12-15)
 

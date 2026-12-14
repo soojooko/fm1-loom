@@ -113,9 +113,8 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap SEL
-row PROJ 1
-tap SEL
+turn SELECT -1
+tap HOME
 wait 200
 expect projslot 1
 expect par2.ctype 16
