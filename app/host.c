@@ -551,7 +551,15 @@ int app_expect(const char *what, int *got)
         *got = 0;
         for (int i = 0; i < 16; i++)
             *got |= (int)(m >> WHITE_K[i] & 1u) << i;
-    } else if (!strcmp(what, "solo"))               /* Mix: the tracks soloed (bit t-1) */
+    } else if (!strcmp(what, "bfull") || !strcmp(what, "bmid") || !strcmp(what, "bdim")) {   /* the black keys'
+                                                     * lights (bit n: black key n+1) */
+        const uint32_t m = what[1] == 'f' ? lit_full : what[1] == 'm' ? lit_mid : lit_dim;
+        *got = 0;
+        for (int i = 0; i < 11; i++)
+            *got |= (int)(m >> BLACK_K[i] & 1u) << i;
+    } else if (!strncmp(what, "ksolo", 5) && isnum(what + 5))   /* ksoloT: kit T's sounds soloed (bit k-1) */
+        *got = ui.ksolo[(atoi(what + 5) - 1) & 7];
+    else if (!strcmp(what, "solo"))                 /* Mix: the tracks soloed (bit t-1) */
         *got = ui.solo;
     else if (!strncmp(what, "mixk", 4) && isnum(what + 4))   /* mixkT: kit T's keys muted at the mixer (bit k-1) */
         *got = mix_keys((atoi(what + 4) - 1) & 7);

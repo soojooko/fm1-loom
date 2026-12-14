@@ -2,12 +2,13 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-14, after 0.49; read this first, it overrides older notes below)
+## Where things stand (2026-12-14, 0.51 packaged; read this first, it overrides older notes below)
 
-- **Version 0.49 is flashed; the user: "its working well"** (identity FM-1_10004900; installer `app/build/site`, way back `app/build/site-0.48`; 0.48 went in with 0.49; older ones kept down to `site-0.34`). **Next version: 0.50** (copy `app/build/site` to `app/build/site-0.49` first).
-- **Waiting:** nothing. The ARP work stays pinned (2026-12-13): do not start on the open items. A Mix page overhaul is to come (the user, not specified yet).
-- **Git: 0.35 to 0.49 are committed on `mod-row` and pushed to `origin`** (0.48 and 0.49 in one commit, 2026-12-14), not merged into `main`: start new work from this branch. Further commits and pushes still need the user's say-so.
-- Sizes on 0.49: image 559,044 of 597,948 B (38,904 B free); RAM free 22,672 B of which 1,656 must stay. All tests passed (165 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.51 (the Mix page redesign, with the first tweaks) is packaged; the user: "thats good", wrap it up** (identity FM-1_10005100; installer `app/build/site`, way back `app/build/site-0.50`, or `site-0.49`, the last the user said works well; older ones kept down to `site-0.34`). The user saw 0.50's page and said "thats good". **Next version: 0.52** (copy `app/build/site` to `app/build/site-0.51` first).
+- **Waiting:** nothing; the user will start a new session once they know what comes next. The ARP work stays pinned (2026-12-13): do not start on the open items.
+- **Git: 0.35 to 0.49 are committed on `mod-row`, 0.50 and 0.51 on `mix-page` (off `mod-row`), both pushed to `origin`** (2026-12-14), neither merged into `main`: start new work from `mix-page`. Further commits and pushes need the user's say-so.
+- Sizes on 0.51: image 558,780 of 597,948 B (39,168 B free); RAM free 22,736 B of which 1,656 must stay. All tests pass (166 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Read a whole test run's failures** (grep FAIL, no `head`): a cut-off list hid two failures while 0.50 was packaged. When replacing a span of a long doc by script, check `git diff --numstat` after (0.50's script took the manual's master / LFO / Setup text with it; restored in 0.51, so `site-0.50`'s manual lacks it).
 - `git status` run inside WSL shows `base` as changed (CRLF, the files are untouched): use Windows git (Git Bash).
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
 - **Open items (none asked for yet; do not start or guess which comes first):**
@@ -19,6 +20,17 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.50: the Mix page redesigned (the user, 2026-12-14)
+
+- **The user's spec:** horizontal, like the Song page, same track numbers, T1-T8 shown, FX I / FX II scrolled to; ALGO picks the track, SELECT is the level (as they use them, CONTROL X-Y: in the code SELECT's role picks the track, ALGORITHM's sets the level); dark grey bars with 0 / -12 / -24 lines and **no labels**; the fader a plain white rectangle. From mock-ups they chose **B** (the meter fills the bar), then: the level as a number after the bar (up to 30 % of the width allowed), keys aligned with the Song page but **no SEQ needed**, and on a drum track the black keys mute / solo its sounds, the solo within the kit.
+- **Claude's choices (told to the user):** all **11** black keys (the user said "the first 8"; a kit has 11 sounds); wet only kept as SEL + white key; black keys do nothing on a synth or FX track; **no key plays on Mix**; KNOB 4 empty; SEQ + the level knob makes the level's lane (KNOB 4 did); no peak-hold tick and no "SOLO" word any more; a drum sound's mute / solo shows on the key lights and as a message only.
+- **How:** `draw_mix`, `mix_x` (`app/pages.c`); `mix_key`, `KM_KSOLO`, `ui.ksolo / ksolo_lat`, `mix_send`, `leds` (`app/ui.c`). Host: `expect ksoloT / bfull / bmid / bdim`. Test `mixkeys.xy`. No format change (a kit solo is not saved).
+
+## 0.51: the Mix page's first tweaks (the user, 2026-12-14)
+
+- **Asked:** no wrap between T1 and FX II, a hard stop at both ends; darker muted tracks, the fader too.
+- **Done:** `track_step` clamps on Mix (PRESETS too); a muted bar is `grey_at(K_TEXT, 8)`, its fader `grey_at(K_TEXT, 24)` (neutral greys: a plain mix of black and the panel colour came out green). Tests `mixkeys.xy`, `algo.xy`.
 
 ## 0.49: mix keys and grey muted rows on the Song page (the user, 2026-12-13/14)
 

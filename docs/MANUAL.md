@@ -105,8 +105,8 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | edit a drum sound | On a kit, press **EDIT** and press the sound's black key. <!-- hint: press EDIT; black 1 --> |
 | change the filter type | Press **ENV** to the Filter page and turn **PRESETS**. |
 | put an effect on a track | Press **FX** and turn **PRESETS**. Press **FX** again for Insert 2. |
-| mute a track | On the song, hold **SEQ** and tap its white key (1 to 8). Or on Mix, tap its black key. <!-- hint: press GLO; black 1 --> |
-| solo a track | On Mix, hold its black key. <!-- hint: press GLO; black 1 --> |
+| mute a track | On Mix, tap its white key (1 to 8). On the song, hold **SEQ** and tap it. <!-- hint: press GLO; white 1 --> |
+| solo a track | On Mix, hold its white key. <!-- hint: press GLO; white 1 --> |
 | play | Press **PLAY**. Twice quickly starts from the top. |
 | pick the random player's notes | On the **ARP** pages, hold **SEL** and tap keys. See [the note pool](#the-note-pool). |
 | undo | Hold **SEL** and press **REC**. Hold **SEL** and press **PLAY** to redo. |
@@ -157,7 +157,7 @@ Turn **SELECT** to choose a track (on the piano roll, hold **SEQ** and turn it).
 
 ### The lights
 
-**PLAY** is green while it plays and red while you record. **REC** lights while recording is on. **SAVE** lights when there is something to save, and the current page's button is lit. On the piano roll the keys of the notes under the playhead light. On Mix, a track's black key is lit while it is heard, dim while wet only, and dark when muted. With **SEQ** held on the song, the first eight white keys show the mutes ([Muting on the song](#muting-on-the-song)). LIGHTS on Setup chooses what lights up.
+**PLAY** is green while it plays and red while you record. **REC** lights while recording is on. **SAVE** lights when there is something to save, and the current page's button is lit. On the piano roll the keys of the notes under the playhead light. On Mix, the first eight white keys show T1 to T8: lit for the selected track, half lit while heard, dim when muted. With a drum track selected, the black keys show its sounds the same way. With **SEQ** held on the song, the first eight white keys show the mutes ([Muting on the song](#muting-on-the-song)). LIGHTS on Setup chooses what lights up.
 
 ## The song
 
@@ -948,7 +948,7 @@ FX I and FX II are the two send effects, and every track shares them. Set how mu
 
 <img src="img/screen-fx1.png" width="240" alt="GLO&#x27;s FX I page: the delay with time, repeats, tone and return" title="FX I"> <img src="img/screen-fx2-hall.png" width="240" alt="GLO&#x27;s FX II page: the reverb, hall, with size, decay, tone and return" title="FX II, the reverb">
 
-The **SEL** list has the effects and the effect's extras, then the send's own **HIGH-PASS** and **LOW-PASS**. On FX I it also has **SEND TO FX II**, which feeds FX I into FX II. A new project starts with a delay on FX I and lush S on FX II, and their high-passes keep the lows dry, so the echoes start at about 130 Hz and the reverb at about 230 Hz. You can also reach them from Mix: turn **SELECT** to FX I or FX II, or press black key 9 or 10. **EDIT** then has the same knobs, and its page 2 has the high-pass, low-pass and feed.
+The **SEL** list has the effects and the effect's extras, then the send's own **HIGH-PASS** and **LOW-PASS**. On FX I it also has **SEND TO FX II**, which feeds FX I into FX II. A new project starts with a delay on FX I and lush S on FX II, and their high-passes keep the lows dry, so the echoes start at about 130 Hz and the reverb at about 230 Hz. You can also reach them from Mix: turn **SELECT** to FX I or FX II. **EDIT** then has the same knobs, and its page 2 has the high-pass, low-pass and feed.
 
 ### Master FX
 
@@ -985,14 +985,20 @@ The arp plays a pattern's note for as long as it lasts, together with any keys y
 
 ## Mix and master
 
-Press **GLO** for the Mix page, with a meter for each track. (If **GLO** opens another of its pages, press it again until you reach Mix.) Each black key belongs to its track, and its mutes are the mixer's: they turn off the track's sound, not its notes. The track keeps playing underneath, so whatever is already in FX I and FX II rings out, and a mute stays as it is whatever the song does. The project saves these mutes.
+Press **GLO** for the Mix page. (If **GLO** opens another of its pages, press it again until you reach Mix.) Each track has a row: its number, a bar, and its level in dB. The bar fills with the track's colour as it sounds, the white block on it is the level, and the three faint lines are 0, -12 and -24 dB. T1 to T8 are on screen, and FX I and FX II (F1 and F2) scroll into view under them. The selection stops at T1 and at F2.
 
-- Tap a black key to mute the track's sound. Its own sound and its sends to FX I and FX II fade out over a few milliseconds. Tap it again to bring it back. A crossed speaker replaces the track's number, and its fader dims.
-- Hold **SEL** and tap a black key to make the track **wet only**. Its own sound goes off, but its sends stay on, so you hear only its reverb and echoes. A "W" replaces its number. To bring the track back, do the same again, or just tap the key.
-- To mute a kit's sounds one by one at the mixer, hold the kit track's black key and press white keys 1 to 11. A lit white key means that sound is heard.
-- Hold a black key to solo its track until you let go. Every other track is muted at the mixer. Hold several keys to solo those tracks together. Each key you let go leaves the solo, and when you let go of the last one, the tracks come back as they were. A soloed track is heard even if you had muted it. To keep a solo after you let go, tap the black key twice. The track then stays soloed on every page, and **SOLO** shows to the right of the meters. It stays until you tap a track's black key on Mix again or mute another track there.
+**SELECT** chooses the track and **ALGORITHM** sets its level. (With CONTROL set to X-Y they swap, as everywhere.) On FX I and FX II the level is how loud the effect comes back. Turn **KNOB 1** and **KNOB 2** to set the sends to FX I and FX II, and **KNOB 3** to set the pan. **KNOB 4** does nothing here. On a drum track, you set the sends for each key on the Sends page of **FX**. To make a [lane](#mod) for the level, hold **SEQ** and turn **ALGORITHM**.
 
-A black key is lit when its track is heard, dim when it is wet only, and off when it is muted at the mixer or left out of a solo. FX I and FX II's black keys only select them, and they have no mute. Turn **KNOB 1** and **KNOB 2** to set the sends to FX I and FX II, **KNOB 3** to set the pan and **KNOB 4** to set the level. On a drum track, you set the sends for each key on the Sends page of **FX**.
+The keys play nothing on Mix. They work the mixer's mutes, which turn off a track's sound, not its notes. The track keeps playing underneath, so whatever is already in FX I and FX II rings out, and a mute stays as it is whatever the song does. The project saves these mutes.
+
+The first eight white keys are tracks T1 to T8. Pressing one also selects its track.
+
+- **Tap** a key to mute the track. Its own sound and its sends fade out over a few milliseconds. Tap it again to bring it back. A muted track's row turns grey.
+- **Hold** a key to solo that track until you let go. Hold several to hear several. When you let go of the last one, the tracks come back as they were. A soloed track is heard even if you had muted it.
+- **Tap twice quickly** to solo a track so that it stays, on every page. One more tap on any track's key ends the solo.
+- Hold **SEL** and tap a key to make the track **wet only**. Its own sound goes off, but its sends stay on, so you hear only its reverb and echoes. A "W" shows at the end of its bar. To bring the track back, do the same again, or just tap the key.
+
+With a drum track selected, the eleven black keys are its sounds. Tap, hold and double tap work as they do for tracks, but a solo stays inside that kit: the other sounds of the kit go quiet, and the other tracks play on. A lit key is a sound you hear, the brightest is the last one you pressed, and a dim key is muted or left out of a solo.
 
 Press **GLO** again for more pages:
 
@@ -1041,7 +1047,7 @@ A kit's sends go through its own filter too, just as its sound does. That's the 
 
 This pump works on the whole mix. A track's own pump LFO (above) still ducks just that track. Use the track's pump LFO for a bass that gets out of the kick's way while the rest plays on.
 
-<img src="img/screen-mix.png" width="240" alt="Mix: a meter for each track while playing; knobs fx I, fx II, pan and level" title="The mixer"> <img src="img/screen-sends.png" width="240" alt="FX&#x27;s Sends page: the track&#x27;s sends to FX I (delay) and FX II (reverb lush), its pan and level" title="The sends"> <img src="img/screen-master.png" width="240" alt="Master EQ: low, mid and high, flat at 64" title="Master EQ"> <img src="img/screen-master-filter.png" width="240" alt="Master filter: three curves, the drums' a resonant low-pass at 5.8 kHz, the melodic group's and the mix's high-passes at 73 Hz; knobs drums LP 5.8 kHz, mel HP 73 Hz, mix HP 73 Hz, res 90" title="Master filter"> <img src="img/screen-master-out.png" width="240" alt="Master out: bars for drums, melodic, comp and pump; knobs drums 100, melodic 100, comp 30, pump 4.0 dB" title="Master out">
+<img src="img/screen-mix.png" width="240" alt="Mix: a row for each track with its level meter, fader and level in dB; knobs fx I, fx II and pan" title="The mixer"> <img src="img/screen-sends.png" width="240" alt="FX&#x27;s Sends page: the track&#x27;s sends to FX I (delay) and FX II (reverb lush), its pan and level" title="The sends"> <img src="img/screen-master.png" width="240" alt="Master EQ: low, mid and high, flat at 64" title="Master EQ"> <img src="img/screen-master-filter.png" width="240" alt="Master filter: three curves, the drums' a resonant low-pass at 5.8 kHz, the melodic group's and the mix's high-passes at 73 Hz; knobs drums LP 5.8 kHz, mel HP 73 Hz, mix HP 73 Hz, res 90" title="Master filter"> <img src="img/screen-master-out.png" width="240" alt="Master out: bars for drums, melodic, comp and pump; knobs drums 100, melodic 100, comp 30, pump 4.0 dB" title="Master out">
 
 ### Bluetooth
 
@@ -1142,7 +1148,7 @@ switch of the selected instrument track.
 | 71 | - | Master filter: the resonance (all three) |
 | 93 | feed into FX II (channel 9 only) | - |
 
-A mute CC (CC 9, or 16 to 26 on a kit) does what a black key on Mix does. While you record, a CC on a track's parameter records into that track's pattern lanes. Program Changes are ignored.
+A mute CC (CC 9, or 16 to 26 on a kit) does what a tap on a mixer key on Mix does. While you record, a CC on a track's parameter records into that track's pattern lanes. Program Changes are ignored.
 
 
 Use CC IN, in Setup's **SEL** list (**GLO**), to tell LOOM-8 what a controller's knobs send. **absolute** is the setting to start with, for pots and faders. A CC's value is where the parameter goes. **relative** is for endless encoders that send relative values. On a Launchkey, set its encoders to relative. Each message turns the parameter by its amount, in the knob's own steps, so nothing jumps when the FM-1's value and the encoder's disagree. Both of the usual relative codes work: values around 64 (65 is +1, 63 is -1) and signed values (1 is +1, 127 is -1). Mutes work the same in both settings, because a mute is a switch. A value of 64 or more mutes, and less unmutes, so a pad that sends 127 and 0 mutes and unmutes. Like CC OUT, CC IN belongs to the FM-1 and is kept across projects.
@@ -1214,7 +1220,7 @@ These pages are the original's and have not been tested with this fork. From a t
 | LFO | LFO, then LFO 2 | type; the type's fourth | its first; fifth | second | third | play |
 | ARP | Players | player | its first | its second | its third | play, through the player |
 | ARP again | Players 2, Hold (arp), Players 3 (random) | see [Players](#players) | | | | play |
-| GLO | Mix | fx I | fx II | pan | level | black: mute, hold: solo; SEL: the projects |
+| GLO | Mix | fx I | fx II | pan | | ALGORITHM: level; white 1-8: tracks, black: a kit's sounds (tap mute, hold solo); SEL: the projects |
 | GLO again | FX I, FX II | the effect's first | second | third | return | play; PRESETS: the effect |
 | GLO again | Master EQ | low | mid | high | drive | |
 | GLO again | Master FX | the effect's first | second | third | mix | PRESETS: the effect |

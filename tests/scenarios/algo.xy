@@ -1,5 +1,5 @@
-# SELECT: T1-T8 on every page, stopping at each end (MOD is reached from the song only: modrow.xy), Mix's strips on
-# Mix (T1-T8, FX I, FX II); off Mix an FX track gives way to the instrument picked last
+# SELECT: T1-T8 on every page, stopping at each end (MOD is reached from the song only: modrow.xy), Mix's rows on
+# Mix (T1-T8, FX I, FX II), stopping at each end too; off Mix an FX track gives way to the instrument picked last
 wait 300
 expect trk 1
 # (from Engine: on SEQ's page of T1-T8, the piano roll, SELECT picks rows)
@@ -18,14 +18,14 @@ expect trk 10
 turn SELECT 1
 expect trk 11
 turn SELECT 1
-expect trk 1
-turn SELECT -1
 expect trk 11
-tap SEQ
-tap SEQ
-expect trk 1
-tap GLO
 turn SELECT -1
+expect trk 10
+tap SEQ
+tap SEQ
+expect trk 8
+tap GLO
+turn SELECT 5
 expect trk 11
 # Engine: SELECT through the tracks as elsewhere
 tap EDIT

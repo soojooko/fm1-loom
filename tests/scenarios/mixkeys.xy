@@ -1,0 +1,161 @@
+# The Mix page (2026-12-14): a row a track, its level on ALGORITHM (KNOB 4 empty). The keys play nothing: white keys
+# 1-8 are T1-T8 (the track selected, a tap mutes it, a hold solos it, a double tap solos it and it stays); a kit
+# selected, its black keys are its eleven sounds, the same way, soloed within the kit. Lights: w* the white keys', b*
+# the black ones' (bit n: key n+1): full, mid, dim
+wait 300
+projnew
+wait 100
+tap GLO
+expect page Mix
+track 1
+expect trk 1
+# the ends stop: no wrap from T1 to FX II, nor from FX II to T1
+turn SELECT -3
+expect trk 1
+turn SELECT 20
+expect trk 11
+turn SELECT 3
+expect trk 11
+turn SELECT -20
+expect trk 1
+# the level: ALGORITHM; KNOB 4 does nothing
+param 2 level 100
+turn SELECT 1
+expect trk 2
+turn ALGO -20
+wait 100
+expect par2.level 80
+turn ALGO 20
+wait 100
+expect par2.level 100
+turn K4 -5
+wait 100
+expect par2.level 100
+shot level.png
+# a white key: no sound, the track selected, muted; again: on
+key w3 down
+wait 100
+expect keysheld 0
+key w3 up
+wait 500
+expect trk 4
+expect amute 8
+expect wdim 8
+expect wfull 0
+expect wmid 247
+tapkey w3
+wait 500
+expect amute 0
+expect wfull 8
+# the other white keys and a synth's black keys: nothing
+tapkey w9
+tapkey b2
+wait 100
+expect keysheld 0
+expect trk 4
+expect amute 0
+expect bfull 0
+expect bmid 0
+expect bdim 0
+# a double tap: T3 solo, and it stays; a tap: the solo ends
+tapkey w2
+wait 80
+tapkey w2
+wait 500
+expect solo 4
+expect amute 251
+shot solo.png
+tapkey w5
+wait 500
+expect solo 0
+expect amute 0
+# T1, a kit: its eleven sounds on the black keys, lit; the kit's picked sound full
+tapkey w0
+wait 500
+tapkey w0
+wait 500
+expect trk 1
+expect amute 0
+tapkey b0
+wait 500
+expect mixk1 1
+expect bdim 1
+expect bmid 2046
+expect bfull 0
+tapkey b10
+wait 500
+expect mixk1 1025
+expect bdim 1025
+tapkey b10
+wait 500
+expect mixk1 1
+expect bfull 1024
+expect keysheld 0
+shot kit.png
+# a hold: that sound alone in its kit, the other tracks untouched; let go: as before
+key b2 down
+wait 900
+expect ksolo1 4
+expect bfull 4
+expect bdim 2043
+expect amute 0
+key b2 up
+wait 100
+expect ksolo1 0
+expect mixk1 1
+expect bdim 1
+# a double tap: it stays; its first tap's mute undone; a muted sound soloed is heard
+tapkey b0
+wait 80
+tapkey b0
+wait 500
+expect ksolo1 1
+expect mixk1 1
+expect bfull 1
+expect bdim 2046
+expect solo 0
+# a tap while it stays: the kit's solo ends, nothing muted by it
+tapkey b4
+wait 500
+expect ksolo1 0
+expect mixk1 1
+# a track muted keeps its sounds' own state; wet only: SEL held + its white key
+press SEL
+tapkey w0
+wait 40
+release SEL
+wait 400
+expect mix1 2
+expect awet 1
+expect listopen 0
+tapkey w0
+wait 500
+expect mix1 0
+# SEQ held, ALGORITHM: the level's lane, the level left as it is; the page stays
+turn SELECT 1
+expect trk 2
+listen
+press SEQ
+turn ALGO 1
+wait 100
+release SEQ
+wait 100
+said level
+expect par2.level 100
+expect page Mix
+# the FX tracks: scrolled to, their return on ALGORITHM
+turn SELECT 8
+expect trk 11
+wait 200
+shot fx.png
+turn ALGO -10
+wait 100
+# other pages: the keys play again
+tap EDIT
+track 4
+key w3 down
+wait 100
+expect keysheld 4
+key w3 up
+wait 100
+expect tkmiss 0

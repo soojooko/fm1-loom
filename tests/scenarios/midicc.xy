@@ -295,7 +295,7 @@ expect trk 2
 tap GLO
 expect page Mix
 ccreset
-turn K4 -1
+turn ALGO -1
 wait 20
 expect ccst 177
 expect ccd1 7
@@ -454,7 +454,7 @@ tap GLO
 expect page Mix
 param 2 48 100
 out
-turn K4 -1
+turn ALGO -1
 wait 20
 expect par2.48 99
 expect_out USB B1 07 63

@@ -1,12 +1,12 @@
 # a track's mute (the Mix page's, since scenes and their note mutes went: 2026-12-08) goes out as CC 9 on its channel (127
-# muted, 0 not), whatever changed it: Mix's black key or a CC 9 in (sent back, the same value in again changes
+# muted, 0 not), whatever changed it: Mix's white key or a CC 9 in (sent back, the same value in again changes
 # nothing); MIDI OUT off on the track or CC OUT off: nothing (#31)
 wait 200
 tap GLO
 expect page Mix
 ccreset
 wait 600
-tapkey b1
+tapkey w1
 wait 400
 expect amute 2
 expect ccouts 1
@@ -15,7 +15,7 @@ expect ccd1 9
 expect ccd2 127
 ccreset
 wait 600
-tapkey b1
+tapkey w1
 wait 400
 expect amute 0
 expect ccouts 1
@@ -39,11 +39,11 @@ expect amute 0
 param 1 51 0
 ccreset
 wait 600
-tapkey b0
+tapkey w0
 wait 400
 expect amute 1
 expect ccouts 0
-tapkey b0
+tapkey w0
 wait 400
 param 1 51 1
 # CC OUT off (Setup's SEL list): nothing
@@ -65,7 +65,7 @@ tap GLO
 expect page Mix
 ccreset
 wait 600
-tapkey b1
+tapkey w1
 wait 400
 expect amute 2
 expect ccouts 0

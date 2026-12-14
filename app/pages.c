@@ -207,7 +207,7 @@ static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 #define KEY_BASE 53                                  /* F3 at octave 0 */
 enum { KM_NONE, KM_PLAY, KM_STEP, KM_MUTE, KM_SOUND,
        KM_TRACK, KM_SAVE, KM_SOLO, KM_SCALE, KM_ROUTE, KM_STEPSOUND, KM_IDLE, KM_BARK,
-       KM_STEPCHORD };   /* KM_IDLE: does nothing */   /* what a held key does */
+       KM_STEPCHORD, KM_KSOLO };   /* KM_IDLE: does nothing */   /* what a held key does */
 
 /* the input's and the screen's state */
 static struct {
@@ -276,11 +276,14 @@ static struct {
     uint32_t key_t[NKEYS];
     uint32_t play_t;
     uint8_t last_inst;                               /* the instrument track selected last (the FX pages audition it) */
-    uint16_t solo;                                   /* the black keys held on Mix: the tracks soloed at the mixer (bit t) */
+    uint16_t solo;                                   /* the tracks soloed at the mixer (bit t): their key held on Mix or
+                                                      * with SEQ on the song */
     uint16_t solo_lat;                               /* the tracks a double tap soloed: they stay soloed, let go */
     uint8_t solo_tap_trk, solo_tap_mut;              /* Mix: the last tap's track, the state it changed + 1 (0: none),
                                                       * and when it was let go (a double tap) */
     uint32_t solo_tap_t;
+    uint16_t ksolo[NTRK], ksolo_lat[NTRK];           /* Mix: a kit's sounds soloed within it (bit k: sound k), and
+                                                      * those a double tap soloed (solo and solo_lat, a kit's) */
     uint16_t preset_i, pick_preset;               /* (more than 255 presets and user slots) */
     uint8_t pick_engine, pick_slot, pick_save;   /* (pick_save: SAVE TO's slot) */
     uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user) and SAVE KIT */
@@ -2702,17 +2705,15 @@ static void page_knobs(knob_t *k)
             for (int i = 0; i < 4; i++)
                 ktp(&k[i], trk, tp_page_param(p, i, trk));
         break;
-    case P_MIX:
-        if (is_fx(trk))
-            ktp(&k[3], trk, TP_CMIX);
-        else if (!is_aux(trk)) {                     /* (the LFO slot: no sound, no knobs; a kit's
+    case P_MIX:                                      /* (KNOB 4 empty: the level is ALGORITHM's, shown after each row;
+                                                      * an FX track: nothing else) */
+        if (!is_aux(trk)) {                          /* (the LFO slot: no sound, no knobs; a kit's
                                                       * sends are its keys': FX, Sends) */
             if (!is_drum(trk)) {
                 ktp(&k[0], trk, TP_SEND1);
                 ktp(&k[1], trk, TP_SEND2);
             }
             ktp(&k[2], trk, TP_PAN);
-            ktp(&k[3], trk, TP_LEVEL);
             k[0].name = "FX I";
             k[1].name = "FX II";
         }
@@ -7029,17 +7030,20 @@ static void draw_step_chord(void)
     }
     main_blit();
 }
-/* the Mix page: a strip a track, its meter (after the fader, eng_peak) and its fader on one scale in dB, +6 at the
- * top, -48 at the foot, a line at 0 dB. The meter falls 24 dB a second; its peak holds a second, then falls too.
- * The shared LFO's slot makes no sound: no strip */
-#define MIX_TOP 6
-#define MIX_H 80
+/* the Mix page (2026-12-14): a row a track, as the Song page's, T1-T8 on screen, FX I and FX II scrolled to. A row's
+ * bar is one dB scale, -48 at its left end to +6 at its right, with faint lines at 0, -12 and -24 (no names): the
+ * track's meter fills it in its colour (after the fader, eng_peak; it falls 24 dB a second), its fader is a white
+ * block, and its level in dB stands after it. Muted (or out of a solo): the row in grey; wet only: "W" */
+#define MIX_ROWS 8
+#define MIX_LH 18
+#define MIX_X 22
+#define MIX_W 176
 #define MIX_DB_HI 6.0f
 #define MIX_DB_LO (-48.0f)
-static int32_t mix_y(float db)                   /* a level in dB: its height in the well, 0 .. MIX_H */
+static int32_t mix_x(float db)                   /* a level in dB: its place on the bar */
 {
     db = db > MIX_DB_HI ? MIX_DB_HI : db < MIX_DB_LO ? MIX_DB_LO : db;
-    return (int32_t)((db - MIX_DB_LO) * (float)MIX_H / (MIX_DB_HI - MIX_DB_LO) + 0.5f);
+    return MIX_X + (int32_t)((db - MIX_DB_LO) * (float)MIX_W / (MIX_DB_HI - MIX_DB_LO) + 0.5f);
 }
 static float lin_db(float g) { return g > 1e-6f ? fm_log2f(g) * 6.0206f : -120.0f; }
 static int lev_now(int t)                             /* a track's level now (a lock's, a motion's; an FX track's return) */
@@ -7049,83 +7053,66 @@ static int lev_now(int t)                             /* a track's level now (a 
 }
 static void draw_mix(void)
 {
-    static float m_db[NALLTRK], m_hold[NALLTRK];
-    static uint32_t m_hold_ms[NALLTRK], m_last;
-    static const char *const SHORT_NM[NALLTRK] = {"1", "2", "3", "4", "5", "6", "7", "8", "LF", "F1", "F2"};
-    static const int8_t COL[NALLTRK] = {0, 1, 2, 3, 4, 5, 6, 7, -1, 8, 9};   /* the strips' places (the LFO slot makes no
-                                                                              * sound: none) */
-    uint32_t now = plat_ms(), dt = now - m_last;
-    int sel = sel_trk();
-    uint32_t h = hash_u(hash_u(hash_u(2166136261u, 0x3Cu), (uint32_t)sel), ui.solo | (uint32_t)ui.solo_lat << 16);
-    for (int t = 0; t < NTRK; t++)               /* (the mixer's mutes) */
-        h = hash_u(h, proj.mixm[t]);
-    float fall = (float)(dt > 1000u ? 1000u : dt) * 0.024f;
-    m_last = now;
-    for (int t = 0; t < NALLTRK; t++) {          /* the engine's loudest since the last look, then the fall */
-        float db = lin_db((float)ui_peak[t] * (1.0f / 16383.5f));   /* (meters_take's) */
-        if (dt > 250u)                           /* (back on the page: what piled up meanwhile is old) */
-            m_db[t] = m_hold[t] = MIX_DB_LO - 1.0f;
-        m_db[t] = fm_maxf(db, m_db[t] - fall);
-        if (db >= m_hold[t]) {
-            m_hold[t] = db;
-            m_hold_ms[t] = now;
-        } else if (now - m_hold_ms[t] > 1000u) {
-            m_hold[t] -= fall;
+    static float m_db[NALLTRK];
+    static uint32_t m_last;
+    static uint8_t top;                          /* the first row shown: the selected track's always on screen */
+    static const uint8_t ROW[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
+    static const int8_t MARK[3] = {0, -12, -24};
+    const int sel = sel_trk();
+    uint32_t h = hash_u(hash_u(2166136261u, 0x3Cu), (uint32_t)sel);
+    if (!main_r0) {                              /* (the first strip: the meters and the scroll move on) */
+        const uint32_t now = plat_ms(), dt = now - m_last;
+        const float fall = (float)(dt > 1000u ? 1000u : dt) * 0.024f;
+        m_last = now;
+        for (int t = 0; t < NALLTRK; t++) {      /* the engine's loudest since the last look, then the fall */
+            const float db = lin_db((float)ui_peak[t] * (1.0f / 16383.5f));   /* (meters_take's) */
+            if (dt > 250u)                       /* (back on the page: what piled up meanwhile is old) */
+                m_db[t] = MIX_DB_LO - 1.0f;
+            m_db[t] = fm_maxf(db, m_db[t] - fall);
         }
-        h = hash_u(h, (uint32_t)mix_y(m_db[t]) | (uint32_t)mix_y(m_hold[t]) << 8 |
-                      (uint32_t)lev_now(t) << 16);
+        for (int i = 0; i < 10; i++)
+            if (ROW[i] == sel)
+                top = (uint8_t)(i < top ? i : i >= top + MIX_ROWS ? i - MIX_ROWS + 1 : top);
     }
+    h = hash_u(h, top);
+    for (int t = 0; t < NTRK; t++)               /* (the mixer's mutes) */
+        h = hash_u(h, eng_amix[t]);
+    for (int i = 0; i < 10; i++)
+        h = hash_u(h, (uint32_t)mix_x(m_db[ROW[i]]) | (uint32_t)lev_now(ROW[i]) << 16);
     if (!begin_main(h))
         return;
-    int32_t y0 = MIX_TOP + MIX_H;                /* the wells' foot */
-    static const int8_t MARK[3] = {0, -12, -24};
-    static const char *const MARK_NM[3] = {"0", "-12", "-24"};
-    for (int i = 0; i < 3; i++)                  /* the scale, at the right */
-        text_r(236, y0 - mix_y((float)MARK[i]) - 4, &FONT_XS, MARK_NM[i], K_FAINT);
-    for (int t = 0; t < NALLTRK; t++) {
-        if (COL[t] < 0)
-            continue;
-        int32_t x = 4 + COL[t] * 18 + (COL[t] >= 8 ? 14 : 0);
-        int sound = t < NTRK || is_fx(t);
-        uint16_t ink = trk_ink(t);
-        /* the mixer's (audio) state in the number's place, centred on the column: a crossed speaker muted (grey out
-         * of a solo), "W" wet only (in its ink); else the number */
-        const int out = t < NTRK && ui.solo && !(ui.solo >> t & 1u), in = t < NTRK && (ui.solo >> t & 1u);
-        const int amute = out || (t < NTRK && proj.mixm[t] == MIX_MUTE && !in);
-        if (amute) {
-            const uint16_t c = out ? K_FAINT : t == sel ? K_TEXT : K_DIM;
-            const int32_t gx = x + 7 - 5, gy = 98;      /* (10 wide: the cone 4, a gap, the cross 5; 7 tall, on the
-                                                         * digits' middle: their caps 97 .. 105) */
-            cv_rect(gx, gy + 2, 2, 3, c);
-            cv_rect(gx + 2, gy + 1, 1, 5, c);
-            cv_rect(gx + 3, gy, 1, 7, c);
-            for (int i = 0; i < 5; i++) {
-                cv_rect(gx + 5 + i, gy + 1 + i, 1, 1, c);
-                cv_rect(gx + 9 - i, gy + 1 + i, 1, 1, c);
-            }
-        } else if (t < NTRK && proj.mixm[t] == MIX_WET)
-            text_c(x + 7, 94, &FONT_XS, "W", trk_ink(t));
-        else
-            text_c(x + 7, 94, &FONT_XS, SHORT_NM[t], t == sel ? K_TEXT : !sound ? K_FAINT : K_DIM);
-        if (t == sel)
-            cv_frame(x - 2, MIX_TOP - 2, 18, MIX_H + 4, 4, K_SEL, K_BG);
-        if (!sound)
-            continue;
-        int32_t lv = mix_y(m_db[t]), pk = mix_y(m_hold[t]);
-        int v = lev_now(t);
-        int32_t fy = v ? mix_y(lin_db(tp_level_gain(v))) : 0;
-        cv_round(x, MIX_TOP, 14, MIX_H, 3, K_PANEL);
-        for (int i = 0; i < 3; i++)              /* 0, -12, -24 dB */
-            cv_rect(x + (i ? 4 : 0), y0 - mix_y((float)MARK[i]), i ? 6 : 14, 1, K_PANEL2);
-        if (lv > 0)
-            cv_round(x + 3, y0 - lv, 8, lv, 2, ink);
-        if (pk > 1)
-            cv_rect(x + 3, y0 - pk, 8, 1, ink);
-        cv_round(x - 1, y0 - fy - 2, 16, 4, 1, amute ? K_FAINT : t == sel ? K_SEL : K_DIM);   /* the fader (dim: muted) */
-        cv_rect(x + 1, y0 - fy, 12, 1, K_BG);
+    for (int i = 0; i < MIX_ROWS; i++) {
+        const int r = ROW[top + i], on = r == sel, fx = r >= NTRK, lv = lev_now(r);
+        const int off = !fx && eng_amix[r] == AMIX_MUTE, wet = !fx && eng_amix[r] == AMIX_WET;
+        const int32_t y = 2 + i * MIX_LH, by = y + 1, bh = MIX_LH - 3;
+        const int32_t mx = mix_x(m_db[r]);
+        const uint16_t ink = trk_ink(r);
+        const uint16_t bar = off ? grey_at(K_TEXT, 8) : on ? K_PANEL2 : col_mix(K_PANEL, K_PANEL2, 5u);
+        char t[16], unit[8];
+        if (on)
+            cv_rect(0, y, 240, MIX_LH - 1, K_PANEL);
+        if (fx) {
+            t[0] = 'F';
+            t[1] = r == AUX_FX1 ? '1' : '2';
+            t[2] = 0;
+        } else
+            num_s((uint32_t)r + 1u, t);
+        text_c(11, cap_y(y, MIX_LH - 1, &FONT_B), &FONT_B, t, off ? grey_at(ink, 50) : ink);
+        if (top + i == NTRK)                     /* (the line the FX tracks sit under) */
+            cv_rect(0, y - 1, 240, 1, K_DIM);
+        cv_round(MIX_X, by, MIX_W, bh, 2, bar);
+        if (!off && mx > MIX_X + 2)
+            cv_round(MIX_X, by, mx - MIX_X, bh, 2, ink_mix(ink, 9));
+        for (int k = 0; k < 3; k++)              /* 0, -12, -24 dB */
+            for (int32_t j = 0; j < bh; j++)
+                cv_blend(mix_x((float)MARK[k]), by + j, K_TEXT, off ? 30u : 56u);
+        if (wet)
+            text_r(MIX_X + MIX_W - 4, cap_y(by, bh, &FONT_XS), &FONT_XS, "W", ink);
+        cv_round(clampi(mix_x(lv ? lin_db(tp_level_gain(lv)) : MIX_DB_LO) - 3, MIX_X, MIX_X + MIX_W - 6), by, 6, bh, 1,
+                 off ? grey_at(K_TEXT, 24) : K_TEXT);   /* the fader */
+        tp_text(TP_LEVEL, lv, 0, t, unit);       /* (the number alone: "off", "-12", "+6.2") */
+        text_r(237, cap_y(y, MIX_LH - 1, &FONT_B), &FONT_B, t, off ? K_FAINT : on ? K_TEXT : K_DIM);
     }
-    if (ui.solo)
-        text_r(236, 104, &FONT_XS, ui.solo_lat ? "SOLO" : "solo", ui.solo_lat ? K_SEL : K_TEXT);
     main_blit();
 }
 static void draw_master(void)
@@ -7376,7 +7363,7 @@ static void ink_follow(void)                         /* another track: its ink, 
 {
     int trk = sel_trk();
     const int big = loom_type(large_type());             /* (gfx_loom.c) */
-    const bands_t *b = &BANDS[!big ? ((roll_page() || ui.page == P_SONG || ui.page == P_MOD) && !lst.open ? 3 : 0)
+    const bands_t *b = &BANDS[!big ? ((roll_page() || ui.page == P_SONG || ui.page == P_MOD || ui.page == P_MIX) && !lst.open ? 3 : 0)
                               : steps_page(ui.page) && is_seqt(trk) ? 2 : 1];
     theme = THEME_OF_PROJ();
     const int it = mod_sel() ? NTRK : trk;           /* (MOD: the aux ink) */

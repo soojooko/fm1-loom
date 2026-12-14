@@ -1,12 +1,12 @@
-# Mix: a double tap on a track's black key solos it and the solo stays, let go (any page); a tap ends it and the
+# Mix: a double tap on a track's white key solos it and the solo stays, let go (any page); a tap ends it and the
 # mutes come back. A hold still adds a track while held; a mute changed elsewhere ends the solo first. The Mix page's
 # mutes and solo are the mixer's (the audio: amute, the engine's)
 wait 300
 tap GLO
 expect amute 0
-tapkey b2
+tapkey w2
 wait 100
-tapkey b2
+tapkey w2
 wait 40
 expect amute 251
 expect solo 4
@@ -14,35 +14,35 @@ wait 1200
 expect amute 251
 shot mix_solo_latched.png
 # a hold adds track 5 while held; let go, track 3 still alone
-key b4 down
+key w4 down
 wait 900
 expect amute 235
-key b4 up
+key w4 up
 wait 40
 expect amute 251
 # a tap: the solo ends
-tapkey b5
+tapkey w5
 wait 400
 expect amute 0
 expect solo 0
 # track 2 muted, then track 4 double tapped: the first tap's mute undone, track 2's kept to go back to
-tapkey b1
+tapkey w1
 wait 400
 expect amute 2
 expect mix2 1
-tapkey b3
+tapkey w3
 wait 100
-tapkey b3
+tapkey w3
 wait 40
 expect amute 247
 expect mix4 0
 expect mix2 1
 # another track double tapped while soloed: it alone
-tapkey b6
+tapkey w6
 wait 100
-tapkey b6
+tapkey w6
 wait 40
 expect amute 191
-tapkey b6
+tapkey w6
 wait 400
 expect amute 2
