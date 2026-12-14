@@ -109,6 +109,10 @@ expect fxroom1 0
 projsave 1
 projsave 2
 tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 tap SEL
 row PROJ 1
 tap SEL

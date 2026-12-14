@@ -2,13 +2,13 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-14, 0.52 flashed; read this first, it overrides older notes below)
+## Where things stand (2026-12-15, 0.55 packaged; read this first, it overrides older notes below)
 
-- **Version 0.52 (the HOME selection on the Lanes page) is flashed; the user: "Works well"** (identity FM-1_10005200; installer `app/build/site`, way back `app/build/site-0.51`; older ones kept down to `site-0.34`). **Next version: 0.53** (copy `app/build/site` to `app/build/site-0.52` first).
-- **Waiting:** nothing asked for. The ARP work stays pinned (2026-12-13): do not start on the open items.
-- **Git: 0.52 is committed on `lanes-select` (off `mix-page`) and pushed to `origin`** (2026-12-14); 0.35 to 0.49 are on `mod-row`, 0.50 and 0.51 on `mix-page`, also pushed. Nothing is merged into `main`: start new work from `lanes-select`. Further commits and pushes need the user's say-so.
-- Sizes on 0.52: image 559,568 of 597,948 B (38,380 B free); RAM free 22,736 B of which 1,656 must stay. All tests pass (167 ok, 3 skipped: no node / emcc), update-path tests on the package too.
-- **Read a whole test run's failures** (grep FAIL, no `head`): a cut-off list hid two failures while 0.50 was packaged. When replacing a span of a long doc by script, check `git diff --numstat` after (0.50's script took the manual's master / LFO / Setup text with it; restored in 0.51, so `site-0.50`'s manual lacks it).
+- **Version 0.55 (FX's SEND tabs and the held-GLO knobs) is built and packaged; not yet flashed** (identity FM-1_10005500, build id 24D1F9C0; installer `app/build/site`, way back `app/build/site-0.54`; older ones kept down to `site-0.34`). **Next version: 0.56** (copy `app/build/site` to `app/build/site-0.55` first). 0.53 and 0.54 were flashed; the user: "working well".
+- **Waiting:** the user to flash 0.55 and say how it is. The ARP work stays pinned (2026-12-13): do not start on the open items.
+- **Git: 0.53 to 0.55 are on branch `glo-sections` (off `lanes-select`), NOT committed** (committing was offered, not answered; `app/build/before-0.54.patch` is 0.53's state and `before-0.55.patch` 0.54's, against `lanes-select`, to commit them apart if wanted). 0.52 is committed on `lanes-select` and pushed; 0.35 to 0.49 are on `mod-row`, 0.50 and 0.51 on `mix-page`, also pushed. Nothing is merged into `main`. Commits and pushes need the user's say-so.
+- Sizes on 0.55: image 560,592 of 597,948 B (37,356 B free); RAM free 22,784 B of which 1,656 must stay. All tests pass (170 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Read a whole test run's failures** (grep FAIL, no `head`): a cut-off list hid two failures while 0.50 was packaged. When replacing a span of a long doc by script, check `git diff --numstat` after (0.50's script took the manual's master / LFO / Setup text with it; restored in 0.51, so `site-0.50`'s manual lacks it). Do not rebuild the simulator while a full test run is going (it uses the same binary).
 - `git status` run inside WSL shows `base` as changed (CRLF, the files are untouched): use Windows git (Git Bash).
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
 - **Open items (none asked for yet; do not start or guess which comes first):**
@@ -20,6 +20,28 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.55: FX's SEND tabs and the held-GLO knobs (the user, 2026-12-15)
+
+- **The user's design:** FX's tabs are **FX1, FX2, SEND1, SEND2** (that order: they will mostly use FX1 / FX2, so those sit together); SEND tabs look like the FX tab, knobs **HP, LP, >FX2**; **PRESETS changes the effect on all four**; the picture need not react to HP / LP. GLO held = a second knob set, as SEQ on the song and roll, so that all of delay's extras are on knobs.
+- **Now:** GLO held: FX1, FX2, MASTER FX: the effect's extras (knob r = extra r); MASTER OUT: SOURCE, RELEASE, ACCENT, LEVEL. SEL lists on GLO: FX1, FX2, MASTER FX (effects only) and SETUP; everything else has none.
+- **Claude's choices (told to the user):** no SEL list on SEND tabs; SEND2's third knob blank; an effect with no extras (or a page with no second set) keeps its normal knobs while GLO is held; SETUP's list left as it is, its four repeated knob rows too (the user never answered: do not ask again); no MOD lanes for HP / LP / >FX2 (offered as a separate job).
+- **How:** pages `P_SEND1 / P_SEND2` (after `P_MOD`, so no page range moved), `send_page / fx_of_send`; `glo_held / glo_extra / glo_knobs` (`app/pages.c`), `send_knob / glo_turn` (`app/ui.c`); `knob_target` gives nothing while held; `list_slot` stops at the effects on GLO's pages; `list_out`, the A_FX_* and A_PUMP_* row handlers gone. Test `glosend.xy`. No format change.
+- The manual's "FX I / II have EDIT pages of their own" was stale (EDIT from an effect strip goes to the instrument; checked in `glosend.xy`) and is removed.
+
+## 0.54: GLO's SEL lists follow the page (the user, 2026-12-14)
+
+- **The user's request:** GLO's SEL menu contextual to the section / tab; the project rows (open, SAVE TO, NEW PROJECT) only on SETUP. Asked about pages left with nothing but copies of their knobs, they chose **no list**.
+- **Now:** FX1, FX2, MASTER FX their effects (as before); MASTER OUT: PUMP SOURCE, RELEASE, ACCENT, MASTER LEVEL; SETUP (and Debug): projects + settings; MIX, EQ, FILTER, LFO: none ("LIST nothing here").
+- **Not decided:** SETUP's list still repeats its own knobs (LIGHTS, CLOCK, NOTES, THEME); Claude suggested removing those four rows, the user has not answered.
+- **How:** `list_out` replaces `list_mix`; the B_GLO branch of `list_build` (`app/pages.c`). Test `glolists.xy`; tests that load projects go to Setup (four more `tap GLO` from Mix). No format change.
+
+## 0.53: GLO in five sections (the user, 2026-12-14)
+
+- **The user's spec:** GLO had 9 sub pages, hard to navigate: five sections, MIX, FX (FX1 / FX2), MASTER (EQ / FX / FILTER / OUT), LFO, SETUP; SELECT (theirs: the code's ALGORITHM role) picks the sub section; header = track number, section bold, sub section plain ("4 MASTER / FILTER"); tabs under the header, the current one highlighted. From mock-ups (`app/build/mock_glo/`) they chose **A, solid white** tabs.
+- **Claude's choices (told to the user with the mock-ups, not objected to):** SELECT goes round the tabs; FX and MASTER each keep their tab; GLO taps (and GLO + PRESETS) step the sections and GLO returns to the one left; the line above the knobs has a part a section; the number is the selected track on every section (MIX shows F1 / F2 on an effect strip); **FX I / FX II are now FX1 / FX2 everywhere on screen** (and "send 1 / 2"); SEL lists unchanged; a debug build has Debug as a sixth section.
+- **Also:** the effect pages' long description wraps to two lines (it ran into the picture).
+- **How:** `glo_sec / glo_tab_n / glo_tab`, `GLO_*` tables, `hdr_trk`, `draw_tabs`, `BANDS[4]` (picture 22 px lower, in the band that was free), `ui.glo_tab` (`app/pages.c`); `grp_index` of a GLO page is its section, `grp_page` its section's remembered page; the tab knob and memory (`app/ui.c`). `list_mix` lists its pages from its own table. Test `glosections.xy`; in scripts `turn ALGO 1` is the next tab. No format change.
 
 ## 0.52: the dot selection on the Lanes page (the user, 2026-12-14)
 

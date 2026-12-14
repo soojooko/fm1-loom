@@ -1,0 +1,83 @@
+# GLO's SEL lists follow the page (2026-12-14): Mix, Master EQ, Master filter and the LFO have everything on their
+# knobs, so no list; FX1, FX2 and Master FX their effects; SEND1, SEND2 and Master out none (their rows are knobs:
+# glosend.xy); Setup alone the projects and the FM-1's settings
+wait 300
+projnew
+wait 100
+tap GLO
+expect page Mix
+tap SEL
+expect listopen 0
+shot mix_nolist.png
+# an effect's strip picked on Mix: still no list
+turn SELECT 20
+expect trk 11
+tap SEL
+expect listopen 0
+turn SELECT -20
+expect trk 1
+tap GLO
+expect page FX_I
+tap SEL
+expect listopen 1
+row delay
+row reverb
+tap HOME
+turn ALGO 1
+expect page FX_II
+tap SEL
+expect listopen 1
+row reverb
+wait 100
+shot fx2_list.png
+tap HOME
+turn ALGO 1
+expect page Send_1
+tap SEL
+expect listopen 0
+turn ALGO 1
+expect page Send_2
+tap SEL
+expect listopen 0
+tap GLO
+expect page Master_EQ
+tap SEL
+expect listopen 0
+turn ALGO 1
+expect page Master_FX
+tap SEL
+expect listopen 1
+row tape
+tap HOME
+turn ALGO 1
+expect page Master_filter
+tap SEL
+expect listopen 0
+turn ALGO 1
+expect page Master_out
+tap SEL
+expect listopen 0
+tap GLO
+expect page LFO
+tap SEL
+expect listopen 0
+tap GLO
+expect page Setup
+tap SEL
+expect listopen 1
+row PROJ 1 (OPEN)
+row SAVE TO
+row NEW PROJECT
+row CONTROL
+wait 100
+shot setup_list.png
+tap HOME
+# SEL held is still the shift on a page with no list: the tempo
+tap GLO
+tap GLO
+expect page Mix
+press SEL
+turn SELECT 1
+release SEL
+expect tempo 121
+expect listopen 0

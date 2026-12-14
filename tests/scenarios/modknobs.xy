@@ -30,9 +30,8 @@ expect mlive.dfilt >47
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 expect page Master_filter
 expect knobnum1 <53
 expect knobtick1 65
@@ -49,7 +48,6 @@ expect knobtick1 41
 wait 100
 shot modknob_filter.png
 # MOD VIEW off (Setup): the knob's own again (the value playing a dot, as a lock's), no tick
-tap GLO
 tap GLO
 tap GLO
 tap GLO
@@ -73,9 +71,6 @@ tap HOME
 wait 50
 expect modview 1
 # the hand on the Master filter page: KNOB 1 from the value playing, not from its own (64, off)
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 tap GLO

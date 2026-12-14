@@ -6,10 +6,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Setup
 tap SEL
 # AUTOSAVE: on Setup's own list
@@ -31,10 +27,6 @@ wait 4500
 expect dirty 1
 reboot
 wait 400
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 tap GLO

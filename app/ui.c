@@ -4607,9 +4607,42 @@ static void mm_knob(int k, int32_t e)
     roll_move(0);                                /* (playing: the view stays with the cursor) */
     mark_dirty();
 }
+/* SEND1 and SEND2: what goes into the effect (its high-pass, low-pass, FX1's feed into FX2) */
+static void send_knob(int k, int32_t e)
+{
+    static const uint8_t Q[3] = {TP_FENV, TP_CUT, TP_SEND2};
+    const int ft = page_trk(ui.page);
+    if (k > 2 || (k == 2 && ft != AUX_FX1))
+        return;
+    set_tp(ft, Q[k], proj.trk[ft].par[Q[k]] + (int)e);
+}
+/* GLO held: a page's second knob (pages.c glo_knobs) */
+static void glo_turn(int k, int32_t e)
+{
+    static const uint8_t M[4] = {MS_PUMP_BY, MS_PUMP_REL, MS_PUMP_ACC, MS_LEVEL};
+    if (ui.page != P_MASTER3) {                  /* an effect's extra k */
+        if (glo_extra(k) >= 0)
+            slot_turn(ui.page, SL_X1 + k, e);
+        return;
+    }
+    const int m = M[k], v = clampi(proj.master[m] + (m == MS_PUMP_REL || m == MS_LEVEL ? (int)e : e > 0 ? 1 : -1), 0,
+                                   master_max(m));
+    if (v == proj.master[m])
+        return;
+    undo_master();
+    proj.master[m] = (uint8_t)v;
+    engine_master(m, v);
+    cc_out_master(m);
+    mark_dirty();
+}
 static void knob_do(int k, int32_t e)
 {
     int trk = sel_trk(), p;
+    if (glo_held()) {                            /* GLO held: the page's second knobs */
+        touch(k);
+        glo_turn(k, accel(EN_K1 + k, e));
+        return;
+    }
     if (k >= 2 && ui.page == P_SONG && !lst.open && !ui.ask && !rec_settings() &&
         !(ui.btn & (1u << B_SEQ | 1u << B_SEL))) {   /* the song: BLOCKS (KNOB 3), FUNC (KNOB 4) */
         touch(k);
@@ -4707,6 +4740,7 @@ static void knob_do(int k, int32_t e)
     case P_SETUP: setup_knob(k, e); return;
     case P_STATUS: debug_knob(k, e); return;
     case P_GLFO: glfo_knob(k, e); return;
+    case P_SEND1: case P_SEND2: send_knob(k, e); return;
     default: break;
     }
     if (ui.page == P_SENDS) {
@@ -4907,6 +4941,9 @@ static void presets(int32_t e)
         break;
     case P_MIX:
         track_step(d);
+        break;
+    case P_SEND1: case P_SEND2:                  /* the effect on screen */
+        slot_effect(fx_of_send(ui.page), 0, d);
         break;
     case P_FX1: case P_FX2: case P_MASTER2: case P_CHARACTER: case P_INSERT:   /* a slot's effect: the catalog in
                                                   * its groups, the next at its defaults */
@@ -5195,12 +5232,6 @@ static void list_change_do(int32_t e)
         case A_KSWTO:                            /* knit's sweep: osc 2's pitch / osc 1's width */
             set_tp(sel_trk(), TP_KSWTO, d > 0);
             break;
-        case A_FX_HP: case A_FX_LP: case A_FX_SEND: {
-            int ft = list_slot_pg() == P_FX2 ? AUX_FX2 : AUX_FX1, id = lst.row[lst.sel].id;
-            int q = id == A_FX_HP ? TP_FENV : id == A_FX_LP ? TP_CUT : TP_SEND2;
-            set_tp(ft, q, proj.trk[ft].par[q] + (int)accel(EN_ALGO, e));
-            break;
-        }
         case A_MIDI_OUT:
             set_tp(sel_trk(), TP_CHAN, (proj.trk[sel_trk()].par[TP_CHAN] & ~1) | (d > 0));
             break;
@@ -5212,20 +5243,6 @@ static void list_change_do(int32_t e)
         case A_MIDI_CC: {                        /* a MIDI track's knob's CC, 0..119 ("KNOB 3 CC") */
             int k = lst.row[lst.sel].name[5] - '1', p = midi_cc_par(k & 7);
             set_tp(sel_trk(), p, clampi(proj.trk[sel_trk()].par[p] + (int)accel(EN_ALGO, e), 0, NMIDI_CC - 1));
-            break;
-        }
-        case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: {   /* the master out page's list */
-            int id = lst.row[lst.sel].id;
-            int m = id == A_PUMP_BY ? MS_PUMP_BY : id == A_PUMP_REL ? MS_PUMP_REL : id == A_PUMP_ACC ? MS_PUMP_ACC : MS_LEVEL;
-            int v = clampi(proj.master[m] + (m == MS_PUMP_REL || m == MS_LEVEL ? (int)accel(EN_ALGO, e) : d), 0,
-                           master_max(m));
-            if (v != proj.master[m]) {
-                undo_master();
-                proj.master[m] = (uint8_t)v;
-                engine_master(m, v);
-                cc_out_master(m);
-                mark_dirty();
-            }
             break;
         }
         case A_CC_OUT:
@@ -6495,6 +6512,11 @@ static void input(void)
             cursor_move((int)e, 0);
         else if (ui.page == P_MIX)               /* the selected track's level (KNOB 4's before, 2026-12-14) */
             knob(3, e);
+        else if (glo_tab_n(ui.page)) {           /* GLO's FX and Master: their tabs, round */
+            const int n = glo_tab_n(ui.page), i = (glo_tab(ui.page) + (e > 0 ? 1 : n - 1)) % n;
+            ui.page = GLO_TAB_PAGE[glo_tab_at(ui.page) + i];
+            ui.touched = -1;
+        }
         else if (ui.page == P_ENGINE && !is_aux(sel_trk())) {   /* (no EDIT hold: the Engine page's own knob) */
             ui.pick_engine = (uint8_t)eg_step(proj.trk[sel_trk()].par[TP_ENGINE], e > 0 ? 1 : -1);
             if (ui.pick_engine != proj.trk[sel_trk()].par[TP_ENGINE])
@@ -6737,6 +6759,8 @@ void ui_frame(void)
             g = 1;                               /* (Lanes: SEQ's) */
         if (g < 8)
             ui.last_pg[g] = ui.page;
+        if (glo_tab_n(ui.page))                  /* (GLO's FX and Master: each its tab) */
+            ui.glo_tab[glo_sec(ui.page) - GLS_FX] = ui.page;
     }
     if (ui.page == P_SONG || steps_page(ui.page))
         ui.last_roll = ui.page != P_SONG;
@@ -6808,6 +6832,8 @@ void ui_frame(void)
     if (ui.page == P_SONG && !mod_sel() && sel_trk() < NTRK)   /* the rows scroll only as the cursor would leave them */
         ui.song_top = (uint8_t)clampi(ui.song_top, sel_trk() - SG_ROWS + 1 > 0 ? sel_trk() - SG_ROWS + 1 : 0,
                                       sel_trk() < NTRK - SG_ROWS ? sel_trk() : NTRK - SG_ROWS);
+    if (glo_held())
+        ui.btn_used |= 1u << B_GLO;              /* (its second knobs seen: no next section) */
     if (seq_alt())
         ui.btn_used |= 1u << B_SEQ;              /* (the other knobs seen: letting go turns no page) */
     ink_follow();

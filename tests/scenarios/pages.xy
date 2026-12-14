@@ -74,7 +74,7 @@ tap FX
 expect page Sends
 wait 40
 shot sends.png
-# FX: Insert 1, Insert 2, Sends (FX I and FX II are GLO's, after Mix); Sends' SEL list goes to them
+# FX: Insert 1, Insert 2, Sends (FX1 and FX2 are GLO's, its FX section); Sends' SEL list goes to them
 tap FX
 expect page Insert_1
 tap FX
@@ -82,12 +82,12 @@ tap FX
 expect page Sends
 tap SEL
 expect listopen 1
-row FX I
+row FX1
 tap SEL
 expect page FX_I
 wait 40
 shot fx_page1.png
-tap GLO
+turn ALGO 1
 expect page FX_II
 wait 40
 shot fx_page2.png
@@ -122,19 +122,15 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Mix
 wait 40
 shot mix.png
 tap GLO
 tap GLO
-tap GLO
 expect page Master_EQ
 wait 40
 shot master.png
-tap GLO
+turn ALGO 1
 expect page Master_FX
 turn PRESET 7
 expect mst.color 7
@@ -146,11 +142,11 @@ wait 40
 shot master_color_sampler.png
 turn PRESET -8
 expect mst.color 0
-tap GLO
+turn ALGO 1
 expect page Master_filter
 wait 40
 shot master_filter.png
-tap GLO
+turn ALGO 1
 expect page Master_out
 wait 40
 shot master3.png
@@ -212,10 +208,11 @@ tap GLO
 tap GLO
 expect page Mix
 tap GLO
+turn ALGO -1
 expect page FX_I
 wait 40
 shot fx1.png
-tap GLO
+turn ALGO 1
 wait 40
 shot fx2.png
 shot fx2_lush.png

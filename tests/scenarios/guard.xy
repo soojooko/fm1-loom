@@ -16,10 +16,9 @@ wait 1000
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
 wait 100
 listen
 where

@@ -52,10 +52,11 @@ expect page Mix
 turn SELECT 2
 expect trk 4
 expect page Mix
-# GLO cycles its ten pages: Mix, FX I, FX II ... Setup, Status, round; from another group it returns to the one left
+# GLO cycles its sections: Mix, FX, Master, LFO, Setup, Debug, round (FX's and Master's tabs: ALGORITHM,
+# glosections.xy); from another group it returns to the page left
 tap GLO
 expect page FX_I
-tap GLO
+turn ALGO 1
 expect page FX_II
 tap SEQ
 tap GLO
@@ -95,11 +96,17 @@ release HOME
 expect page Steps
 press GLO
 turn PRESET -1
-expect page FX_I
-turn PRESET -1
 expect page Mix
 turn PRESET -1
+expect page Debug
 turn PRESET 1
+expect page Mix
+turn PRESET 1
+expect page FX_II
+turn PRESET 1
+expect page Master_EQ
+turn PRESET -1
+turn PRESET -1
 expect page Mix
 release GLO
 expect page Mix

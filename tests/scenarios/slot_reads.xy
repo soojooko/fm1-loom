@@ -7,6 +7,11 @@ projsave 1
 projsave 2
 projsave 3
 tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+expect page Setup
 tap SEL
 row NEW PROJECT
 tap SEL

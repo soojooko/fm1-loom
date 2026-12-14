@@ -9,10 +9,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 wait 100
 expect page Setup
 shot bt_setup.png
@@ -80,10 +76,6 @@ wait 100
 reboot
 wait 2000
 expect ble 0
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 tap GLO

@@ -54,7 +54,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 - An **engine** is the way a track makes its sound: nine synths (knit, rayon, jacquard, bellows, tartan, cane, lace, voile and acid), three sample engines (sample, slice and tulle), a drum kit, and MIDI out.
 - A **preset** is a sound to load. 169 come with LOOM-8, and 64 are your own.
 - A **player** changes what the keys do on a track: arp, strum, hold or random.
-- There are eighteen **effects** in one list. Each track has two inserts; FX I and FX II are the send effects, and Master FX is on the whole mix.
+- There are eighteen **effects** in one list. Each track has two inserts; FX1 and FX2 are the send effects, and Master FX is on the whole mix.
 - A **groove** is a feel for timing and velocity, one type and one amount for the whole song.
 - **Pump** makes everything but the drums duck on each kick and swell back.
 
@@ -113,7 +113,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | set the tempo | Hold **SEL** and turn **SELECT**, or use TEMPO in the song's or Setup's **SEL** list. |
 | save | LOOM-8 saves by itself when stopped and quiet. Press **SAVE** to save at once. |
 | keep a sound | On a sound page, hold **SAVE** and press a white key (U1 to U16). <!-- hint: hold SAVE; white 1 --> |
-| load a project | Press **GLO** for Mix and press **SEL**. |
+| load a project | Press **GLO** until you reach SETUP, and press **SEL**. |
 
 ### The buttons
 
@@ -124,11 +124,11 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob clears its recorded moves. |
 | **HOME** | On the piano roll and the song, draws and drags the selection (of [notes](#selecting-notes) or [blocks](#selecting-blocks)); a tap selects or drops it, two or three quick taps select more. Answers "no" to a question and closes a list. |
 | **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs; on the song, the white keys then [mute and solo tracks](#muting-on-the-song). |
-| **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one. Every button comes back to the page you were last on (forgotten at power-off). |
+| **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one (**GLO**: the next [section](#glos-sections)). Every button comes back to the page you were last on (forgotten at power-off). |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On a drum track's piano roll, they go back or on a bar. |
-| **SELECT** | Chooses the track. On the piano roll it chooses the row, and the track with **SEQ** held. After T8 on the piano roll and Lanes comes MD; on Mix, FX I and FX II do. In a list, it moves up and down. (With CONTROL set to X-Y, **SELECT** and **ALGORITHM** swap jobs: see CONTROL under Setup.) |
-| **ALGORITHM** | On the song, moves the cursor a bar (**SEQ** held: four). On the piano roll and Lanes, moves a step (**SEQ** held: a bar). On the Engine page, changes the engine. In a list, changes the value. |
+| **SELECT** | Chooses the track. On the piano roll it chooses the row, and the track with **SEQ** held. After T8 on the piano roll and Lanes comes MD; on Mix, FX1 and FX2 do. In a list, it moves up and down. (With CONTROL set to X-Y, **SELECT** and **ALGORITHM** swap jobs: see CONTROL under Setup.) |
+| **ALGORITHM** | On the song, moves the cursor a bar (**SEQ** held: four). On the piano roll and Lanes, moves a step (**SEQ** held: a bar). On the Engine page, changes the engine. On GLO's FX and MASTER, chooses the tab. In a list, changes the value. |
 | **PRESETS** | With a page button held, moves through that button's pages. Otherwise picks the preset of what the page shows: a sound, a kit, a drum key, an effect, a filter type, a lane's shape. |
 | **KNOB 1–4** | Set the four values at the bottom of the screen. |
 
@@ -142,7 +142,7 @@ When you turn a master filter, a pan or a pitch through its middle, it stops the
 
 - **The header** shows the track's number in its color (MD, F1 or F2 for the others), the page in bold, then the pattern and the bar, such as STEPS / P 1 / BAR 1-2 (the bar shown, then how many bars there are), and the tempo, which turns red while you record. At the right, five blocks show the battery. A small gray square beside them means there are changes you haven't saved.
 - **The middle** is the page itself.
-- **The line above the knobs** has one part for each page of the button you are on. The bright one is where you are.
+- **The line above the knobs** has one part for each page of the button you are on (on **GLO**, one for each section). The bright one is where you are.
 - **The knobs** show their names and values.
 
 The screen comes in three themes, chosen with THEME on Setup: **tape deck**, **blueprint** and **b/w** (the one a new FM-1 starts in). Each instrument track has its own color.
@@ -153,7 +153,7 @@ Short messages cover the header for a moment: a dark gray row with a colored lin
 
 ### The tracks
 
-Turn **SELECT** to choose a track (on the piano roll, hold **SEQ** and turn it). On the piano roll and Lanes, MD (the [MOD row](#mod)) comes after T8. On Mix, **SELECT** steps through T1 to T8 and then FX I and FX II. On the sound pages the keys play the track you chose; on a drum track the black keys are its eleven sounds.
+Turn **SELECT** to choose a track (on the piano roll, hold **SEQ** and turn it). On the piano roll and Lanes, MD (the [MOD row](#mod)) comes after T8. On Mix, **SELECT** steps through T1 to T8 and then FX1 and FX2. On the sound pages the keys play the track you chose; on a drum track the black keys are its eleven sounds.
 
 ### The lights
 
@@ -348,7 +348,7 @@ REC MODE works on a take like this. **auto**, **overdub** and **extend** only wr
 
 ### The Lanes page
 
-With the cursor on MD, press **SEQ**. Press it again to go back to the song. **PLAY** there loops the block. The page draws one lane: its values as dots and what plays as a line, in its track's color (white for the master, FX I and FX II). The pale column is the cursor.
+With the cursor on MD, press **SEQ**. Press it again to go back to the song. **PLAY** there loops the block. The page draws one lane: its values as dots and what plays as a line, in its track's color (white for the master, FX1 and FX2). The pale column is the cursor.
 
 <img src="img/screen-mod.png" width="240" alt="Lanes: T2 cutoff over a bar, a smooth line through dots, the cursor column, the knobs MOD, ZOOM and VALUE" title="The Lanes page">
 
@@ -365,7 +365,7 @@ With the cursor on MD, press **SEQ**. Press it again to go back to the song. **P
 <a id="value-steps"></a>
 **VALUE steps.** On the Lanes page and the piano roll's MOD strip, VALUE crosses a knob's whole range in at most 32 clicks, however fast you turn. The lowest, highest and middle values are all still there, and so is the knob's curve. A value in between, such as one recorded live, moves to the next step on the first click. Choices, counts and semitones still move one at a time. For a finer setting, use the knob on the sound's own page.
 
-**Adding a lane.** With the song's cursor on MD, go to the knob's page, hold **SEQ** and turn the knob. Any knob of a sound, a kit's keys, FX I, FX II and the master can have a lane. Knobs that choose something, such as an engine or an effect, can't. A lane keeps its knob: to move it to another, remove the lane and add one there.
+**Adding a lane.** With the song's cursor on MD, go to the knob's page, hold **SEQ** and turn the knob. Any knob of a sound, a kit's keys, FX1, FX2 and the master can have a lane. Knobs that choose something, such as an engine or an effect, can't. A lane keeps its knob: to move it to another, remove the lane and add one there.
 
 The **SEL** list has, for the lane picked, its SHAPE, CLEAR LANE (its values) and REMOVE LANE, and the pattern's SCALE, from a sixteenth a step up to a bar.
 
@@ -612,7 +612,7 @@ The knobs after the dot are on a second Engine page. Press **EDIT** again to rea
 The x models and clang use up to twice as much of the FM-1's time as a voice of a built-in model, and sophie and the 909 models up to three times as much. Even with a kit made of them, the busiest demo stays well within what the FM-1 can do.
 
 On every sound page of a drum track, press a black key to choose the key the knobs edit. On **EDIT**'s pages, the white keys then put that key on the bar's steps, in the bar the piano roll shows. Tap a white key to add the key to that step, tap again to take it off, and the white keys light where it plays. That way you can shape a sound and write it without leaving the page. To lock a knob on a step, hold its white key and turn the knob, and the key goes on the step if it wasn't there already. To clear the lock, hold **SEL** and turn the knob. To play the kit on the white keys instead, hold **EDIT**, or record.
-Press **EDIT** again for the Sound page, and once more for the Sends page, which has the shown key's sends to FX I and FX II. The Sound page has the model, random (a variation on every hit), pan, and volume in dB, and you set the play mode on its **SEL** list: one-shot, gated, loop, or choke group 1 to 3. When you change a key's model, the new model starts from its own knob settings. COPY DRUM copies the drum on the key shown, and PASTE DRUM puts it on another key, in this kit or another. It copies the model, knobs, envelope, filter and sends, which makes it a quick way to start two snares tuned apart. On **ENV**, the **SEL** list has the sound's filter type (SOUND FILTER) and the kit's bus filter (KIT FILTER, on or off) on all four pages.
+Press **EDIT** again for the Sound page, and once more for the Sends page, which has the shown key's sends to FX1 and FX2. The Sound page has the model, random (a variation on every hit), pan, and volume in dB, and you set the play mode on its **SEL** list: one-shot, gated, loop, or choke group 1 to 3. When you change a key's model, the new model starts from its own knob settings. COPY DRUM copies the drum on the key shown, and PASTE DRUM puts it on another key, in this kit or another. It copies the model, knobs, envelope, filter and sends, which makes it a quick way to start two snares tuned apart. On **ENV**, the **SEL** list has the sound's filter type (SOUND FILTER) and the kit's bus filter (KIT FILTER, on or off) on all four pages.
 
 You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's envelope, filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. LOOM-8 comes with eleven kits, named for fibers and cloth:
 
@@ -645,7 +645,7 @@ delay at 0, decay off, no filter and no drive. The next two pages are for the wh
 - **Kit env** has delay, attack, random and length. Delay adds a wait before every hit, random varies every key's knobs on each hit, and length scales the length of every model.
 - **Kit filter** works on the kit's bus, after the keys are mixed together, with low cut, compression, drive and high cut. Turn **PRESETS** to switch it on or off.
 
-Each key has its own sends, and a kit has no sends besides those of its keys. Press **FX** until you see Sends to see the shown key's sends to FX I and FX II, and press a black key or turn **PRESETS** to choose the key. This lets you send the clap into the reverb and keep the kick and the hats dry. In a new kit, the clap and the fm key send a little to the reverb, and the rest are dry.
+Each key has its own sends, and a kit has no sends besides those of its keys. Press **FX** until you see Sends to see the shown key's sends to FX1 and FX2, and press a black key or turn **PRESETS** to choose the key. This lets you send the clap into the reverb and keep the kick and the hats dry. In a new kit, the clap and the fm key send a little to the reverb, and the rest are dry.
 
 
 <img src="img/screen-drum-key-envelope.png" width="240" alt="ENV on T1 kit: the snare&#x27;s own envelope, attack 3 ms, hold 4 ms, decay 550 ms, delay 0, its shape drawn" title="A key&#x27;s envelope"> <img src="img/screen-drum-key-filter.png" width="240" alt="ENV&#x27;s Filter page on T1 kit: the snare through a low-pass at 1.2 kHz, resonance 71 %, the envelope opening it, drive 24 %" title="A key&#x27;s filter">
@@ -853,7 +853,7 @@ On the Play page, set the voice mode (poly, mono, legato or retrig), portamento,
 
 <img src="img/screen-envelope.png" width="240" alt="ENV: the amp envelope&#x27;s attack, decay, sustain and release, drawn" title="The Envelope page"> <img src="img/screen-filter.png" width="240" alt="ENV&#x27;s Filter page: an lp24 filter at 481 Hz, its curve drawn; PRESETS turns the type" title="The Filter page"> <img src="img/screen-lfo.png" width="240" alt="LFO: a wave LFO at 1/4 moving the filter cutoff, its shape drawn" title="The LFO page">
 
-**ENV** opens on the amp envelope. Its attack, decay and release go from 1 ms to 10 s over most of the knob, and keep going past that up to about 40 s, for slow swells and long, sweeping releases. The filter's envelope works the same way. A MIDI CC reaches only 10 s, so set the longer times by hand. Next comes the filter, with cutoff in Hz, resonance, envelope amount and key tracking. Turn **PRESETS** to change its type (lp24, ladder, lp12, hp12, bp12, off). Then comes the filter's envelope, and last the two mod envelopes (see [Mod envelopes](#mod-envelopes)). **FX** has the track's two inserts (see [Effects](#effects)), then its sends to FX I and FX II, its pan and its level. The two send effects themselves are on **GLO**. **LFO** has the type and its first three knobs on page 1, and its fourth and fifth on page 2. Press a button again for its next page.
+**ENV** opens on the amp envelope. Its attack, decay and release go from 1 ms to 10 s over most of the knob, and keep going past that up to about 40 s, for slow swells and long, sweeping releases. The filter's envelope works the same way. A MIDI CC reaches only 10 s, so set the longer times by hand. Next comes the filter, with cutoff in Hz, resonance, envelope amount and key tracking. Turn **PRESETS** to change its type (lp24, ladder, lp12, hp12, bp12, off). Then comes the filter's envelope, and last the two mod envelopes (see [Mod envelopes](#mod-envelopes)). **FX** has the track's two inserts (see [Effects](#effects)), then its sends to FX1 and FX2, its pan and its level. The two send effects themselves are on **GLO**. **LFO** has the type and its first three knobs on page 1, and its fourth and fifth on page 2. Press a button again for its next page.
 When you choose a new type, it starts from its own defaults:
 
 | Type | Page 1 | Page 2 |
@@ -893,11 +893,11 @@ MOD VIEW shows what the LFOs and envelopes do to the selected track's newest not
 
 ## Effects
 
-LOOM-8 has one list of effects, and you choose from it wherever an effect goes: each track's two inserts, the two send effects FX I and FX II, and Master FX on the whole mix. An effect has the same name, the same three knobs and the same sound wherever it sits, and the fourth knob is always its mix. On an insert and on Master FX, the mix goes from dry to wet. On FX I and FX II, it sets the return level.
+LOOM-8 has one list of effects, and you choose from it wherever an effect goes: each track's two inserts, the two send effects FX1 and FX2, and Master FX on the whole mix. An effect has the same name, the same three knobs and the same sound wherever it sits, and the fourth knob is always its mix. On an insert and on Master FX, the mix goes from dry to wet. On FX1 and FX2, it sets the return level.
 
 ### The list
 
-The effects come in four groups, and you turn **PRESETS** to step through them in this order. When you choose an effect, its knobs go to their starting values. Settings that don't fit on the knobs are in the page's **SEL** list, under the effects.
+The effects come in four groups, and you turn **PRESETS** to step through them in this order. When you choose an effect, its knobs go to their starting values. Settings that don't fit on the knobs are in an insert's **SEL** list, under the effects. On FX1, FX2 and Master FX, they're on the knobs while you hold **GLO**.
 
 At their starting values, the effects sound about as loud as the sound without them, within about 1.5 dB on a track at an everyday level. So when you scroll through them, you compare sounds, not levels. The dirt effects keep the level, tremolo keeps it on average, and the effects with a dry and a wet sound (chorus, juno, lofi, delay, reverb) are as loud half mixed as dry. Rumble is the one effect that adds level, because its tail rings between the kicks, while the kicks stay as loud as dry.
 
@@ -910,7 +910,7 @@ At their starting values, the effects sound about as loud as the sound without t
 | dirt | crush | amount: how far the bits and the sample rate drop | bits/rate: to the left it lowers the sample rate, to the right the bits, and in the middle both | | | |
 | dirt | ring | depth of the ring modulation | ratio of its sine to the note, 0.25:1 to 7:1 | | | |
 | dirt | tilt | pivot, 150 Hz to 6 kHz | tilt: darker to the left, brighter to the right, 6 dB each way at the ends | | | |
-| color | tape | amount: worn tape, with saturation and a pitch wow that deepens as you turn it up | tone: the top-end roll-off, 1.5 to 18 kHz | | | for its wow, on FX I, FX II and Master FX |
+| color | tape | amount: worn tape, with saturation and a pitch wow that deepens as you turn it up | tone: the top-end roll-off, 1.5 to 18 kHz | | | for its wow, on FX1, FX2 and Master FX |
 | color | sampler | amount: an old sampler's grain, 26 kHz and 14 bits down to 11 kHz and 11 bits | tone: its output filter, 2 to 20 kHz | | | |
 | color | lofi | rate | bits | smooth | width | yes |
 | movement | tremolo | rate: synced divisions to the left, free rates to the right, as on the LFO | depth | pan: at 0 both sides rise and fall together; turn it up and they move apart, until it auto-pans at the top | | |
@@ -923,17 +923,17 @@ At their starting values, the effects sound about as loud as the sound without t
 | space | rumble | decay: how long it rings after each kick | tone: its low-pass, 80 to 320 Hz | | | yes |
 | space | reverb | size | decay (the plate: motion) | tone | type, damp (shimmer: shimmer) | yes, by its type |
 
-A knob that chooses from a list moves one value a click. That goes for the delay's time, juno's mode, a synced rate and, in **SEL**, the reverb's type. On a synth track, ring and tape work on each note separately: ring's sine follows each note's pitch, and tape's wow bends every note together. On a kit, on FX I and FX II, and on Master FX, ring uses a ratio of C4, and tape's wow runs through a short delay line.
+A knob that chooses from a list moves one value a click. That goes for the delay's time, juno's mode, a synced rate and the reverb's type. On a synth track, ring and tape work on each note separately: ring's sine follows each note's pitch, and tape's wow bends every note together. On a kit, on FX1 and FX2, and on Master FX, ring uses a ratio of C4, and tape's wow runs through a short delay line.
 
-The delay's **time** runs from 1/32 to 1/4D of the tempo, one value a click, with triplets and dotted values. Use **fine** in **SEL** to move it up to 25 % either way. A delay takes only the memory its time needs, so a short delay leaves room for other effects. It holds at most a second, so below 60 BPM a 1/4 plays at half its time, and below 90 BPM a 1/4D does, and the knob says "max". If you turn the time up and there's no memory for it, the delay keeps the memory it has and plays at half time, and LOOM-8 tells you "CAPPED AT 1/8, REMOVE AN EFFECT". To make room, turn off an effect you don't need or choose a smaller reverb. When there is memory, the echoes fade out for a moment and start again at the new time. At 56, **repeats** gives about eight echoes, and each 14 steps up doubles them. At 127 the knob says "hold", and the echoes ring on until you turn it down. **width** sets how far apart the echoes bounce, from the center at 0 to hard left and right at 127. **wobble** makes the time drift slowly, like tape, more with each repeat, and **smear** blurs each repeat a little more than the last, until the echoes turn into a wash. Turn **repeats** up high and add a little wobble and smear, and a single pluck rings on for many bars.
+The delay's **time** runs from 1/32 to 1/4D of the tempo, one value a click, with triplets and dotted values. Use **fine** to move it up to 25 % either way. A delay takes only the memory its time needs, so a short delay leaves room for other effects. It holds at most a second, so below 60 BPM a 1/4 plays at half its time, and below 90 BPM a 1/4D does, and the knob says "max". If you turn the time up and there's no memory for it, the delay keeps the memory it has and plays at half time, and LOOM-8 tells you "CAPPED AT 1/8, REMOVE AN EFFECT". To make room, turn off an effect you don't need or choose a smaller reverb. When there is memory, the echoes fade out for a moment and start again at the new time. At 56, **repeats** gives about eight echoes, and each 14 steps up doubles them. At 127 the knob says "hold", and the echoes ring on until you turn it down. **width** sets how far apart the echoes bounce, from the center at 0 to hard left and right at 127. **wobble** makes the time drift slowly, like tape, more with each repeat, and **smear** blurs each repeat a little more than the last, until the echoes turn into a wash. Turn **repeats** up high and add a little wobble and smear, and a single pluck rings on for many bars.
 
-The reverb has thirteen types. Choose one by name in **SEL**, and it starts at its own settings. When you choose the reverb, it starts as **lush S**, a small, wide reverb built like lush (Jon Dattorro's plate) at the scale of the reverbs in Mutable Instruments' Clouds and Rings. It needs the least memory of the smooth types. Turn **TYPE** to go through the types in this order: lush S, the PSX types, lush, shimmer, and the plate last. Nine types are the reverbs the original PlayStation's games used on its sound chip, and their names start with PSX: **PSX room**, **PSX studio S**, **PSX studio M**, **PSX studio L**, **PSX hall**, **PSX half echo**, **PSX space echo**, **PSX chaos echo** (it almost never stops) and **PSX one echo** (a single repeat). They run at the console's 22 kHz, so their top is soft and a little grainy, as the games sounded. **lush** is a smooth, wide plate based on Jon Dattorro's. **shimmer** is lush with its own sound fed back an octave up, so the tail rises in octaves, and its **shimmer** setting in **SEL** decides how much goes back in. **plate** is the reverb LOOM-8 started with, after 9W9's. The bigger types need more of LOOM-8's effects memory. If two delays already hold memory, say on a track's insert and on FX I, the largest types aren't offered until one of them goes. On the console types, **size** stretches their delays, from small and metallic up to the console's own at the top. **decay** sets how long the tail lasts, with the console's own in the middle, **tone** darkens the tail below the middle and thins it above, and **damp** softens the reflections. On lush and lush S, size also lengthens the gap before the tail, and damp darkens the tail as it fades. Lush S's size goes from a small room to about half of lush's. The page shows "Reverb" with the type's name under it.
+The reverb has thirteen types. Choose one by name with **TYPE**, and it starts at its own settings. When you choose the reverb, it starts as **lush S**, a small, wide reverb built like lush (Jon Dattorro's plate) at the scale of the reverbs in Mutable Instruments' Clouds and Rings. It needs the least memory of the smooth types. Turn **TYPE** to go through the types in this order: lush S, the PSX types, lush, shimmer, and the plate last. Nine types are the reverbs the original PlayStation's games used on its sound chip, and their names start with PSX: **PSX room**, **PSX studio S**, **PSX studio M**, **PSX studio L**, **PSX hall**, **PSX half echo**, **PSX space echo**, **PSX chaos echo** (it almost never stops) and **PSX one echo** (a single repeat). They run at the console's 22 kHz, so their top is soft and a little grainy, as the games sounded. **lush** is a smooth, wide plate based on Jon Dattorro's. **shimmer** is lush with its own sound fed back an octave up, so the tail rises in octaves, and its **shimmer** setting decides how much goes back in. **plate** is the reverb LOOM-8 started with, after 9W9's. The bigger types need more of LOOM-8's effects memory. If two delays already hold memory, say on a track's insert and on FX1, the largest types aren't offered until one of them goes. On the console types, **size** stretches their delays, from small and metallic up to the console's own at the top. **decay** sets how long the tail lasts, with the console's own in the middle, **tone** darkens the tail below the middle and thins it above, and **damp** softens the reflections. On lush and lush S, size also lengthens the gap before the tail, and damp darkens the tail as it fades. Lush S's size goes from a small room to about half of lush's. The page shows "Reverb" with the type's name under it.
 
 **Rumble** is for techno. It treats the kick's reverb as a bass instrument: it keeps the lowest part of the kick out, filters the tail steeply, saturates it a little, and ducks on each kick so the tail swells back between them. Its decay starts at about 1.8 s, and you can turn it up to eight seconds or down to a short thump at 0. On a kit, rumble hears only the kicks, which are the first key and any key with the kick model, so the snare and hats stay out of it.
 
-The effects marked in the Memory column share one pool of memory with FX I, FX II and Master FX. An effect that holds memory keeps it, so a slot only offers the effects that would find room there now, counting the memory it already has. A delay you change to a reverb, for example, can use the delay's memory. When you turn **PRESETS**, it skips the effects that don't fit, and in the **SEL** list they're dimmed with "no memory" beside them. Pressing **SEL** on one says "no memory" and changes nothing. Turn another effect off or change it, and they come back. A new project's delay and lush S leave room for another delay or two, a few reverbs, or many choruses. A big reverb type takes more than a small one, and the reverb's **TYPE** skips the ones that won't fit.
+The effects marked in the Memory column share one pool of memory with FX1, FX2 and Master FX. An effect that holds memory keeps it, so a slot only offers the effects that would find room there now, counting the memory it already has. A delay you change to a reverb, for example, can use the delay's memory. When you turn **PRESETS**, it skips the effects that don't fit, and in the **SEL** list they're dimmed with "no memory" beside them. Pressing **SEL** on one says "no memory" and changes nothing. Turn another effect off or change it, and they come back. A new project's delay and lush S leave room for another delay or two, a few reverbs, or many choruses. A big reverb type takes more than a small one, and the reverb's **TYPE** skips the ones that won't fit.
 
-An effect can still end up where there's no room, from a preset, a kit, a lane, MIDI or a project. It then passes the sound through unchanged (a send stays silent), and its page says "memory full, so it's silent" until something else gives its memory back. When a project loads, it gives out memory in a fixed order: FX I, FX II, Master FX, then the tracks in order, with Insert 1 before Insert 2. So a project that played when you saved it plays the same when you load it. When you stop, a delay's repeats and the tail of a reverb or rumble ring out.
+An effect can still end up where there's no room, from a preset, a kit, a lane, MIDI or a project. It then passes the sound through unchanged (a send stays silent), and its page says "memory full, so it's silent" until something else gives its memory back. When a project loads, it gives out memory in a fixed order: FX1, FX2, Master FX, then the tracks in order, with Insert 1 before Insert 2. So a project that played when you saved it plays the same when you load it. When you stop, a delay's repeats and the tail of a reverb or rumble ring out.
 
 ### Insert 1 and Insert 2
 
@@ -945,17 +945,21 @@ The page shows the effect's name, what it does and where it sits, with a picture
 
 An effect's knobs can have [lanes](#mod) like any knob. To move Insert 1's first knob with the track's LFO, set its **control** knob on LFO page 2 to "insert 1". To move it with the shared LFO, set the shared LFO's destination to "insert 1". Each factory preset carries its inserts, so a preset is a whole sound, and COPY SOUND carries them too.
 
-### FX I and FX II
+### FX1 and FX2
 
-FX I and FX II are the two send effects, and every track shares them. Set how much each track sends to them on its Sends page: press **FX** until you see Sends. Because they're shared, their own pages are under **GLO**, right after Mix, and you can go straight there by choosing FX I or FX II in the Sends page's **SEL** list. Their pages work like an insert's page. Choose any effect from the list, use its three knobs, and turn **PRESETS** for the next effect. **KNOB 4** is the **return**, which sets how loud the effect comes back. An effect on a send returns only the sound it makes, and the track's own sound stays on the track. The keys play the track you were on.
+FX1 and FX2 are the two send effects, and every track shares them. Set how much each track sends to them on its Sends page: press **FX** until you see Sends. Because they're shared, their own pages are under **GLO**, right after Mix, and you can go straight there by choosing FX1 or FX2 in the Sends page's **SEL** list. Their pages work like an insert's page. Choose any effect from the list, use its three knobs, and turn **PRESETS** for the next effect. **KNOB 4** is the **return**, which sets how loud the effect comes back. An effect on a send returns only the sound it makes, and the track's own sound stays on the track. The keys play the track you were on.
 
-<img src="img/screen-fx1.png" width="240" alt="GLO&#x27;s FX I page: the delay with time, repeats, tone and return" title="FX I"> <img src="img/screen-fx2-hall.png" width="240" alt="GLO&#x27;s FX II page: the reverb, hall, with size, decay, tone and return" title="FX II, the reverb">
+<img src="img/screen-fx1.png" width="240" alt="GLO&#x27;s FX1 page: the delay with time, repeats, tone and return" title="FX1"> <img src="img/screen-fx2-hall.png" width="240" alt="GLO&#x27;s FX2 page: the reverb, lush S, with size, decay, tone and return" title="FX2, the reverb">
 
-The **SEL** list has the effects and the effect's extras, then the send's own **HIGH-PASS** and **LOW-PASS**. On FX I it also has **SEND TO FX II**, which feeds FX I into FX II. A new project starts with a delay on FX I and lush S on FX II, and their high-passes keep the lows dry, so the echoes start at about 130 Hz and the reverb at about 230 Hz. You can also reach them from Mix: turn **SELECT** to FX I or FX II. **EDIT** then has the same knobs, and its page 2 has the high-pass, low-pass and feed.
+The **SEL** list has the effects. Hold **GLO** for the effect's extras on the knobs.
+
+What goes into each effect has its own tab. On **SEND1** and **SEND2**, **KNOB 1** is **HP**, the send's high-pass, and **KNOB 2** is **LP**, its low-pass. On SEND1, **KNOB 3** is **>FX2**, which feeds FX1 into FX2. These tabs show the effect's screen, and **PRESETS** changes the effect from them too.
+
+A new project starts with a delay on FX1 and lush S on FX2, and their high-passes keep the lows dry, so the echoes start at about 130 Hz and the reverb at about 230 Hz.
 
 ### Master FX
 
-Master FX puts one effect on the whole mix, after the master EQ and before the compressor. To reach it, press **GLO** until you pass FX I, FX II and Master EQ. It's the same page again, with the mix on **KNOB 4**, and at 0 the effect is off. A new project starts with Master FX off. An effect that needs memory shares the pool with the sends and the tracks, and when a project loads, Master FX gets its memory after FX I and FX II and before the tracks. A project from an older version keeps its master tape or sampler, which becomes the effect on Master FX with the same settings.
+Master FX puts one effect on the whole mix, after the master EQ and before the compressor. To reach it, press **GLO** until you reach MASTER, then turn **ALGORITHM** to its FX tab. It's the same page again, with the mix on **KNOB 4**, and at 0 the effect is off. A new project starts with Master FX off. An effect that needs memory shares the pool with the sends and the tracks, and when a project loads, Master FX gets its memory after FX1 and FX2 and before the tracks. A project from an older version keeps its master tape or sampler, which becomes the effect on Master FX with the same settings.
 
 ## Players
 
@@ -988,11 +992,11 @@ The arp plays a pattern's note for as long as it lasts, together with any keys y
 
 ## Mix and master
 
-Press **GLO** for the Mix page. (If **GLO** opens another of its pages, press it again until you reach Mix.) Each track has a row: its number, a bar, and its level in dB. The bar fills with the track's colour as it sounds, the white block on it is the level, and the three faint lines are 0, -12 and -24 dB. T1 to T8 are on screen, and FX I and FX II (F1 and F2) scroll into view under them. The selection stops at T1 and at F2.
+**GLO** has five sections: **MIX**, **FX**, **MASTER**, **LFO** and **SETUP**. Press **GLO** again for the next one. **GLO** opens the section you were last in, so press it until you reach MIX. On MIX, each track has a row: its number, a bar, and its level in dB. The bar fills with the track's colour as it sounds, the white block on it is the level, and the three faint lines are 0, -12 and -24 dB. T1 to T8 are on screen, and FX1 and FX2 (F1 and F2) scroll into view under them. The selection stops at T1 and at F2.
 
-**SELECT** chooses the track and **ALGORITHM** sets its level. (With CONTROL set to X-Y they swap, as everywhere.) On FX I and FX II the level is how loud the effect comes back. Turn **KNOB 1** and **KNOB 2** to set the sends to FX I and FX II, and **KNOB 3** to set the pan. **KNOB 4** does nothing here. On a drum track, you set the sends for each key on the Sends page of **FX**. To make a [lane](#mod) for the level, hold **SEQ** and turn **ALGORITHM**.
+**SELECT** chooses the track and **ALGORITHM** sets its level. (With CONTROL set to X-Y they swap, as everywhere.) On FX1 and FX2 the level is how loud the effect comes back. Turn **KNOB 1** and **KNOB 2** to set the sends to FX1 and FX2, and **KNOB 3** to set the pan. **KNOB 4** does nothing here. On a drum track, you set the sends for each key on the Sends page of **FX**. To make a [lane](#mod) for the level, hold **SEQ** and turn **ALGORITHM**.
 
-The keys play nothing on Mix. They work the mixer's mutes, which turn off a track's sound, not its notes. The track keeps playing underneath, so whatever is already in FX I and FX II rings out, and a mute stays as it is whatever the song does. The project saves these mutes.
+The keys play nothing on Mix. They work the mixer's mutes, which turn off a track's sound, not its notes. The track keeps playing underneath, so whatever is already in FX1 and FX2 rings out, and a mute stays as it is whatever the song does. The project saves these mutes.
 
 The first eight white keys are tracks T1 to T8. Pressing one also selects its track.
 
@@ -1003,15 +1007,33 @@ The first eight white keys are tracks T1 to T8. Pressing one also selects its tr
 
 With a drum track selected, the eleven black keys are its sounds. Tap, hold and double tap work as they do for tracks, but a solo stays inside that kit: the other sounds of the kit go quiet, and the other tracks play on. A lit key is a sound you hear, the brightest is the last one you pressed, and a dim key is muted or left out of a solo.
 
-Press **GLO** again for more pages:
+### GLO's sections
 
-- FX I and FX II are the two send effects (see [FX I and FX II](#fx-i-and-fx-ii)).
-- Master EQ has low, mid and high (64 is flat) and **drive**. At 0, drive is off and the screen says "drive off". Turn it up to drive the whole mix, by up to +8 dB, into a soft clipper just before the limiter. Nothing changes up to about 6 dB under the ceiling. Above that, the peaks are rounded off smoothly, so the mix gets louder and denser, with the tips of the kick and snare shaved and a little grit added. The column at the right of the page rises from the bottom to show how hard you push, and a gray bar hanging from the top shows how deep the loudest peaks go into the clipper right now. With no bar, nothing is touched, and a short bar means the peaks are just being rounded. If the bar keeps reaching the bottom, the peaks are flattened against the ceiling, with several dB taken off them. You hear that as distortion, so push less.
-- Master FX has one effect on the whole mix (see [Effects](#effects)).
-- Master filter has DJ filters on the drums, on the synths and on the whole mix (below).
-- Master out sets the drums' level, the melodic tracks' level, the compressor and the pump. On these pages, the **SEL** list shows their knobs, page by page. It also has what the pump follows, its release and accent, and the master level.
+Press **GLO** again to go from MIX to FX, MASTER, LFO, SETUP and round to MIX. The header shows your track's number, the section, and on FX and MASTER the tab you are on, such as **4 MASTER / FILTER**.
 
-On Setup, use the knobs to set the lights, the MIDI clock, whether LOOM-8 sends MIDI notes, and the theme. The clock can be internal, receive or send (see MIDI, below). Sending notes is on to start with. The theme starts as b/w, and you can switch it to tape deck or blueprint. The page also shows where the tempo comes from (LOOM-8, or a MIDI clock coming in), the USB audio level, the autosave, Bluetooth audio, the Bluetooth MIDI device (see Bluetooth, below) and LOOM-8's version. The version is also the first line under the projects in the **SEL** list. Setup's **SEL** list has the tempo and the FM-1's own settings, in three groups:
+FX and MASTER have **tabs** under the header. Turn **ALGORITHM** to go from tab to tab, round both ways. (With CONTROL set to X-Y, it's **SELECT**.) **SELECT** still chooses the track. Each of the two sections opens on the tab you left it on.
+
+- **FX** has FX1 and FX2, the two send effects, then SEND1 and SEND2, what goes into each (see [FX1 and FX2](#fx1-and-fx2)).
+
+**SEL** lists only what belongs to the page you are on:
+
+- FX1, FX2 and MASTER's FX tab: their effects.
+- SETUP: the projects and the FM-1's settings.
+- The other pages have everything on their knobs, so there is no list, and **SEL** says "LIST nothing here".
+
+**Hold GLO** for a page's second knobs, as **SEQ** does on the song and the piano roll. They change after a moment, or as soon as you turn one, and letting go then stays on the page.
+
+- FX1, FX2 and MASTER's FX tab: the effect's extras, such as the delay's fine, width, wobble and smear, or the reverb's type and damp. With an effect that has none, the knobs stay as they are.
+- MASTER's OUT tab: what the pump follows (source), its release and accent, and the master level.
+
+**MASTER** has four tabs:
+
+- EQ has low, mid and high (64 is flat) and **drive**. At 0, drive is off and the screen says "drive off". Turn it up to drive the whole mix, by up to +8 dB, into a soft clipper just before the limiter. Nothing changes up to about 6 dB under the ceiling. Above that, the peaks are rounded off smoothly, so the mix gets louder and denser, with the tips of the kick and snare shaved and a little grit added. The column at the right of the page rises from the bottom to show how hard you push, and a gray bar hanging from the top shows how deep the loudest peaks go into the clipper right now. With no bar, nothing is touched, and a short bar means the peaks are just being rounded. If the bar keeps reaching the bottom, the peaks are flattened against the ceiling, with several dB taken off them. You hear that as distortion, so push less.
+- FX has one effect on the whole mix (see [Effects](#effects)).
+- FILTER has DJ filters on the drums, on the synths and on the whole mix (below).
+- OUT sets the drums' level, the melodic tracks' level, the compressor and the pump. Hold **GLO** for what the pump follows, its release and accent, and the master level.
+
+On **SETUP**, use the knobs to set the lights, the MIDI clock, whether LOOM-8 sends MIDI notes, and the theme. The clock can be internal, receive or send (see MIDI, below). Sending notes is on to start with. The theme starts as b/w, and you can switch it to tape deck or blueprint. The page also shows where the tempo comes from (LOOM-8, or a MIDI clock coming in), the USB audio level, the autosave, Bluetooth audio, the Bluetooth MIDI device (see Bluetooth, below) and LOOM-8's version. The version is also the first line under the projects in the **SEL** list. Setup's **SEL** list has the tempo and the FM-1's own settings, in three groups:
 
 - Bluetooth: BT MIDI, MIDI DEVICE, BT AUDIO and AUDIO DEVICE.
 - USB and MIDI: the USB audio level, CLOCK, NOTES, CC IN and CC OUT.
@@ -1021,23 +1043,23 @@ CONTROL is the last row. It is "Y-X" to start with: **SELECT** goes up and down 
 
 Use CPU to set the FM-1's processor speed. It comes set to 360 MHz, and 396 MHz gives about 10 % more room for voices and effects. The new speed starts the next time you turn the FM-1 on, and "(restart)" shows until then. 396 MHz is the top speed the chip's maker gives, but they don't use it for mass production, so it's off to start with. It uses a little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360 instead.
 
-All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. The projects are in **GLO**'s **SEL** list. The count-in is COUNT-IN, on **KNOB 2** while you hold **REC**.
+All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. The projects are in Setup's **SEL** list. The count-in is COUNT-IN, on **KNOB 2** while you hold **REC**.
 
-The **LFO** page comes after Master out, and it holds the shared LFO. The project has one, and it moves the tracks you choose. Use it to open the filters of a few tracks together in one sweep, or to make a one-bar loop breathe across a 16-bar section.
+The **LFO** section holds the shared LFO. The project has one, and it moves the tracks you choose. Use it to open the filters of a few tracks together in one sweep, or to make a one-bar loop breathe across a 16-bar section.
 
 - **KNOB 1** sets the shape: off, sine, triangle, saw up, saw down, square or random.
 - **KNOB 2** sets the rate, from 16 bars to a sixteenth in time with the tempo, or 0.02 to 10 Hz free.
 - **KNOB 3** sets how much, in either direction.
-- **KNOB 4** sets what it moves: cutoff, resonance, pitch (up to 12 semitones), pan, volume, the FX I or FX II
+- **KNOB 4** sets what it moves: cutoff, resonance, pitch (up to 12 semitones), pan, volume, the FX1 or FX2
   send, or Insert 1's first knob ("insert 1").
 
 Press black keys 1 to 8 to choose the tracks it moves, and their keys light up. The LFO starts again from the beginning when you press **PLAY**, so a long sweep lines up with the bars. On a kit, it moves every sound or just one. Press white keys 1 to 11 to choose one sound, such as a hat's pitch or the snare's send, and press white key 12 to go back to every sound. The "insert 1" destination always moves the whole kit's Insert 1.
 
-**Master FX** puts one effect on the whole mix, after the EQ and before the compressor. You can choose any effect from the list the inserts and FX I and FX II use. For details, see [Master FX](#master-fx).
+**Master FX** puts one effect on the whole mix, after the EQ and before the compressor. You can choose any effect from the list the inserts and FX1 and FX2 use. For details, see [Master FX](#master-fx).
 
-**Master filter** has three DJ filters, one knob each. **KNOB 1** filters the drums: every kit track, and what they send to FX I and FX II. Their reverb and echoes follow the filter, while what is already ringing in FX I and FX II rings out. **KNOB 2** filters the melodic tracks and what they send, before the drums and the FX returns join them. **KNOB 3** filters the whole mix, returns and all, after the compressor and the pump and before Master EQ's drive and the limiter. Turn a knob left of the middle for a low-pass that closes from 20 kHz down to 60 Hz, or right of it for a high-pass that opens from 20 Hz up to 8 kHz. In the middle (62 to 66) the filter is off and the sound is exactly as it would be without it, and a new project starts there. **KNOB 4** sets the resonance of all three, up to a strong peak at the cutoff, and the level is made up for it so a resonant sweep doesn't jump. A filter glides as you turn it, by hand or over MIDI, and fades in when you leave the middle. To take the drums out for a breakdown, turn **KNOB 1** to the left and leave the bass and chords playing. To thin the synths under a full kick, turn **KNOB 2**. For a build, open the mix's high-pass, and drop it back to the middle on the one. The screen draws each filter's curve, and each knob's bar grows from the middle, to the left for a low-pass and to the right for a high-pass.
+**Master filter** has three DJ filters, one knob each. **KNOB 1** filters the drums: every kit track, and what they send to FX1 and FX2. Their reverb and echoes follow the filter, while what is already ringing in FX1 and FX2 rings out. **KNOB 2** filters the melodic tracks and what they send, before the drums and the FX returns join them. **KNOB 3** filters the whole mix, returns and all, after the compressor and the pump and before Master EQ's drive and the limiter. Turn a knob left of the middle for a low-pass that closes from 20 kHz down to 60 Hz, or right of it for a high-pass that opens from 20 Hz up to 8 kHz. In the middle (62 to 66) the filter is off and the sound is exactly as it would be without it, and a new project starts there. **KNOB 4** sets the resonance of all three, up to a strong peak at the cutoff, and the level is made up for it so a resonant sweep doesn't jump. A filter glides as you turn it, by hand or over MIDI, and fades in when you leave the middle. To take the drums out for a breakdown, turn **KNOB 1** to the left and leave the bass and chords playing. To thin the synths under a full kick, turn **KNOB 2**. For a build, open the mix's high-pass, and drop it back to the middle on the one. The screen draws each filter's curve, and each knob's bar grows from the middle, to the left for a low-pass and to the right for a high-pass.
 
-A kit's sends go through its own filter too, just as its sound does. That's the dynamic filter on the Filter page under **ENV**. A kit's inserts don't reach its sends, so a kit with drive on Insert 1 sends clean hits to FX I and FX II.
+A kit's sends go through its own filter too, just as its sound does. That's the dynamic filter on the Filter page under **ENV**. A kit's inserts don't reach its sends, so a kit with drive on Insert 1 sends clean hits to FX1 and FX2.
 
 **Pump** is **KNOB 4** on Master out. Each time the kick plays, it lowers the mix by up to 24 dB and lets it swell back up. That's the big-beat breathing of house and French touch. When a kit drives the pump, through its kick or as a kit track, it lowers the melodic tracks and leaves the drums alone, so the kick keeps its punch. When a melodic track or the metronome drives it, it lowers everything. Accented kicks pump harder. The pump works even with comp at 0, and even when the kick is muted. So a silent kick can drive it: write a kick on a track, mute it, and the mix breathes to a beat nobody hears. At 0 the pump is off, and a new project starts there. Its **SEL** list has these rows:
 
@@ -1050,7 +1072,7 @@ A kit's sends go through its own filter too, just as its sound does. That's the 
 
 This pump works on the whole mix. A track's own pump LFO (above) still ducks just that track. Use the track's pump LFO for a bass that gets out of the kick's way while the rest plays on.
 
-<img src="img/screen-mix.png" width="240" alt="Mix: a row for each track with its level meter, fader and level in dB; knobs fx I, fx II and pan" title="The mixer"> <img src="img/screen-sends.png" width="240" alt="FX&#x27;s Sends page: the track&#x27;s sends to FX I (delay) and FX II (reverb lush), its pan and level" title="The sends"> <img src="img/screen-master.png" width="240" alt="Master EQ: low, mid and high, flat at 64" title="Master EQ"> <img src="img/screen-master-filter.png" width="240" alt="Master filter: three curves, the drums' a resonant low-pass at 5.8 kHz, the melodic group's and the mix's high-passes at 73 Hz; knobs drums LP 5.8 kHz, mel HP 73 Hz, mix HP 73 Hz, res 90" title="Master filter"> <img src="img/screen-master-out.png" width="240" alt="Master out: bars for drums, melodic, comp and pump; knobs drums 100, melodic 100, comp 30, pump 4.0 dB" title="Master out">
+<img src="img/screen-mix.png" width="240" alt="Mix: a row for each track with its level meter, fader and level in dB; knobs fx1, fx2 and pan" title="The mixer"> <img src="img/screen-sends.png" width="240" alt="FX&#x27;s Sends page: the track&#x27;s sends to FX1 (delay) and FX2 (reverb lush), its pan and level" title="The sends"> <img src="img/screen-master.png" width="240" alt="Master EQ: low, mid and high, flat at 64" title="Master EQ"> <img src="img/screen-master-filter.png" width="240" alt="Master filter: three curves, the drums' a resonant low-pass at 5.8 kHz, the melodic group's and the mix's high-passes at 73 Hz; knobs drums LP 5.8 kHz, mel HP 73 Hz, mix HP 73 Hz, res 90" title="Master filter"> <img src="img/screen-master-out.png" width="240" alt="Master out: bars for drums, melodic, comp and pump; knobs drums 100, melodic 100, comp 30, pump 4.0 dB" title="Master out">
 
 ### Bluetooth
 
@@ -1094,7 +1116,7 @@ Use Setup's **CLOCK** knob to decide who keeps time:
 
 A project from 0.7 or older opens on send if it sent the clock, and on internal if it didn't.
 
-Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX I is on 9, FX II on 10, and the master on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. Notes on 9 and 10 do nothing while FX I and FX II have them. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
+Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX1 is on 9, FX2 on 10, and the master on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. Notes on 9 and 10 do nothing while FX1 and FX2 have them. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
 
 You can also record LOOM-8 on a computer over USB, where it appears as an audio input with ten channels at 44.1 kHz. Channels 1 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and inserts. The send effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A track muted at the mixer is silent on its channel. To set the level of all ten, use USB audio on Setup's **SEL** list. With **follows volume**, MASTER sets it. With **full level**, the speaker follows MASTER and the recording stays at full level. With **stereo**, the master is recorded at full level, as with **full level**, and channels 3 to 10 are silent. Use **stereo** when you only record the master, because sending the tracks takes some of LOOM-8's time, which a busy song may need.
 
@@ -1138,7 +1160,7 @@ switch of the selected instrument track.
 | 80-90 | - | pan of sound 1-11 |
 | 102-112 | - | level of sound 1-11 |
 
-| CC | FX I / FX II | Master |
+| CC | FX1 / FX2 | Master |
 | --- | --- | --- |
 | 7 | return level | level |
 | 16-18 / 19 | the effect's knobs 1-3 / the return | EQ low / mid / high / drive |
@@ -1149,14 +1171,14 @@ switch of the selected instrument track.
 | 30 / 31 | - | Master filter: the drums' filter / the melodic filter |
 | 74 / 75 | low-pass / high-pass | Master filter: the mix's filter (74) |
 | 71 | - | Master filter: the resonance (all three) |
-| 93 | feed into FX II (channel 9 only) | - |
+| 93 | feed into FX2 (channel 9 only) | - |
 
 A mute CC (CC 9, or 16 to 26 on a kit) does what a tap on a mixer key on Mix does. While you record, a CC on a track's parameter records into that track's pattern lanes. Program Changes are ignored.
 
 
 Use CC IN, in Setup's **SEL** list (**GLO**), to tell LOOM-8 what a controller's knobs send. **absolute** is the setting to start with, for pots and faders. A CC's value is where the parameter goes. **relative** is for endless encoders that send relative values. On a Launchkey, set its encoders to relative. Each message turns the parameter by its amount, in the knob's own steps, so nothing jumps when the FM-1's value and the encoder's disagree. Both of the usual relative codes work: values around 64 (65 is +1, 63 is -1) and signed values (1 is +1, 127 is -1). Mutes work the same in both settings, because a mute is a switch. A value of 64 or more mutes, and less unmutes, so a pad that sends 127 and 0 mutes and unmutes. Like CC OUT, CC IN belongs to the FM-1 and is kept across projects.
 
-CC OUT is in Setup's **SEL** list (**GLO**) and is on to start with. With it on, when you turn a mapped knob or change a mapped **SEL** row by hand, LOOM-8 sends its CC on the track's channel, as long as the track's MIDI OUT is on. FX I, FX II and the master always send. Apart from mutes, LOOM-8 never sends back what comes in. It never sends lanes or presets either. It doesn't send a kit's CC 91 / 93, because each sound's own send is a separate parameter, and that isn't mapped.
+CC OUT is in Setup's **SEL** list (**GLO**) and is on to start with. With it on, when you turn a mapped knob or change a mapped **SEL** row by hand, LOOM-8 sends its CC on the track's channel, as long as the track's MIDI OUT is on. FX1, FX2 and the master always send. Apart from mutes, LOOM-8 never sends back what comes in. It never sends lanes or presets either. It doesn't send a kit's CC 91 / 93, because each sound's own send is a separate parameter, and that isn't mapped.
 
 Mutes are the exception. With CC OUT on, whenever a track's mute changes, LOOM-8 sends CC 9 on the track's channel (127 muted, 0 playing), as long as the track's MIDI OUT is on, so a controller's mute pads follow LOOM-8. Solo sends nothing.
 
@@ -1166,9 +1188,9 @@ came in over MIDI isn't sent back.
 
 When you turn the FM-1 on, LOOM-8 opens the project you saved or loaded last. It saves by itself three seconds after your last change, once it is stopped and silent, because writing to the flash would cut the sound. Until then the header shows a small gray square and **SAVE** lights. Press **SAVE** to save at once.
 
-To save to another slot, hold **SAVE** and press white key 1 to 3, or choose SAVE TO on **GLO**'s **SEL** list. If the slot holds another project, LOOM-8 asks first. NEW PROJECT starts in the first empty slot. To save only when you press **SAVE**, set AUTOSAVE to off on Setup's **SEL** list.
+To save to another slot, hold **SAVE** and press white key 1 to 3, or choose SAVE TO on Setup's **SEL** list (**GLO**). If the slot holds another project, LOOM-8 asks first. NEW PROJECT starts in the first empty slot. To save only when you press **SAVE**, set AUTOSAVE to off on Setup's **SEL** list.
 
-A new project starts with a band chosen at random from the factory presets: T1 the kit, and T2 to T8 a bass, synths, a pad, a lead, keys and the like. Projects have no names; **GLO**'s **SEL** list shows PROJ 1 to PROJ 3 with their tempo, and marks the empty slots and the open one.
+A new project starts with a band chosen at random from the factory presets: T1 the kit, and T2 to T8 a bass, synths, a pad, a lead, keys and the like. Projects have no names; Setup's **SEL** list shows PROJ 1 to PROJ 3 with their tempo, and marks the empty slots and the open one.
 
 **This fork loads only its own projects.** A project saved by the original LOOM-8, or by an earlier version of this fork with a different format, says OLD FORMAT and opens as a new one. User presets and user kits carry over.
 
@@ -1209,7 +1231,7 @@ These pages are the original's and have not been tested with this fork. From a t
 | EDIT (knit) | Osc 2, Mod, Levels | see [Knit](#knit) | | | | play |
 | EDIT (sample, loop modes) | Loop | loop start | loop len | | | play |
 | EDIT (tartan; tulle; lace; midi) | Voices, Morph; Sub, Grain; Exciter; Engine 2 | see the engine's section | | | | play |
-| EDIT, drum track | Engine, Sound, Sends | the key's knobs; model, random, pan, volume; its fx I, fx II | | | | black: the key; white: its steps |
+| EDIT, drum track | Engine, Sound, Sends | the key's knobs; model, random, pan, volume; its fx1, fx2 | | | | black: the key; white: its steps |
 | ENV | Envelope | attack | decay | sustain | release | play |
 | ENV again | Filter | cutoff | reso | env | keytrack | play; PRESETS: the type |
 | ENV again | Filter env (not on acid) | attack | decay | sustain | release | play |
@@ -1219,20 +1241,19 @@ These pages are the original's and have not been tested with this fork. From a t
 | ENV again, drum track | Kit env | delay | attack | random | length | play |
 | ENV again, drum track | Kit filter | low cut | comp | drive | hi cut | play; PRESETS: on or off |
 | FX | Insert 1, then Insert 2 | the effect's first | second | third | mix | play; PRESETS: the effect |
-| FX again | Sends | fx I | fx II | pan | level | play |
+| FX again | Sends | fx1 | fx2 | pan | level | play |
 | LFO | LFO, then LFO 2 | type; the type's fourth | its first; fifth | second | third | play |
 | ARP | Players | player | its first | its second | its third | play, through the player |
 | ARP again | Players 2, Hold (arp), Players 3 (random) | see [Players](#players) | | | | play |
-| GLO | Mix | fx I | fx II | pan | | ALGORITHM: level; white 1-8: tracks, black: a kit's sounds (tap mute, hold solo); SEL: the projects |
-| GLO again | FX I, FX II | the effect's first | second | third | return | play; PRESETS: the effect |
-| GLO again | Master EQ | low | mid | high | drive | |
-| GLO again | Master FX | the effect's first | second | third | mix | PRESETS: the effect |
-| GLO again | Master filter | drums | melodic | mix | res | |
-| GLO again | Master out | drums | melodic | comp | pump | SEL: pump by, release, accent, level |
+| GLO | Mix | fx1 | fx2 | pan | | ALGORITHM: level; white 1-8: tracks, black: a kit's sounds (tap mute, hold solo) |
+| GLO again | FX: FX1, FX2 | the effect's first | second | third | return | ALGORITHM: the tab; play; PRESETS: the effect; hold GLO: its extras |
+| | FX: SEND1, SEND2 | HP | LP | >FX2 (SEND1) | | PRESETS: the effect |
+| GLO again | MASTER: EQ | low | mid | high | drive | ALGORITHM: the tab |
+| | MASTER: FX | the effect's first | second | third | mix | PRESETS: the effect |
+| | MASTER: FILTER | drums | melodic | mix | res | |
+| | MASTER: OUT | drums | melodic | comp | pump | hold GLO: pump source, release, accent, level |
 | GLO again | LFO | shape | rate | amount | dest | black: the tracks it moves; white 1-11: a kit's sound, 12 all |
-| GLO again | Setup | lights | clock | notes | theme | SEL: tempo, Bluetooth, USB, CC, autosave, MOD VIEW, CPU |
-
-FX I and FX II, picked on Mix, have **EDIT** pages of their own: the effect's three knobs and the return, then high-pass, low-pass and the send into FX II.
+| GLO again | Setup | lights | clock | notes | theme | SEL: the projects, tempo, Bluetooth, USB, CC, autosave, MOD VIEW, CPU |
 
 ## Questions
 
@@ -1250,7 +1271,7 @@ Yes. Set QUANT in the piano roll's **SEL** list: how far notes are pulled onto t
 
 ### Is there sidechain?
 
-Yes, the pump. Press **GLO** to Master out and turn **KNOB 4**. The whole mix ducks with the kick. Press **SEL** to choose what drives it.
+Yes, the pump. Press **GLO** until you reach MASTER, turn **ALGORITHM** to OUT and turn **KNOB 4**. The whole mix ducks with the kick. To choose what drives it, hold **GLO** and turn **KNOB 1**.
 
 ### Can I use my own drum samples?
 

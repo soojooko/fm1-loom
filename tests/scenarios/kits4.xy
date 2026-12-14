@@ -26,10 +26,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Setup
 tap SEL
 row THEME

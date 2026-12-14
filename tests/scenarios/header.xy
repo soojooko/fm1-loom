@@ -60,8 +60,7 @@ shot bar16.png
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 wait 80
 shot master.png

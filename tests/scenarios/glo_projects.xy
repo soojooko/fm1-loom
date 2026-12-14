@@ -13,8 +13,13 @@ wait 50
 projsave 2
 expect slot 2 985 2
 expect projslot 2
-# GLO's list: the projects first, the open one marked
+# Setup's list: the projects first, the open one marked (GLO's sections: Mix on to Setup)
 tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+expect page Setup
 tap SEL
 expect listopen 1
 rowval PROJ 1 = 122 bpm, 1 bar

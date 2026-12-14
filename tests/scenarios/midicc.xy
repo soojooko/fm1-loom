@@ -327,32 +327,30 @@ wait 20
 expect ccst 177
 expect ccd1 95
 tap GLO
+tap GLO
+tap GLO
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
 # the master's pump amount (Master out: GLO's seventh page, KNOB 4; MS_LEVEL itself is the SEL list's LEVEL row,
 # not a knob there) on channel 11
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Master_out
 ccreset
 turn K4 1
 wait 20
 expect ccst 186
 expect ccd1 27
-# the SEL list's MASTER LEVEL row (A_LEVEL), turned by hand: its CC too
+# the master level (GLO held, KNOB 4), turned by hand: its CC too
 ccreset
-tap SEL
-row MASTER LEVEL
+press GLO
+wait 500
 expect ccouts 0
 ccreset
-turn ALGO 1
+turn K4 1
 wait 20
 expect ccst 186
 expect ccd1 7
-# tap HOME closes the list (SEL on a PICK row doesn't: list_sel's A_LEVEL is a no-op)
-tap HOME
+release GLO
 expect page Master_out
 # CC OUT off (Setup's SEL list): nothing sent
 tap GLO
@@ -362,10 +360,6 @@ tap SEL
 row CC OUT
 turn ALGO -1
 tap HOME
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 tap GLO
@@ -381,16 +375,6 @@ ccreset
 turn K4 1
 wait 20
 expect ccouts 0
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 expect page Setup
@@ -411,7 +395,7 @@ wait 20
 expect ccouts 1
 expect ccst 184
 expect ccd1 16
-tap GLO
+turn ALGO 1
 expect page FX_II
 ccreset
 turn K1 1
@@ -448,9 +432,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Mix
 param 2 48 100
 out
@@ -464,8 +445,8 @@ expect_out USB B1 07 63
 projnew
 tap GLO
 tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 expect page Master_FX
 turn PRESET 17
 wait 20

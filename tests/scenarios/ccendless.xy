@@ -7,10 +7,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Setup
 tap SEL
 row CC IN
@@ -63,16 +59,6 @@ midi B0 12 00
 wait 60
 expect mixk1 0
 # absolute again: the value is the place
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Setup
 tap SEL
 row CC IN

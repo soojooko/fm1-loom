@@ -61,10 +61,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Setup
 tap SEL
 row THEME
@@ -74,9 +70,7 @@ turn ALGO -1
 tap HOME
 expect theme 0
 expect sendnotes 0
-# SAVE TO its own slot (GLO's list): the settings reach the slot's header, kept over a restart
-tap GLO
-tap GLO
+# SAVE TO its own slot (Setup's list): the settings reach the slot's header, kept over a restart
 tap SEL
 row SAVE TO
 tap SEL

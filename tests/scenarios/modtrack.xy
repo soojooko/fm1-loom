@@ -115,9 +115,8 @@ expect live2.cut >40
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 expect page Master_filter
 press SEQ
 wait 400

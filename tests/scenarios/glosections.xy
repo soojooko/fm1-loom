@@ -1,0 +1,82 @@
+# GLO's five sections (2026-12-14): Mix, FX, Master, LFO, Setup (and Debug, the simulator being a debug build). GLO
+# steps through them; FX and Master have tabs, which ALGORITHM (SELECT with CONTROL X-Y) goes through, round both ways,
+# and each keeps the one left on it. SELECT stays the track
+wait 300
+projnew
+wait 100
+expect page Steps
+tap GLO
+expect page Mix
+expect pages 6
+tap GLO
+expect page FX_I
+turn ALGO 1
+expect page FX_II
+turn ALGO 1
+expect page Send_1
+turn ALGO 1
+expect page Send_2
+turn ALGO 1
+expect page FX_I
+turn ALGO -1
+expect page Send_2
+turn ALGO -2
+expect page FX_II
+expect trk 1
+turn SELECT 1
+expect trk 2
+expect page FX_II
+wait 2000
+shot fx2.png
+tap GLO
+expect page Master_EQ
+turn ALGO -1
+expect page Master_out
+turn ALGO 1
+expect page Master_EQ
+turn ALGO 1
+expect page Master_FX
+turn ALGO 1
+expect page Master_filter
+turn SELECT 2
+expect trk 4
+wait 200
+shot master_filter.png
+# the sections without tabs: ALGORITHM leaves them be
+tap GLO
+expect page LFO
+turn ALGO 1
+expect page LFO
+tap GLO
+expect page Setup
+turn ALGO 1
+expect page Setup
+tap GLO
+expect page Debug
+tap GLO
+expect page Mix
+# FX and Master as they were left
+tap GLO
+expect page FX_II
+tap GLO
+expect page Master_filter
+# from another button's page: the page left
+tap SEQ
+expect page Steps
+tap GLO
+expect page Master_filter
+# GLO held and PRESETS: the sections
+press GLO
+turn PRESET 1
+expect page LFO
+turn PRESET -1
+expect page Master_filter
+turn PRESET -1
+expect page FX_II
+release GLO
+expect page FX_II
+# a list open: ALGORITHM changes its values, not the tab
+tap SEL
+turn ALGO 1
+tap HOME
+expect page FX_II

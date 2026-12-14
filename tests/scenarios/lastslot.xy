@@ -6,6 +6,10 @@ bpm 90
 wait 50
 expect tempo 90
 tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 tap SEL
 row SAVE TO
 turn ALGO 1
@@ -20,6 +24,10 @@ expect tempo 90
 tap HOME
 bpm 100
 tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 tap SEL
 row SAVE TO
 turn ALGO -1
@@ -33,6 +41,10 @@ reboot
 wait 400
 expect tempo 100
 # slot 2 loaded (not changed): a restart opens slot 2
+tap GLO
+tap GLO
+tap GLO
+tap GLO
 tap GLO
 tap SEL
 row PROJ 2

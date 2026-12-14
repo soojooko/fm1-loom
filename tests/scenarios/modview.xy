@@ -127,10 +127,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page Setup
 tap SEL
 listen
@@ -169,10 +165,6 @@ expect dirty 0
 reboot
 wait 400
 expect modview 0
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 tap GLO

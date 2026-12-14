@@ -13,9 +13,8 @@ tap GLO
 expect page Mix
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 wait 400
 expect page Master_filter
 wait 40
@@ -66,9 +65,8 @@ expect mst.fres 127
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 expect page Master_filter
 press GLO
 wait 1000

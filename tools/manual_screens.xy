@@ -139,25 +139,23 @@ tap GLO
 expect page FX_I
 wait 600
 shot fx1.png
-tap GLO
-tap SEL
-turn SELECT 1
-turn ALGO -1
-turn ALGO -1
-turn ALGO -1
-turn ALGO -1
-turn ALGO -1
-tap SEL
+turn ALGO 1
+press GLO
+turn K1 -1
+turn K1 -1
+turn K1 -1
+turn K1 -1
+turn K1 -1
+release GLO
 wait 3000
 shot fx2_hall.png
-tap SEL
-turn SELECT 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-turn ALGO 1
-tap SEL
+press GLO
+turn K1 1
+turn K1 1
+turn K1 1
+turn K1 1
+turn K1 1
+release GLO
 tap ARP
 turn K1 1
 wait 3000
@@ -196,11 +194,8 @@ shot drum_key_filter.png
 tap ENV
 wait 600
 shot drum_envelope.png
-# ---- mix and master (GLO comes back to its last page: on from there)
-# (the simulator has a Debug page too: nine taps from FX II round to Mix)
-tap GLO
-tap GLO
-tap GLO
+# ---- mix and master (GLO comes back to its last page, FX2: on through the sections; the simulator has a Debug
+# section too)
 tap GLO
 tap GLO
 tap GLO
@@ -214,12 +209,11 @@ shot mix.png
 tap PLAY
 tap GLO
 tap GLO
-tap GLO
 expect page Master_EQ
 wait 3000
 shot master.png
-tap GLO
-tap GLO
+turn ALGO 1
+turn ALGO 1
 expect page Master_filter
 spin K1 -16
 spin K2 16
@@ -233,7 +227,7 @@ spin K1 16
 spin K2 -16
 spin K3 -16
 spin K4 -90
-tap GLO
+turn ALGO 1
 expect page Master_out
 spin K4 21
 tap PLAY

@@ -119,17 +119,17 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
  * Engine and Play */
 enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_MENV1, P_MENV2, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
-       P_STATUS, P_MOD, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
+       P_STATUS, P_MOD, P_SEND1, P_SEND2, NPAGES };   /* (P_MOD: the MOD track's one page, SEQ's when it is picked) */
 static const char *const PAGE_NAME[NPAGES] = {"Home", "Song", "Steps", "More", "Engine", "Play", "Play 2", "Sub", "Osc 2", "Mod",
                                               "Envelope",
                                               "Filter", "Filter env", "Kit filter", "Mod env 1", "Mod env 2", "Insert 1", "Insert 2", "Sends", "FX I",
                                               "FX II", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Mix",
                                               "Master EQ", "Master FX", "Master filter", "Master out", "LFO", "Setup",
-                                              "Debug", "Lanes"};
+                                              "Debug", "Lanes", "Send 1", "Send 2"};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
 static const char *const GLFO_SHAPE[NGS + 1] = {"off", "sine", "triangle", "saw up", "saw down", "square", "random"};
-static const char *const GLFO_DEST[NGD] = {"cutoff", "reso", "pitch", "pan", "volume", "FX I", "FX II", "insert 1"};
+static const char *const GLFO_DEST[NGD] = {"cutoff", "reso", "pitch", "pan", "volume", "FX1", "FX2", "insert 1"};
 static void glfo_rate_text(int v, char *t)       /* synth.c glfo_hz: 16 bars .. 1/16 synced, then 0.02 .. 10 Hz */
 {
     static const char *const SYNC[GL_SYNC_N] = {"16 bars", "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8",
@@ -170,9 +170,45 @@ static const struct { uint8_t btn, first, n; } PAGE_BTN[] = {
                                                      * page_button) */
 #define NPAGE_BTN (sizeof PAGE_BTN / sizeof PAGE_BTN[0])
 #define G_GLO 7                                      /* (PAGE_BTN's GLO) */
+/* GLO's sections (2026-12-14): Mix, FX (the two effects), Master (EQ, FX, filter, out), LFO, Setup, and Debug in a
+ * debug build. GLO steps through the sections; FX and Master have their pages as tabs, SELECT picks one */
+enum { GLS_MIX, GLS_FX, GLS_MASTER, GLS_LFO, GLS_SETUP, GLS_DEBUG, GLS_N };
+static const char *const GLO_SEC_NAME[GLS_N] = {"MIX", "FX", "MASTER", "LFO", "SETUP", "DEBUG"};
+static const uint8_t GLO_FIRST[GLS_N] = {P_MIX, P_FX1, P_MASTER, P_GLFO, P_SETUP, P_STATUS};
+static const uint8_t GLO_TAB_PAGE[8] = {P_FX1, P_FX2, P_SEND1, P_SEND2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3};
+static const char *const GLO_TAB_NAME[8] = {"FX1", "FX2", "SEND1", "SEND2", "EQ", "FX", "FILTER", "OUT"};
+/* FX's SEND1 and SEND2 (2026-12-15): an effect's own screen, its knobs what goes into it */
+static int send_page(int p) { return p == P_SEND1 || p == P_SEND2; }
+static int fx_of_send(int p) { return p == P_SEND2 ? P_FX2 : P_FX1; }   /* the effect page it shows */
+static int glo_sec(int p)                            /* GLO's section of page p, -1: not GLO's */
+{
+    switch (p) {
+    case P_MIX: return GLS_MIX;
+    case P_FX1: case P_FX2: case P_SEND1: case P_SEND2: return GLS_FX;
+    case P_MASTER: case P_MASTER2: case P_MFILT: case P_MASTER3: return GLS_MASTER;
+    case P_GLFO: return GLS_LFO;
+    case P_SETUP: return GLS_SETUP;
+    case P_STATUS: return GLS_DEBUG;
+    }
+    return -1;
+}
+static int glo_tab_n(int p)                          /* the tabs of page p's section (0: none) */
+{
+    const int s = glo_sec(p);
+    return s == GLS_FX || s == GLS_MASTER ? 4 : 0;
+}
+static int glo_tab_at(int p) { return glo_sec(p) == GLS_FX ? 0 : 4; }   /* (and the first in GLO_TAB_*) */
+static int glo_tab(int p)                            /* page p's place among them */
+{
+    const int a = glo_tab_at(p), n = glo_tab_n(p);
+    for (int i = 0; i < n; i++)
+        if (GLO_TAB_PAGE[a + i] == p)
+            return i;
+    return 0;
+}
 static int page_group(int p)
 {
-    if (p == P_FX1 || p == P_FX2)                    /* (FX I and FX II: GLO's, after Mix) */
+    if (p == P_FX1 || p == P_FX2 || send_page(p))    /* (FX I and FX II: GLO's, after Mix) */
         return G_GLO;
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (p >= PAGE_BTN[i].first && p < PAGE_BTN[i].first + PAGE_BTN[i].n)
@@ -184,7 +220,7 @@ static const char *const BTN_LABEL[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GL
                                           "PLAY", "REC", "OCT-", "OCT+"};
 
 /* the tracks: 1-8, then the aux tracks (the tag's short names, the pages' long ones) */
-static const char *const TRACK_NAME[NALLTRK] = {"T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "LFO", "FX I", "FX II"};
+static const char *const TRACK_NAME[NALLTRK] = {"T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "LFO", "FX1", "FX2"};
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 static const char *const TS_NAME[NTS] = {"1/2", "1", "2", "3", "4", "5", "6", "8", "16"};
 static const char *const LIGHTS_NAME[3] = {"off", "on", "keys"};
@@ -293,7 +329,7 @@ static struct {
                                                       * was when PLAY was pressed */
     uint8_t last_roll;                               /* SEQ's page last shown: 1 the pattern editor, 0 the song */
     uint8_t playing;
-    uint32_t sig[6];
+    uint32_t sig[7];
     uint8_t song_top;                                /* the song screen: the first track row shown (T1..T3) */
     uint8_t song_mod;                                /* its cursor is on the MOD row (SEQ + SELECT): kept while
                                                       * on other pages */
@@ -316,6 +352,8 @@ static struct {
     uint8_t learn_said;                              /* SEQ held: LEARN_MSG shown for this hold */
     uint16_t val_gone;                               /* a value turned off past its lowest: lane and step (val_key):
                                                       * a click up there puts the lowest back (0: none) */
+    uint8_t glo_tab[2];                              /* GLO's FX and Master: the tab's page last on screen (0: the
+                                                      * first) */
     uint8_t last_pg[8];                              /* each page button's page last on screen (PAGE_BTN's first 8; SEQ's
                                                       * may be Lanes): pressed from elsewhere it opens that one (0: none) */
     uint8_t roll_trk;                                /* the piano roll's track when last on screen */
@@ -376,13 +414,13 @@ static const char *const ACTION_NAME[NACTIONS] = {
     "COPY PATTERN", "PASTE PATTERN", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND",
     "AT END", "NEW PROJECT", "USB AUDIO",
     "ALL NOTES OFF", "EFFECT", "REMOVE", "PLAY MODE", "FILTER TYPE", "HIGH-PASS", "LOW-PASS",
-    "SEND TO FX II", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
+    "SEND TO FX2", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
     "RANDOMIZE SOUNDS", "MIDI OUT", "COPY STEP", "PASTE STEP",
     "PASTE LOCKS ONLY", "DOUBLE PATTERN", "CLEAR LOCKS", "CC OUT", "GROOVE TYPE", "KIT", "SAVE KIT", "KNOB CC",
     "USB PORT", "BT MIDI", "BT AUDIO", "AUDIO DEVICE", "MIDI DEVICE", "DEVICE", "LOOK AGAIN", "FORGET", "DISCONNECT",
     "PASTE", "COPY TO EMPTY", "COPY SOUND", "PASTE SOUND", "COPY DRUM", "PASTE DRUM",
     "KIT FILTER", "LARGE TYPE", "CC IN",
-    "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "REMOVE LANE", "CLEAR LANE", "SHAPE", "FX I", "FX II", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
+    "MOD VIEW", "CPU", "PROJ 1", "PROJ 2", "PROJ 3", "REMOVE LANE", "CLEAR LANE", "SHAPE", "FX1", "FX2", "OSC 1 LEVEL", "SWEEP TO", "EXTRA 1", "EXTRA 2", "EXTRA 3", "EXTRA 4",
     "TARGET", "RELEASE", "LOOP", "TARGET", "RELEASE", "LOOP", "SPLIT SLICE", "MERGE SLICE", "EVEN SLICES",
     "USE SAMPLE'S SLICES", "MIDI CHANNEL", "TEMPO", "DELETE BAR", "SCALE", "GROOVE AMOUNT", "CONTROL"};
 _Static_assert(NPROJ == 3, "GLO's list: an action a slot (A_PROJ1..A_PROJ3)");
@@ -679,11 +717,13 @@ static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, const char *s
  * encoders' line, the footer). Large type (Setup > SEL > LARGE TYPE, gfx_loom.c loom_type) gives the header, the
  * tag and the knobs more room and the picture less; the hints stay where and as they are */
 typedef struct { int16_t hdr_h, main_y, main_h, tag_y, tag_h, knb_y, knb_h, enc_y, foot_y; } bands_t;
-static const bands_t BANDS[4] = {{24, 24, 120, 172, 14, 186, 54, 208, 224},   /* (normal: the knobs at the foot, no hints: 2026-12-07) */
+static const bands_t BANDS[5] = {{24, 24, 120, 172, 14, 186, 54, 208, 224},   /* (normal: the knobs at the foot, no hints: 2026-12-07) */
                                  {30, 30, 82, 112, 24, 136, 72, 208, 224},
                                  {30, 30, 98, 128, 24, 152, 72, 224, 224},   /* (large, Steps: one hint row) */
-                                 {24, 24, 148, 172, 14, 186, 54, 208, 224}};   /* (normal, the piano roll: the picture down
+                                 {24, 24, 148, 172, 14, 186, 54, 208, 224},    /* (normal, the piano roll: the picture down
                                                       * to the tag, 2026-12-07) */
+                                 {24, 46, 120, 172, 14, 186, 54, 208, 224}};   /* (normal, GLO's FX and Master: the tabs
+                                                      * under the header, the picture below them, 2026-12-14) */
 static const bands_t *band = &BANDS[0];
 static uint8_t large_on;                             /* the band is not BANDS[0] (a byte: 400 B smaller than comparing) */
 #define HDR_H (band->hdr_h)
@@ -1026,7 +1066,7 @@ static int fx_page(int p) { return p == P_FX1 || p == P_FX2; }
 /* the track a page's knobs edit: the FX pages their effect track, Character and Sends the instrument */
 static int page_trk(int p)
 {
-    return p == P_FX1 ? AUX_FX1 : p == P_FX2 ? AUX_FX2 : p == P_SENDS || p == P_CHARACTER || p == P_INSERT ? inst_trk()
+    return p == P_FX1 || p == P_SEND1 ? AUX_FX1 : p == P_FX2 || p == P_SEND2 ? AUX_FX2 : p == P_SENDS || p == P_CHARACTER || p == P_INSERT ? inst_trk()
                                                                                                   : sel_trk();
 }
 /* the slot pages (one layout, one code: Insert 1 and 2, FX I and II, Master FX): a page's slot (0, 1) and track, Insert
@@ -1085,7 +1125,7 @@ static int group_n(int g)
     if (b == B_FX)
         return is_midi(trk) ? 1 : 3;                 /* (grp_page: Insert 1, Insert 2, Sends; a MIDI track none) */
     if (b == B_GLO)
-        return DEBUG_BUILD ? 10 : 9;                 /* Debug last, in a debug build only */
+        return DEBUG_BUILD ? GLS_N : GLS_N - 1;      /* its sections (Debug last, in a debug build only) */
     return PAGE_BTN[g].n;
 }
 /* a button's i-th page now (ARP's depend on the player: the arp has Hold before Weave; the conductor and the
@@ -1141,10 +1181,11 @@ static int grp_page(int g, int i)
         static const uint8_t FXP[3] = {P_CHARACTER, P_INSERT, P_SENDS};
         return FXP[(i < 0 ? 0 : i) % 3];
     }
-    if (PAGE_BTN[g].btn == B_GLO) {                  /* Mix, the two effects, the master's, the LFO, Setup, Debug */
-        static const uint8_t GLP[10] = {P_MIX, P_FX1, P_FX2, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
-                                        P_STATUS};
-        return GLP[i >= 0 && i < 10 ? i : 0];
+    if (PAGE_BTN[g].btn == B_GLO) {                  /* i: a section (GLS_*); FX and Master at the tab last shown */
+        i = i >= 0 && i < GLS_N ? i : 0;
+        if ((i == GLS_FX || i == GLS_MASTER) && ui.glo_tab[i - GLS_FX])
+            return ui.glo_tab[i - GLS_FX];
+        return GLO_FIRST[i];
     }
     if (PAGE_BTN[g].btn == B_ARP) {
         static const uint8_t ARPP[3] = {P_PLAYERS, P_PLAYERS2, P_PLAYERS3};
@@ -1158,6 +1199,8 @@ static int grp_page(int g, int i)
 static int grp_index(int p)
 {
     int g = page_group(p), n = group_n(g);
+    if (glo_sec(p) >= 0)                             /* (GLO's: the section, whichever its tab) */
+        return glo_sec(p);
     for (int i = 0; i < n; i++)
         if (grp_page(g, i) == p)
             return i;
@@ -1368,8 +1411,11 @@ static void hdr_title(int32_t x, int32_t room, int info)
     const int32_t y = cap_y(0, HDR_H, &LFONT_B), end = x + room, gap = 3, sl = text_w(&LFONT_S, "/") + 2 * gap;
     char name[24], pb[8], bb[24];
     const char *pt = 0, *br = 0;
+    const int sec = lst.open && lst.bt ? -1 : glo_sec(ui.page);   /* (GLO's: its section, then its tab) */
     s_upper(name, lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices")
-                                     : page_name_of(ui.page, sel_trk()), sizeof name);
+                                     : sec >= 0 ? GLO_SEC_NAME[sec] : page_name_of(ui.page, sel_trk()), sizeof name);
+    if (sec >= 0 && glo_tab_n(ui.page))
+        pt = GLO_TAB_NAME[glo_tab_at(ui.page) + glo_tab(ui.page)];
     x = text_fit(x, y, &LFONT_B, name, room, K_TEXT);
     if ((info >> 16) & 255)
         { num_s((uint32_t)(info >> 16) & 255u, s_cat(pb, "P ")); pt = pb; }
@@ -1447,6 +1493,15 @@ static void toast_row(int kind, const char *a, const char *b)
 static int mod_pat_now(void);                    /* (the MOD track, below) */
 static int mod_len_now(void);
 static int lane_at(void);
+/* the track the header names: the page's; GLO's sections the one selected (Mix: FX I and II too; elsewhere in GLO an
+ * effect's strip selected: the instrument picked last) */
+static int hdr_trk(void)
+{
+    const int sec = glo_sec(ui.page);
+    if (sec < 0)
+        return page_trk(ui.page);
+    return sec == GLS_MIX || sel_trk() < NTRK ? sel_trk() : ui.last_inst;
+}
 static void draw_header(void)
 {
     char t[40];
@@ -1457,7 +1512,7 @@ static void draw_header(void)
                                          (uint32_t)ext << 12 | (uint32_t)ask << 14 | (uint32_t)proj.tempo_x10 << 16);
     h = hash_u(h, (uint32_t)(batt + 1));
     h = hash_u(h, (uint32_t)cnt | (uint32_t)playing() << 8 | (uint32_t)is_drum(sel_trk()) << 9 |
-                      (uint32_t)page_trk(ui.page) << 10 | (uint32_t)trk_ink(page_trk(ui.page)) << 16);
+                      (uint32_t)hdr_trk() << 10 | (uint32_t)trk_ink(hdr_trk()) << 16);
     h = hash_u(h, (uint32_t)seq.rec_wait << 8);
     if (msg)
         h = hash_u(h, ui.msg_until ^ (uint32_t)ui.msg_no << 31);
@@ -1502,9 +1557,10 @@ static void draw_header(void)
                 * battery, an unsaved change a small square beside it */
         const int32_t y = cap_y(0, HDR_H, &LFONT_B);
         int32_t r = 236 - BATT_W, x = 4;
-        if ((ui.page >= P_SONG && ui.page <= P_PLAYERS3) || ui.page == P_MOD) {   /* a track's page (the other tracks: two letters) */
+        if ((ui.page >= P_SONG && ui.page <= P_PLAYERS3) || ui.page == P_MOD || glo_sec(ui.page) >= 0) {   /* a track's
+                                                      * page, and GLO's (the other tracks: two letters) */
             static const char *const AUX[NALLTRK - NTRK] = {"LF", "F1", "F2"};
-            const int md = ui.page == P_MOD || mod_sel(), pt = md ? AUX_GLFO : page_trk(ui.page);
+            const int md = ui.page == P_MOD || mod_sel(), pt = md ? AUX_GLFO : hdr_trk();
             if (pt < NTRK)
                 num_s((uint32_t)pt + 1u, t);
             x = cv_text(x, y, &LFONT_B, md ? "MD" : pt < NTRK ? t : AUX[pt - NTRK], trk_ink(pt)) + 8;
@@ -2068,10 +2124,11 @@ static int mod_page_param(int tgt, int pg, int k)
 }
 /* knob k of the page shown: its target (*tgt a track, MODT_MST the master) and parameter, -1 none (a list, a lock or
  * step editor, a page of no sound) */
+static int glo_held(void);
 static int knob_target(int k, int *tgt)
 {
     int pg = ui.page, trk = sel_trk();
-    if (lst.open || ui.lockpg || ui.held || rec_settings() || k < 0 || k > 3)
+    if (lst.open || ui.lockpg || ui.held || rec_settings() || glo_held() || k < 0 || k > 3)
         return -1;
     if (pg == P_MASTER || pg == P_MASTER2 || pg == P_MFILT || pg == P_MASTER3) {
         *tgt = MODT_MST;
@@ -2584,6 +2641,47 @@ static void mm_knobs(knob_t *k)
 }
 /* the song's and the piano roll's knobs (2026-12-11): 1 MOD, 2 MOVE. SEQ held: 1 PATTERN, 2 its length (the song:
  * BARS), 3 START, 4 LOOP. In: k[0] PATTERN, k[1] the length, k[2] MOVE */
+/* GLO held (HOLD_MS, or a knob turned): a page's second knobs (2026-12-15), what its SEL list had: an effect's extras
+ * (FX1, FX2, Master FX: knob r its extra r), Master out's four. A page with none: nothing changes */
+static int glo_extra(int r)                          /* extra r's parameter on the page, -1 none */
+{
+    uint8_t mp[NTP];
+    int st, q;
+    if (ui.page != P_FX1 && ui.page != P_FX2 && ui.page != P_MASTER2)
+        return -1;
+    const uint8_t *par = slot_vals(ui.page, mp, &st, &q);
+    const int p = TP_SLOT[q][SL_X1 + r];
+    return tp_info_par(p, par)->name[0] == '-' ? -1 : p;
+}
+static int glo_held(void)
+{
+    if (!(ui.btn >> B_GLO & 1u) || (ui.btn & (1u << B_SEQ | 1u << B_SEL | 1u << B_HOME)) || lst.open || ui.ask)
+        return 0;
+    if (!((ui.btn_used >> B_GLO & 1u) || plat_ms() - ui.btn_t[B_GLO] >= HOLD_MS))
+        return 0;
+    return ui.page == P_MASTER3 || glo_extra(0) >= 0 || glo_extra(1) >= 0 || glo_extra(2) >= 0 || glo_extra(3) >= 0;
+}
+static void glo_knobs(knob_t *k)
+{
+    if (ui.page == P_MASTER3) {                      /* what drives the pump, its release and accent, the level */
+        static char by[8], rel[12];
+        const uint8_t *m = proj.master;
+        s_cat(num_i((int32_t)(master_pump_ms(m[MS_PUMP_REL]) + 0.5f), rel), " ms");
+        kv(&k[0], "SOURCE", m[MS_PUMP_BY] == PB_METRO ? "metro" : pump_by_text(m[MS_PUMP_BY], by), 0, 0);
+        kv(&k[1], "RELEASE", rel, m[MS_PUMP_REL], 127);
+        kv(&k[2], "ACCENT", m[MS_PUMP_ACC] ? "on" : "off", m[MS_PUMP_ACC] != 0, 1);
+        kn(&k[3], "LEVEL", m[MS_LEVEL], 127);
+        return;
+    }
+    uint8_t mp[NTP];
+    int st, q;
+    const uint8_t *par = slot_vals(ui.page, mp, &st, &q);
+    for (int r = 0; r < 4; r++) {
+        const int p = glo_extra(r);
+        if (p >= 0)
+            kpar_val(&k[r], par, p, par[p]);
+    }
+}
 static void seq_knobs(knob_t *k, int song)
 {
     static const char *const SONG[4] = {"song", "pattern", "bar", "loop"}, *const STEPS[4] = {"pattern", "bar", "step", "loop"};
@@ -2624,6 +2722,10 @@ static void page_knobs(knob_t *k)
     memset(k, 0, 4 * sizeof k[0]);
     for (int i = 0; i < 4; i++)
         k[i].live = -1;
+    if (glo_held()) {
+        glo_knobs(k);
+        return;
+    }
     if (rec_settings()) {                            /* REC held: CLICK, COUNT-IN, REC MODE, +STEP (START: SEQ held's) */
         kname(&k[0], "CLICK", METRO_NAME, (int)(proj.metronome % 3u), 3);
         kname(&k[1], "COUNT-IN", CIN_NAME, proj.rsv[0] < 4u ? proj.rsv[0] : 0, 4);
@@ -2712,14 +2814,22 @@ static void page_knobs(knob_t *k)
     case P_FX1: case P_FX2: case P_CHARACTER: case P_INSERT: case P_MASTER2:   /* a slot (its effect: PRESETS, SEL) */
         slot_knobs(k, p);
         break;
+    case P_SEND1: case P_SEND2: {                    /* what goes into the effect: high-pass, low-pass, FX1 into FX2 */
+        const uint8_t *par = proj.trk[page_trk(p)].par;
+        kn(&k[0], "HP", par[TP_FENV], 127);
+        kn(&k[1], "LP", par[TP_CUT], 127);
+        if (p == P_SEND1)
+            kn(&k[2], ">FX2", par[TP_SEND2], 127);
+        break;
+    }
     case P_SENDS: {                                  /* the instrument's sends (a kit's: the key's), pan and level */
         int it = inst_trk();
         ktp(&k[0], it, is_drum(it) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_SEND1) : TP_SEND1);
         ktp(&k[1], it, is_drum(it) ? TP_DRUM(ui.dsound % DL_NSOUND, DP_SEND2) : TP_SEND2);
         ktp(&k[2], it, TP_PAN);
         ktp(&k[3], it, TP_LEVEL);
-        k[0].name = "fx I";
-        k[1].name = "fx II";
+        k[0].name = "fx1";
+        k[1].name = "fx2";
         break;
     }
     case P_PLAY:
@@ -2728,7 +2838,7 @@ static void page_knobs(knob_t *k)
             kn(&k[0], "LOW CUT", par[TP_FENV], 127);
             kn(&k[1], "HIGH CUT", par[TP_CUT], 127);
             if (trk == AUX_FX1)
-                kn(&k[2], "SEND TO FX II", par[TP_SEND2], 127);
+                kn(&k[2], "SEND TO FX2", par[TP_SEND2], 127);
         } else if (!is_aux(trk))
             for (int i = 0; i < 4; i++)
                 ktp(&k[i], trk, tp_page_param(p, i, trk));
@@ -2742,8 +2852,8 @@ static void page_knobs(knob_t *k)
                 ktp(&k[1], trk, TP_SEND2);
             }
             ktp(&k[2], trk, TP_PAN);
-            k[0].name = "FX I";
-            k[1].name = "FX II";
+            k[0].name = "FX1";
+            k[1].name = "FX2";
         }
         break;
     case P_MASTER: case P_MFILT: case P_MASTER3:
@@ -3334,7 +3444,7 @@ static int pat_first_empty(int trk)
     return -1;
 }
 static void list_head(const char *t) { list_add(t, 0, LK_HEAD, 0); }
-/* GLO's list, first: the slots (the open one marked) with their tempo and song bars as saved, then SAVE TO and NEW
+/* Setup's list, first: the slots (the open one marked) with their tempo and song bars as saved, then SAVE TO and NEW
  * PROJECT */
 static const char *const PROJ_ROW[2][NPROJ] = {{"PROJ 1", "PROJ 2", "PROJ 3"},
                                                 {"PROJ 1 (OPEN)", "PROJ 2 (OPEN)", "PROJ 3 (OPEN)"}};
@@ -3554,7 +3664,7 @@ static int slot_fits(int pg, int ef, int md)
  * would find none where the slot is: slot_fits), the effect's extras, a send's filter and FX I's feed into FX II */
 static void list_slot(int pg)
 {
-    static char nm[4][12], vt[4][16], hp[8], lp[8], fd[8];
+    static char nm[4][12], vt[4][16];
     uint8_t mp[NTP];
     int st, q, g = EFG_NONE;
     const uint8_t *par = slot_vals(pg, mp, &st, &q);
@@ -3565,46 +3675,16 @@ static void list_slot(int pg)
         list_add(EFX[ef].name, ef == cur ? "in use" : slot_fits(pg, ef, EFX[ef].xdef[0]) ? 0 : "no memory", LK_ACTION,
                  A_EFFECT);
     }
+    if (PAGE_BTN[page_group(ui.page)].btn == B_GLO)   /* (GLO's: the extras on its second knobs, a send's own on
+                                                      * SEND1 and SEND2) */
+        return;
     if (efx_knob_name(cur, 3))
         list_head("more knobs");
     for (int r = 0; r < 4; r++)
         list_slot_row(par, TP_SLOT[q][SL_X1 + r], nm[r], vt[r], A_SLOT_X1 + r);
-    if (st >= 0 && is_fx(st)) {
-        par = proj.trk[st].par;
-        list_head("send");
-        num_s(par[TP_FENV], hp);
-        num_s(par[TP_CUT], lp);
-        list_add(ACTION_NAME[A_FX_HP], hp, LK_PICK, A_FX_HP);
-        list_add(ACTION_NAME[A_FX_LP], lp, LK_PICK, A_FX_LP);
-        if (st == AUX_FX1) {
-            num_s(par[TP_SEND2], fd);
-            list_add(ACTION_NAME[A_FX_SEND], fd, LK_PICK, A_FX_SEND);
-        }
-    }
-}
-/* GLO's pages but Setup: their knobs, page by page; Master out's settings with its knobs (Master FX's own list:
- * list_slot) */
-static void list_mix(int g)
-{
-    static char by[8], rel[12], lev[8];
-    for (int gi = 0; gi < group_n(g); gi++) {
-        int p = grp_page(g, gi);
-        if (p == P_SETUP || p == P_STATUS || fx_page(p))   /* (FX I and FX II: their own lists, the effects) */
-            continue;
-        list_page_section(p);
-        if (p == P_MASTER3) {
-            char *e = num_i((int32_t)(master_pump_ms(proj.master[MS_PUMP_REL]) + 0.5f), rel);
-            s_cat(e, " ms");
-            num_i(proj.master[MS_LEVEL], lev);
-            list_add(ACTION_NAME[A_PUMP_BY], pump_by_text(proj.master[MS_PUMP_BY], by), LK_PICK, A_PUMP_BY);
-            list_add(ACTION_NAME[A_PUMP_REL], rel, LK_PICK, A_PUMP_REL);
-            list_add(ACTION_NAME[A_PUMP_ACC], proj.master[MS_PUMP_ACC] ? "on" : "off", LK_PICK, A_PUMP_ACC);
-            list_add(ACTION_NAME[A_LEVEL], lev, LK_PICK, A_LEVEL);
-        }
-    }
 }
 /* GLO's Setup and Debug: the FM-1's own settings, Bluetooth first */
-static void list_setup(int g)
+static void list_setup(void)
 {
     static char bmid_t[24], baud_t[24];
     list_add("VERSION " APP_VERSION, 0, LK_NOTE, 0);   /* (first, seen on opening: large type has no room for it on
@@ -3636,8 +3716,7 @@ static void list_setup(int g)
         const int want = (proj.rsv[3] & CPU_396) != 0;
         list_add(ACTION_NAME[A_CPU], CPU_TEXT[want | (want != plat_cpu_396()) << 1], LK_PICK, A_CPU);
     }
-    if (group_n(g) > 6)
-        list_page_knobs(P_STATUS, 15u);
+    list_page_knobs(P_STATUS, 15u);
     list_add(ACTION_NAME[A_PANIC], 0, LK_ACTION, A_PANIC);
     list_add(ACTION_NAME[A_CONTROL], ctrl_xy() ? "X-Y" : "Y-X", LK_PICK, A_CONTROL);   /* (last: SELECT and ALGORITHM swapped) */
 }
@@ -3720,12 +3799,13 @@ static void list_build(void)
         knobs = 0;
     } else if (b == B_EDIT) {
         list_sound(trk);
-    } else if (b == B_GLO) {
-        list_projects();
-        if (list_is_setup(keep))
-            list_setup(g);
-        else
-            list_mix(g);
+    } else if (b == B_GLO) {                         /* (FX1, FX2 and Master FX above: their effects) Setup's (and
+                                                      * Debug's) the projects and settings; the others have none: their
+                                                      * all is on knobs (2026-12-14, 12-15) */
+        if (list_is_setup(keep)) {
+            list_projects();
+            list_setup();
+        }
         knobs = 0;
     }
     if (knobs) {                                     /* the button's knobs, page by page (FX: the page's own) */
@@ -6583,15 +6663,18 @@ static void draw_slot(int pg)
     if (!begin_main(h))
         return;
     const int nomem = t[0] != 0;
-    if (nomem && !LARGE)                             /* (no memory: not playing) */
-        wrap(12, 74, 80, &FONT_XS, t, K_TEXT);
+    int32_t wy = 56;                                 /* (where the slot is: under the line that says what it does) */
     s_cat(t, EFX[ef].name);
     cv_text(12, 4, &FONT_M, upcase(t), K_TEXT);      /* (its name a title: "REVERB") */
     if (nomem && LARGE)                              /* (large type: the line at the foot, across the band, is what it
                                                       * does or this note; where it is, small above it) */
         cv_text(12, 62, &FONT_XS, "memory full, so it's silent", K_TEXT);
-    else if (ef != EF_REVERB)
-        cv_text(12, LY(40, 62), &FONT_XS, ABOUT[ef], K_DIM);
+    else if (ef != EF_REVERB) {
+        if (LARGE)
+            cv_text(12, 62, &FONT_XS, ABOUT[ef], K_DIM);
+        else                                         /* (two lines where one would run into the picture) */
+            wy = wrap(12, 40, 112, &FONT_XS, ABOUT[ef], K_DIM) - 1;
+    }
     else {                                           /* "Reverb · hall": its type under its name */
         cv_round(12, 36 + FONT_B.h / 2, 4, 4, 2, K_DIM);
         cv_text(20, 36, &FONT_B, RV_NAME[p[TP_SLOT[q][SL_X1]] % NRV], K_TEXT);
@@ -6599,11 +6682,16 @@ static void draw_slot(int pg)
     if (mst)
         s_cat(t, "on the whole mix");
     else if (send)
-        s_cat(s_cat(t, trk == AUX_FX1 ? "send I, keys play " : "send II, keys play "), TRACK_NAME[inst_trk()]);
+        s_cat(s_cat(t, trk == AUX_FX1 ? "send 1, keys play " : "send 2, keys play "), TRACK_NAME[inst_trk()]);
     else
         s_cat(s_cat(s_cat(t, drum && !q ? "on all of " : "after "), TRACK_NAME[trk]),
               q ? "'s insert 1" : drum ? "'s keys" : "'s filter");
-    cv_text(12, LY(56, ef == EF_REVERB && !nomem ? 64 : 42), F_CAP, t, K_DIM);
+    cv_text(12, LY(wy, ef == EF_REVERB && !nomem ? 64 : 42), F_CAP, t, K_DIM);
+    if (nomem && !LARGE) {                           /* (no memory: not playing) */
+        t[0] = 0;
+        slot_memo(t, pg);
+        wrap(12, wy + 18, 112, &FONT_XS, t, K_TEXT);
+    }
     if (efx_is_char(ef) || ef == EF_OFF) {           /* the curve, the dry one faint behind */
         const int pt = ef == EF_TILT || ef == EF_CRUSH || ef == EF_RING || ef == EF_SAMPLER;
         float ys[101], ds[101];
@@ -6748,14 +6836,14 @@ static void draw_sends(void)                         /* the instrument's two sen
         if (LARGE) {                                 /* large type: the name and the effect on a line, the send under */
             y = 28 + i * 27;
             v = sv[i] * 216 / 127;
-            cv_text(12, y - 2, &FONT_S, i == 0 ? "FX I" : "FX II", K_TEXT);
+            cv_text(12, y - 2, &FONT_S, i == 0 ? "FX1" : "FX2", K_TEXT);
             text_r(228, y, &FONT_XS, fx_label(AUX_FX1 + i), K_DIM);
             cv_round(12, y + 19, 216, 6, 3, K_LINE);
             if (v > 0)
                 cv_round(12, y + 19, v < 6 ? 6 : v, 6, 3, K_NOW);
             continue;
         }
-        cv_text(12, y - 2, &FONT_S, i == 0 ? "FX I" : "FX II", K_TEXT);
+        cv_text(12, y - 2, &FONT_S, i == 0 ? "FX1" : "FX2", K_TEXT);
         cv_text(12, y + 11, &FONT_XS, fx_label(AUX_FX1 + i), K_DIM);
         cv_round(92, y + 3, 132, 8, 4, K_LINE);
         if (v > 0)
@@ -6763,7 +6851,7 @@ static void draw_sends(void)                         /* the instrument's two sen
     }
     if (!LARGE && MAIN_H - 17 >= 96)                 /* (the effects are shared: a tester looked for them here,
                                                       * 2026-12-04; where there is room under FX II) */
-        cv_text(12, MAIN_H - 17, &FONT_XS, "Set up FX I and FX II on GLO", K_DIM);
+        cv_text(12, MAIN_H - 17, &FONT_XS, "Set up FX1 and FX2 on GLO", K_DIM);
     main_blit();
 }
 /* an LFO shape at phase ph (0..1), -1..1: 0 sine, 1 saw (falling), 2 exponential, 3 square, 4 blip, 5 ramp (rising) */
@@ -7391,7 +7479,8 @@ static void ink_follow(void)                         /* another track: its ink, 
 {
     int trk = sel_trk();
     const int big = loom_type(large_type());             /* (gfx_loom.c) */
-    const bands_t *b = &BANDS[!big ? ((roll_page() || ui.page == P_SONG || ui.page == P_MOD || ui.page == P_MIX) && !lst.open ? 3 : 0)
+    const bands_t *b = &BANDS[!big ? (lst.open ? 0 : roll_page() || ui.page == P_SONG || ui.page == P_MOD || ui.page == P_MIX ? 3
+                                      : glo_tab_n(ui.page) ? 4 : 0)
                               : steps_page(ui.page) && is_seqt(trk) ? 2 : 1];
     theme = THEME_OF_PROJ();
     const int it = mod_sel() ? NTRK : trk;           /* (MOD: the aux ink) */
@@ -7588,8 +7677,31 @@ static void draw_mod(void)
     main_blit();
 }
 static void draw_main(int trk);
+/* GLO's FX and Master: their tabs under the header, the one shown solid white (2026-12-14) */
+#define TABS_H 22
+static void draw_tabs(void)
+{
+    const int n = glo_tab_n(ui.page), a = glo_tab_at(ui.page);
+    const uint32_t h = 0x7AB00000u | (uint32_t)ui.page;
+    if (!n || LARGE || h == ui.sig[6])
+        return;
+    ui.sig[6] = h;
+    cv_begin(240, TABS_H, K_BG);
+    const int32_t gap = KT_GAP, w = (KT_W - gap * (n - 1)) / n;
+    for (int i = 0; i < n; i++) {
+        const int32_t x = KT_X + i * (w + gap);
+        const int on = i == glo_tab(ui.page);
+        cv_round(x, 1, w, TABS_H - 3, 4, on ? K_TEXT : K_PANEL);
+        text_c(x + w / 2, cap_y(1, TABS_H - 3, &FONT_B), &FONT_B, GLO_TAB_NAME[a + i], on ? K_BG : K_DIM);
+    }
+    cv_blit(0, (uint32_t)HDR_H);
+}
 static void draw_page(void)
 {
+    if (!lst.open)
+        draw_tabs();
+    else
+        ui.sig[6] = 0;
     if (lst.open) {
         draw_list();
         return;
@@ -7618,6 +7730,7 @@ static void draw_main(int trk)
             draw_steps();
         break;
     case P_CHARACTER: case P_INSERT: case P_FX1: case P_FX2: draw_slot(ui.page); break;
+    case P_SEND1: case P_SEND2: draw_slot(fx_of_send(ui.page)); break;   /* (the effect's own screen) */
     case P_SENDS: draw_sends(); break;
     case P_ENGINE: case P_PLAY: case P_PLAY2: case P_SUB: case P_OSC2: case P_KMOD: case P_ENV: case P_ENV2: case P_KITF:
     case P_MENV1: case P_MENV2:

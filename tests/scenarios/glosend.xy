@@ -1,0 +1,137 @@
+# FX's SEND1 and SEND2 tabs and GLO's second knobs (2026-12-15). SEND1: high-pass, low-pass, the feed into FX2; SEND2:
+# the first two; PRESETS changes the effect on the screen; no list. GLO held: an effect's extras (FX1, FX2, Master FX),
+# Master out's four; a page or effect with none: nothing changes
+wait 300
+projnew
+wait 100
+tap GLO
+tap GLO
+expect page FX_I
+turn ALGO 1
+expect page FX_II
+turn ALGO 1
+expect page Send_1
+turn ALGO 1
+expect page Send_2
+turn ALGO 1
+expect page FX_I
+turn ALGO -2
+expect page Send_1
+# SEND1's knobs: FX1's high-pass, low-pass and its feed into FX2
+expect par10.fenv 40
+turn K1 1
+wait 40
+expect par10.fenv 41
+turn K2 -1
+wait 40
+expect par10.cut 126
+turn K3 1
+wait 40
+expect par10.send2 1
+turn K4 5
+wait 1500
+shot send1.png
+# no list, PRESETS changes the effect shown
+tap SEL
+expect listopen 0
+turn PRESET -1
+wait 100
+expect par10.ctype 15
+turn PRESET 1
+wait 100
+expect par10.ctype 16
+# GLO held on a SEND tab: nothing to show, the knobs as they are; letting go keeps the tab
+press GLO
+wait 500
+turn K1 1
+wait 40
+expect par10.fenv 42
+release GLO
+wait 40
+expect page Send_1
+# SEND2: no feed
+turn ALGO 1
+expect page Send_2
+expect par11.fenv 52
+turn K1 1
+wait 40
+expect par11.fenv 53
+turn K3 5
+wait 40
+expect par11.send2 0
+wait 1500
+shot send2.png
+# the delay's four extras on FX1's knobs, GLO held: FINE, WIDTH, WOBBLE, SMEAR; its SEL list the effects alone
+turn ALGO 1
+expect page FX_I
+press GLO
+wait 500
+shot fx1_held.png
+turn K3 1
+turn K4 1
+wait 40
+expect par10.s1x3 1
+expect par10.s1x4 1
+release GLO
+wait 40
+expect page FX_I
+# the main knobs again
+turn K3 1
+wait 40
+expect par10.s1x3 1
+# the reverb's type and damp
+turn ALGO 1
+expect page FX_II
+press GLO
+turn K2 -1
+wait 40
+expect par11.s1x2 47
+shot fx2_held.png
+release GLO
+expect page FX_II
+# a knob turned at once counts as held: letting go keeps the page
+press GLO
+turn K1 -1
+release GLO
+expect page FX_II
+# an effect with no extras: holding GLO changes nothing
+turn PRESET -1
+wait 100
+press GLO
+wait 500
+shot fx2_none.png
+release GLO
+turn PRESET 1
+wait 100
+# Master out: pump source, release, accent, level; no list
+tap GLO
+expect page Master_EQ
+turn ALGO -1
+expect page Master_out
+tap SEL
+expect listopen 0
+expect mst.level 100
+press GLO
+wait 500
+turn K4 -1
+wait 40
+expect mst.level 99
+turn K1 1
+wait 40
+expect mst.pumpby 1
+shot out_held.png
+release GLO
+expect page Master_out
+# a short tap still steps to the next section
+tap GLO
+expect page LFO
+# an effect's strip picked on Mix has no page of its own under EDIT: the instrument's again
+tap GLO
+tap GLO
+tap GLO
+expect page Mix
+turn SELECT 20
+expect trk 11
+tap EDIT
+expect page Engine
+expect trk 8

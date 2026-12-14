@@ -238,10 +238,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 expect page LFO
 turn K1 5
 turn K3 63

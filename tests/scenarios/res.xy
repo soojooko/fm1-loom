@@ -12,10 +12,6 @@ tap GLO
 tap GLO
 tap GLO
 tap GLO
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 wait 100
 expect page Setup
 norow LARGE_TYPE
@@ -27,10 +23,6 @@ res 0
 reboot
 wait 300
 splashshot splash_missing.png
-tap GLO
-tap GLO
-tap GLO
-tap GLO
 tap GLO
 tap GLO
 tap GLO
