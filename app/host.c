@@ -617,6 +617,8 @@ int app_expect(const char *what, int *got)
         *got = ui.roll_note;
     else if (!strcmp(what, "rollrow"))              /* a kit's: the sound whose row it is, from 1 */
         *got = ui.dsound + 1;
+    else if (!strcmp(what, "laneat"))               /* Lanes' cursor, from 1 */
+        *got = lane_at() + 1;
     else if (!strcmp(what, "bar"))                  /* the bar Steps shows, from 1 */
         *got = ui.bar + 1;
     else if (!strcmp(what, "songtop"))               /* the song's first track row shown, from 1 */

@@ -322,6 +322,7 @@ A pattern can move any knob of its sound, and the moves repeat with it. A thin m
 - Selections work as below, except that one can't be dragged: velocities stay with their notes. Holding **HOME** and turning **KNOB 4** puts them back to 100.
 - Giving a drum sound a velocity of its own on a step it shares with another sound uses one of the project's 96 lanes (one covers that sound for up to 4 bars of the pattern).
 
+<a id="selecting-dots"></a>
 **Selecting dots.** **HOME** works on the strip as it does on the notes, for steps only:
 
 - Hold **HOME** and turn **ALGORITHM** to draw a selection from the cursor.
@@ -358,6 +359,8 @@ With the cursor on MD, press **SEQ**. Press it again to go back to the song. **P
 - **KNOB 4** (VALUE): the value at the cursor, in at most 32 [steps](#value-steps). Turn it past the lowest, or hold **HOME** while you turn it, to take the value off.
 - With **SEQ** held, **KNOB 1** chooses which MOD pattern you edit (it never changes the song) and **KNOB 2** its length, up to 256 steps.
 - The keys play the lane's track, so you can play along. **OCT−** and **OCT+** change their octave (on a drum lane, they move a bar).
+- **HOME** selects dots, as it does on the piano roll's [MOD strip](#selecting-dots). Hold it and turn **ALGORITHM** to draw a selection (with **SEQ** held too, a bar a click). Tap it twice for the cursor's bar, three times for the whole pattern, once to drop it. With the cursor in the selection, **KNOB 4** moves all its dots together, **HOME** and **KNOB 4** deletes them, and **HOME** and **ALGORITHM** drags them. It stays when you choose another lane, and leaving the page drops it.
+- Hold **SEL** and press **REC** to undo a change to the values.
 
 <a id="value-steps"></a>
 **VALUE steps.** On the Lanes page and the piano roll's MOD strip, VALUE crosses a knob's whole range in at most 32 clicks, however fast you turn. The lowest, highest and middle values are all still there, and so is the knob's curve. A value in between, such as one recorded live, moves to the next step on the first click. Choices, counts and semitones still move one at a time. For a finer setting, use the knob on the sound's own page.

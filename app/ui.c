@@ -629,6 +629,14 @@ static void undo_master(void)
         return;
     memcpy(undo.u.master, proj.master, NMS);
 }
+static void undo_mod(int l)                       /* before a change to the values of Lanes' lane l */
+{
+    const lane_t *L = &pats.lane[l];
+    if (undo_run(U_MOD, L->trk, L->param, lane_mod_pat(L), UNDO_RUN_MS))
+        return;
+    for (int s = 0; s < MOD_STEPS; s++)
+        undo.u.mod[s] = (uint8_t)mod_val_at(pats.lane, l, s);
+}
 static void undo_arr(void)                        /* before a change to the song */
 {
     if (undo_run(U_ARR, 0, 0, 0, UNDO_RUN_MS))
@@ -798,6 +806,24 @@ static void do_undo(int redo)
             }
         }
         trk_pat(t, undo.trk, undo.pt);
+        break;
+    }
+    case U_MOD: {
+        const int l = mod_lane_find(pats.lane, undo.pt, undo.trk - (int)LANE_MOD, undo.n);
+        if (l < 0) {                             /* (the lane removed since) */
+            say_no(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO", 0);
+            return;
+        }
+        for (int s = 0; s < MOD_STEPS; s++) {    /* the values swapped */
+            const int v = mod_val_at(pats.lane, l, s), w = undo.u.mod[s];
+            const int j = v == w ? -1 : w == LOCK_NONE ? mod_lane_pg(pats.lane, l, s) : mod_lane_pgw(pats.lane, l, s);
+            if (j < 0)
+                continue;
+            pats.lane[j].val[LV(s)] = (uint8_t)w;
+            undo.u.mod[s] = (uint8_t)v;
+        }
+        seq.mod_edit = 1;
+        mod_tgt_name(undo.trk - (int)LANE_MOD, undo.n, t);
         break;
     }
     case U_CUTS:
@@ -3050,11 +3076,39 @@ static int val_snap(int v, int d, int s, int mid, int lo, int hi)   /* v moved d
 #define MS_NONE (-32768)
 static int16_t ms_mem[NSTEP];                    /* each step's own height (from ms_c0; MS_NONE: no dot), */
 static int16_t ms_off;                           /* the steps of VALUE turned since, */
-static uint16_t ms_par;                          /* of this knob (ui.mm_par; 0: nothing held) */
+static uint16_t ms_par;                          /* of this knob (ui.mm_par; a Lanes lane: MS_LANE; 0: nothing held) */
+#define MS_LANE 0x8000u
+static void cursor_move(int d, int bars);
 static uint8_t ms_held[NSTEP], ms_under[NSTEP], ms_kept;   /* a drag: the dots lifted, what each covers */
 #define VEL_STEP 4                               /* (VALUE's step on velocity: 32 from end to end) */
-static int ms_get(int st)                        /* the dot on step st of the knob shown */
+static void mod_edited(void);
+static void undo_mod(int l);
+static void dots_move(int d)                     /* the cursor d steps (0: the view stays with it) */
 {
+    if (ui.page == P_MOD)
+        cursor_move(d, 0);
+    else
+        roll_move(d);
+}
+static void dots_undo(void)                      /* before a change to the dots shown */
+{
+    if (ui.page != P_MOD)
+        undo_keep();
+    else if (mod_lane_now() >= 0)
+        undo_mod(mod_lane_now());
+}
+static int dots_room(int st)                     /* room for a dot on step st, taken if it is not there; < 0: none */
+{
+    if (ui.page == P_MOD)
+        return mod_lane_pgw(pats.lane, mod_lane_now(), st);
+    return lane_alloc(pats.lane, sel_trk(), cur_pat(sel_trk()), ui.mm_par - 1, st);
+}
+static int ms_get(int st)                        /* the dot on step st of the knob or lane shown */
+{
+    if (ui.page == P_MOD) {
+        const int l = mod_lane_now();
+        return l < 0 ? (int)LOCK_NONE : mod_val_at(pats.lane, l, st);
+    }
     if (ui.mm_par == MM_VEL)
         return vel_at(sel_trk(), st);
     const int ln = lane_find(pats.lane, sel_trk(), cur_pat(sel_trk()), ui.mm_par - 1, st);
@@ -3063,6 +3117,18 @@ static int ms_get(int st)                        /* the dot on step st of the kn
 static void ms_set(int st, int v)                /* (the lane stays, empty or not: MOD stays on it) */
 {
     const int trk = sel_trk(), pt = cur_pat(trk), p = ui.mm_par - 1;
+    if (ui.page == P_MOD) {
+        const int l = mod_lane_now();
+        if (l < 0)
+            return;
+        const int j = v == LOCK_NONE ? mod_lane_pg(pats.lane, l, st) : mod_lane_pgw(pats.lane, l, st);
+        if (j >= 0) {
+            pats.lane[j].val[LV(st)] = (uint8_t)v;
+            mod_edited();
+        } else if (v != LOCK_NONE)
+            say_no("NO LANE LEFT", "clear locks first");
+        return;
+    }
     if (ui.mm_par == MM_VEL) {                   /* (a note's: never taken away) */
         if (v == LOCK_NONE)
             return;
@@ -3081,22 +3147,27 @@ static void ms_set(int st, int v)                /* (the lane stays, empty or no
 static void ms_box(int c0, int c1)
 {
     ui.ms_on = 1;
+    ui.ms_own = (uint8_t)dots_on();
     ui.ms_c0 = (uint8_t)c0;
     ui.ms_c1 = (uint8_t)c1;
     ms_par = 0;                                  /* (new dots: their heights taken at the first turn) */
 }
 static void ms_wide(int all)                     /* the cursor's bar, or (all) the pattern */
 {
-    const int trk = sel_trk(), len = tp_len(tpat(trk)), c0 = all ? 0 : roll_at(trk) / 16 * 16;
+    const int len = dots_len(), c0 = all ? 0 : dots_at() / 16 * 16;
     char t[8];
+    if (!dots_on())
+        return;
     ms_box(c0, all || c0 + 15 >= len ? len - 1 : c0 + 15);
     num_s((uint32_t)c0 / 16u + 1u, s_cat(t, "bar "));
     say("SELECTED", all ? "pattern" : t);
 }
 static void ms_turn(int dc)                      /* HOME held, the cursor's knob: dc steps */
 {
-    const int trk = sel_trk(), pt = cur_pat(trk), len = tp_len(tpat(trk));
+    const int len = dots_len();
     ui.val_gone = 0;
+    if (!dots_on())
+        return;
     if (!ui.ms_mode) {
         if (ms_in() && ui.mm_par != MM_VEL) {    /* the cursor in the selection: this hold drags its dots (not
                                                   * velocities: they belong to their notes) */
@@ -3107,14 +3178,14 @@ static void ms_turn(int dc)                      /* HOME held, the cursor's knob
             ms_kept = 0;
             ui.ms_mode = 2;
         } else {                                 /* else a new one from the cursor */
-            ui.ms_ac = (uint8_t)roll_at(trk);
+            ui.ms_ac = (uint8_t)dots_at();
             ms_box(ui.ms_ac, ui.ms_ac);
             ui.ms_mode = 1;
         }
     }
     if (ui.ms_mode == 1) {
-        const int col = clampi(roll_at(trk) + dc, 0, len - 1);
-        roll_move(col - roll_at(trk));
+        const int col = clampi(dots_at() + dc, 0, len - 1);
+        dots_move(col - dots_at());
         ms_box(col < ui.ms_ac ? col : ui.ms_ac, col > ui.ms_ac ? col : ui.ms_ac);
         return;
     }
@@ -3129,12 +3200,11 @@ static void ms_turn(int dc)                      /* HOME held, the cursor's knob
     if (any) {
         if (!ms_kept) {                          /* (the whole drag is one undo) */
             undo.valid = 0;
-            undo_keep();
+            dots_undo();
             ms_kept = 1;
         }
         for (int i = 0; i < w; i++)              /* (room for the pages they move onto, before anything moves) */
-            if (ms_held[i] != LOCK_NONE &&
-                lane_alloc(pats.lane, trk, pt, ui.mm_par - 1, ui.ms_c0 + x + i) < 0) {
+            if (ms_held[i] != LOCK_NONE && dots_room(ui.ms_c0 + x + i) < 0) {
                 say_no("NO LANE LEFT", "clear locks first");
                 return;
             }
@@ -3149,7 +3219,7 @@ static void ms_turn(int dc)                      /* HOME held, the cursor's knob
             ms_under[i] = (uint8_t)ms_get(ui.ms_c0 + i);
             ms_set(ui.ms_c0 + i, ms_held[i]);
         }
-    roll_move(x);
+    dots_move(x);
     if (any)
         mark_dirty();
 }
@@ -3162,16 +3232,19 @@ static int ms_want(int i, int s, int lo, int hi) /* step i's dot at the height t
 }
 static void ms_value(int d)                      /* VALUE, the cursor in the selection: every dot d steps */
 {
-    const int trk = sel_trk(), p = ui.mm_par - 1, w = ui.ms_c1 - ui.ms_c0 + 1, vel = ui.mm_par == MM_VEL;
+    const int l = ui.page == P_MOD ? mod_lane_now() : -1, vel = l < 0 && ui.mm_par == MM_VEL;
+    const int trk = l < 0 ? sel_trk() : lane_mod_tgt(&pats.lane[l]), p = l < 0 ? ui.mm_par - 1 : pats.lane[l].param;
+    const uint16_t of = (uint16_t)(l < 0 ? ui.mm_par : MS_LANE | (unsigned)l);
+    const int w = ui.ms_c1 - ui.ms_c0 + 1;
     const int lo = vel ? 1 : mod_lo(trk, p), hi = vel ? 127 : mod_hi(trk, p);
     int mid, top = MS_NONE, bot = 32767;
     const int s = vel ? VEL_STEP : val_step(trk, p, &mid);
     ui.val_gone = 0;
-    if (ms_par != ui.mm_par) {
+    if (ms_par != of) {
         for (int i = 0; i < w; i++)
             ms_mem[i] = MS_NONE;
         ms_off = 0;
-        ms_par = ui.mm_par;
+        ms_par = of;
     }
     for (int i = 0; i < w; i++) {                /* (a step changed by anything else is taken as it is now) */
         const int v = ms_get(ui.ms_c0 + i);
@@ -3190,19 +3263,19 @@ static void ms_value(int d)                      /* VALUE, the cursor in the sel
     const int to = clampi(ms_off + d, ms_off < dn ? ms_off : dn, ms_off > up ? ms_off : up);
     if (to == ms_off)
         return;
-    undo_keep();
+    dots_undo();
     ms_off = (int16_t)to;
     for (int i = 0; i < w; i++)
         if (ms_mem[i] != MS_NONE)
             ms_set(ui.ms_c0 + i, ms_want(i, s, lo, hi));
-    roll_move(0);
+    dots_move(0);
     mark_dirty();
 }
 /* HOME + VALUE: the selection's dots gone (the cursor in it), else the one at the cursor. Velocity: back to 100 */
 static void mm_delete(void)
 {
-    const int in = ms_in(), at = roll_at(sel_trk()), c0 = in ? ui.ms_c0 : at, c1 = in ? ui.ms_c1 : at;
-    const int vel = ui.mm_par == MM_VEL, gone = vel ? 100 : LOCK_NONE;
+    const int in = ms_in(), at = dots_at(), c0 = in ? ui.ms_c0 : at, c1 = in ? ui.ms_c1 : at;
+    const int vel = ui.page != P_MOD && ui.mm_par == MM_VEL, gone = vel ? 100 : LOCK_NONE;
     int n = 0;
     char t[16];
     ms_par = 0;                                  /* (the heights held: forgotten) */
@@ -3215,7 +3288,7 @@ static void mm_delete(void)
         return;
     if (in)
         undo.valid = 0;                          /* (a clear: an undo of its own) */
-    undo_keep();
+    dots_undo();
     for (int s = c0; s <= c1; s++)
         if (ms_get(s) != LOCK_NONE)
             ms_set(s, gone);
@@ -3223,7 +3296,7 @@ static void mm_delete(void)
         s_cat(num_s((uint32_t)n, t), n == 1 ? " dot" : " dots");
         say(vel ? "RESET" : "CLEARED", t);
     }
-    roll_move(0);
+    dots_move(0);
     mark_dirty();
 }
 /* HOME tapped on the roll. Taps in a row widen the selection: the first, on a note outside it, that note (the
@@ -3238,7 +3311,7 @@ static void box_tap(void)
         sbox_tap();
         return;
     }
-    if (mm_on()) {                               /* (the MOD strip: its own selection; a tap drops it) */
+    if (mm_on() || ui.page == P_MOD) {           /* (the MOD strip and Lanes: the dots' selection; a tap drops it) */
         ui.box_on = 0;
         if (ui.tap_n > 1)
             ms_wide(ui.tap_n == 3);
@@ -4340,7 +4413,15 @@ static void mod_knob(int k, int32_t e)
         const int tg = lane_mod_tgt(L), p = L->param;
         int n, mid;
         if (!ui.take) {                          /* (setting a value, not playing the parameter) */
-            const int st = lane_at(), j = mod_lane_pgw(pats.lane, l, st);
+            if (ms_in()) {
+                ms_value((int)e);
+                return;
+            }
+            const int st = lane_at();
+            if (e < 0 && mod_val_at(pats.lane, l, st) == LOCK_NONE)
+                return;                          /* ("-" is the bottom) */
+            undo_mod(l);
+            const int j = mod_lane_pgw(pats.lane, l, st);
             if (j < 0) {
                 say_no("NO LANE LEFT", "clear locks first");
                 return;
@@ -4361,15 +4442,6 @@ static void mod_knob(int k, int32_t e)
             set_tp(tg, p, n);
         take_set(tg, p, mod_val(tg, p));
     }
-}
-static void lane_clear_at(void)                  /* SEL + KNOB 4: the value at the cursor gone */
-{
-    const int l = mod_lane_now(), st = lane_at();
-    int j;
-    if (l < 0 || mod_val_at(pats.lane, l, st) == LOCK_NONE || (j = mod_lane_pg(pats.lane, l, st)) < 0)
-        return;
-    pats.lane[j].val[LV(st)] = LOCK_NONE;
-    mod_edited();
 }
 static void cursor_move(int d, int bars)           /* ALGORITHM: the cursor a step (round), SEQ held: a bar (stopping) */
 {
@@ -4560,10 +4632,7 @@ static void knob_do(int k, int32_t e)
     e = accel(EN_K1 + k, e);
     touch(k);
     if (k == 3 && home_held() && !lst.open && !ui.ask && (ui.page == P_MOD || mm_on())) {   /* HOME + VALUE: gone */
-        if (ui.page == P_MOD)
-            lane_clear_at();
-        else
-            mm_delete();
+        mm_delete();
         return;
     }
     if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask) {   /* SEL held: the knob's automation cleared (not Lanes or
@@ -6371,6 +6440,12 @@ static void input(void)
         ms_turn((int)ev[EN_ALGO]);               /* (the MOD strip's: steps only) */
         ev[EN_ALGO] = 0;
     }
+    if (ev[EN_ALGO] && home_held() && ui.page == P_MOD && !lst.open && !(btn & (1u << B_SEL))) {
+        if (btn >> B_SEQ & 1u)                   /* (Lanes': SEQ held, a bar a click, as the cursor) */
+            ui.btn_used |= 1u << B_SEQ;
+        ms_turn((int)ev[EN_ALGO] * (btn >> B_SEQ & 1u ? 16 : 1));
+        ev[EN_ALGO] = 0;
+    }
     if ((e = ev[EN_SELECT]) != 0) {              /* SELECT steps the tracks (the pages: their buttons), on every page
                                                   * but the piano roll: there its rows (a turn right: down, as down a
                                                   * list), SEQ held: the tracks */
@@ -6704,10 +6779,10 @@ void ui_frame(void)
     }
     if (ui.mm_par && !mm_on())                   /* (another page, track or pattern, the lane gone: MOD off) */
         ui.mm_par = 0;
-    if (ui.ms_on && !ui.mm_par)                  /* (MOD off: its selection with it) */
+    if (ui.ms_on && ui.ms_own != dots_on())      /* (MOD off, another page or MOD pattern, no lane: its selection) */
         ui.ms_on = 0;
-    if (ui.ms_on && mm_on() && ui.ms_c1 >= tp_len(tpat(sel_trk()))) {   /* (the pattern cut shorter) */
-        const int last = tp_len(tpat(sel_trk())) - 1;
+    if (ui.ms_on && ui.ms_c1 >= dots_len()) {    /* (the pattern cut shorter) */
+        const int last = dots_len() - 1;
         ui.ms_on = ui.ms_c0 <= last;
         ui.ms_c1 = (uint8_t)last;
         ms_par = 0;

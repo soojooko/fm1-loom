@@ -337,9 +337,10 @@ static struct {
      * draws, 2 drags) */
     uint8_t box_on, box_trk, box_pat, box_c0, box_c1, box_end, box_lo, box_hi, box_ac, box_av, box_mode;
     uint8_t box_fit;             /* the selection is a tapped note's: it fits it (a drawn one keeps its size) */
-    /* the MOD strip's selection (HOME, as the roll's): steps ms_c0..ms_c1 of the knob shown, the corner it was drawn
-     * from; what this hold of HOME does (0 nothing yet, 1 draws, 2 drags) */
-    uint8_t ms_on, ms_c0, ms_c1, ms_ac, ms_mode;
+    /* the dots' selection, on the MOD strip and on Lanes (HOME, as the roll's): steps ms_c0..ms_c1 of the knob or lane
+     * shown, the corner it was drawn from; what this hold of HOME does (0 nothing yet, 1 draws, 2 drags); whose it is
+     * (dots_on) */
+    uint8_t ms_on, ms_c0, ms_c1, ms_ac, ms_mode, ms_own;
     uint8_t fn_c0;               /* a drawn selection's left edge when a LENGTH run began (it stretches, and back) */
     /* the roll's NOTES (KNOB 3) and FUNC (KNOB 4): fn what FUNC does; fn_live a run of LENGTH or ROTATE turns (FL_*),
      * on fn_trk's pattern fn_pat, fn_d clicks from how the notes were, fn_box: the selection's, fn_w: the columns a
@@ -420,7 +421,7 @@ static struct {
 /* the undo: one stage, whatever was changed last (HOME + REC swaps it back, HOME + PLAY swaps again: redo): a
  * pattern with its locks, a track's sound (or T2-T8 at once), the master, the arrangement (song, weave), or a
  * track's slice points */
-enum { U_PAT, U_SOUND, U_MASTER, U_ARR, U_CUTS };
+enum { U_PAT, U_SOUND, U_MASTER, U_ARR, U_CUTS, U_MOD };
 #define UNDO_LANES 13                     /* (a pattern's 12 locks and its random pool) */
 static struct {
     uint8_t valid, redo, kind, trk, n, pt, nl, rsv;
@@ -432,6 +433,8 @@ static struct {
         struct { trk_t s; cuts_t cut; } sc;          /* U_CUTS: cut, a track's points (v[0] 0: none). PASTE SOUND's
                                                       * U_SOUND (nl 1): its sound and them */
         uint8_t master[NMS];
+        uint8_t mod[MOD_STEPS];                      /* U_MOD: a Lanes lane's values (trk, pt: its lane's trk and
+                                                      * pattern; n: its parameter) */
         struct { song_t song; } a;
     } u;
 } undo LOOM_CR;
@@ -1990,13 +1993,23 @@ static void mm_held(const lane_t *const *pg, const tpat_t *tp, int len, int firs
                 out[st - first] = (int16_t)held;
         }
 }
-static int ms_live(void)                             /* a selection on the MOD strip, as it is shown */
+/* what has dots to select: 0 none, 1 the MOD strip, 2 + its MOD pattern Lanes (with a lane; not during a take, when
+ * VALUE is the knob itself) */
+static int dots_on(void)
 {
-    return ui.ms_on && mm_on() && ui.ms_c1 < tp_len(tpat(sel_trk()));
+    if (mm_on())
+        return 1;
+    return ui.page == P_MOD && !ui.take && mod_lane_now() >= 0 ? 2 + mod_pat_now() : 0;
+}
+static int dots_len(void) { return ui.page == P_MOD ? mod_len_now() : tp_len(tpat(sel_trk())); }
+static int dots_at(void) { return ui.page == P_MOD ? lane_at() : roll_at(sel_trk()); }   /* the cursor's step */
+static int ms_live(void)                             /* a selection, as it is shown */
+{
+    return ui.ms_on && ui.ms_own == dots_on() && ui.ms_c1 < dots_len();
 }
 static int ms_in(void)                               /* and the cursor in it */
 {
-    const int at = ms_live() ? roll_at(sel_trk()) : 0;
+    const int at = ms_live() ? dots_at() : 0;
     return ms_live() && at >= ui.ms_c0 && at <= ui.ms_c1;
 }
 /* the steps with a knob's value (a kit: the shown sound's and the kit's) or a velocity not 100: any */
@@ -2434,9 +2447,24 @@ static void mod_knobs(knob_t *k)
         const lane_t *L = &pats.lane[l];
         const int tg = lane_mod_tgt(L), v = ui.take ? mod_val(tg, L->param) : mod_val_at(pats.lane, l, lane_at());
         const int at = ui.mod_lane < n ? ui.mod_lane : n - 1;
-        mod_knob_v(&k[3], tg, L->param, v == LOCK_NONE ? mod_val(tg, L->param) : v);
-        if (v == LOCK_NONE)
+        int w = v, multi = 0;
+        if (ms_in()) {                               /* (the selection's dots: one value, or "multi") */
+            w = LOCK_NONE;
+            for (int s = ui.ms_c0; s <= ui.ms_c1; s++) {
+                const int x = mod_val_at(pats.lane, l, s);
+                if (x == LOCK_NONE)
+                    continue;
+                if (w == LOCK_NONE)
+                    w = x;
+                else
+                    multi |= x != w;
+            }
+        }
+        mod_knob_v(&k[3], tg, L->param, w == LOCK_NONE ? mod_val(tg, L->param) : w);
+        if (w == LOCK_NONE)
             kv(&k[3], "VALUE", "-", 0, 0);
+        else if (multi)
+            kv(&k[3], "VALUE", "multi", 0, 0);
         else
             k[3].name = "VALUE";
         mod_tgt_name(tg, L->param, ln);
@@ -7443,6 +7471,7 @@ static void draw_mod(void)
     for (int i = 0; i < MOD_STEPS; i++)
         mv[i] = L ? (uint8_t)mod_val_at(pats.lane, l, i) : LOCK_NONE;
     h = hash_u(h, (uint32_t)at | (uint32_t)vis << 10 | (uint32_t)first << 20);
+    h = hash_u(h, ms_live() ? 1u << 16 | (uint32_t)ui.ms_c1 << 8 | ui.ms_c0 : 0u);
     h = hash_u(h, (uint32_t)n | (uint32_t)v0 << 8 | (uint32_t)mp->scale << 16);
     h = hash_u(h, (uint32_t)pats.song.mod | (uint32_t)(L ? L->pat : 0) << 8 | (uint32_t)ui.mod_lane << 16);
     h = hash_u(h, L ? (uint32_t)L->param | (uint32_t)L->trk << 16 : 0u);
@@ -7496,6 +7525,11 @@ static void draw_mod(void)
         }
         cv_rect(gx, gy + gh, gw, 1, K_LINE);
     }
+    const int sa = ms_live() ? clampi(ui.ms_c0 - first, 0, vis) : 0;   /* the selection: tinted, framed below */
+    const int sb = ms_live() ? clampi(ui.ms_c1 - first + 1, 0, vis) : 0;
+    const int32_t sx = gx + gw * sa / vis, sw = sa < sb ? clampi(gw * sb / vis - gw * sa / vis + 1, 4, 240) : 0;
+    if (sw)
+        sel_tint(sx, gy, sw, gh);
     mod_curve(L, mv, len, v0, cv);
     {
         const int lo = mod_lo(tg, L->param), hi = mod_hi(tg, L->param), spn = hi > lo ? hi - lo : 1;
@@ -7541,6 +7575,8 @@ static void draw_mod(void)
                         vis <= 16 ? 3.2f : vis <= 32 ? 2.4f : 1.6f, K_TEXT);
 #undef LN_Y
     }
+    if (sw)                                          /* (no side where it runs on past the screen) */
+        sel_frame(sx, gy, sw, gh, ui.ms_c0 >= first, ui.ms_c1 < first + vis, 1, 1);
     if (at >= first && at < first + vis) {           /* the cursor: a see-through column, as the piano roll's */
         const int32_t x0 = gx + gw * (at - first) / vis, x1 = gx + gw * (at - first + 1) / vis;
         for (int32_t j = gy - 4; j < gy + gh; j++)

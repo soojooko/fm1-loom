@@ -2,12 +2,12 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-14, 0.51 packaged; read this first, it overrides older notes below)
+## Where things stand (2026-12-14, 0.52 flashed; read this first, it overrides older notes below)
 
-- **Version 0.51 (the Mix page redesign, with the first tweaks) is packaged; the user: "thats good", wrap it up** (identity FM-1_10005100; installer `app/build/site`, way back `app/build/site-0.50`, or `site-0.49`, the last the user said works well; older ones kept down to `site-0.34`). The user saw 0.50's page and said "thats good". **Next version: 0.52** (copy `app/build/site` to `app/build/site-0.51` first).
-- **Waiting:** nothing; the user will start a new session once they know what comes next. The ARP work stays pinned (2026-12-13): do not start on the open items.
-- **Git: 0.35 to 0.49 are committed on `mod-row`, 0.50 and 0.51 on `mix-page` (off `mod-row`), both pushed to `origin`** (2026-12-14), neither merged into `main`: start new work from `mix-page`. Further commits and pushes need the user's say-so.
-- Sizes on 0.51: image 558,780 of 597,948 B (39,168 B free); RAM free 22,736 B of which 1,656 must stay. All tests pass (166 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.52 (the HOME selection on the Lanes page) is flashed; the user: "Works well"** (identity FM-1_10005200; installer `app/build/site`, way back `app/build/site-0.51`; older ones kept down to `site-0.34`). **Next version: 0.53** (copy `app/build/site` to `app/build/site-0.52` first).
+- **Waiting:** nothing asked for. The ARP work stays pinned (2026-12-13): do not start on the open items.
+- **Git: 0.52 is committed on `lanes-select` (off `mix-page`) and pushed to `origin`** (2026-12-14); 0.35 to 0.49 are on `mod-row`, 0.50 and 0.51 on `mix-page`, also pushed. Nothing is merged into `main`: start new work from `lanes-select`. Further commits and pushes need the user's say-so.
+- Sizes on 0.52: image 559,568 of 597,948 B (38,380 B free); RAM free 22,736 B of which 1,656 must stay. All tests pass (167 ok, 3 skipped: no node / emcc), update-path tests on the package too.
 - **Read a whole test run's failures** (grep FAIL, no `head`): a cut-off list hid two failures while 0.50 was packaged. When replacing a span of a long doc by script, check `git diff --numstat` after (0.50's script took the manual's master / LFO / Setup text with it; restored in 0.51, so `site-0.50`'s manual lacks it).
 - `git status` run inside WSL shows `base` as changed (CRLF, the files are untouched): use Windows git (Git Bash).
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
@@ -20,6 +20,12 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.52: the dot selection on the Lanes page (the user, 2026-12-14)
+
+- **The user's request:** the HOME selection of Steps' MOD strip on the song's Lanes page, working the same (draw, drag, taps for bar / pattern, VALUE moves all, HOME + VALUE deletes).
+- **Claude's choices (told to the user):** SEQ + HOME + the cursor knob draws / drags a bar a click; choosing another lane keeps the selection, leaving the page or changing MOD pattern drops it; no selection during a take; **undo added for Lanes value edits** (there was none): VALUE turns, drags and deletes, not CLEAR / REMOVE LANE or a take.
+- **How:** the strip's code now serves both: `dots_on / dots_len / dots_at / ms_live` (`app/pages.c`), `dots_move / dots_undo / dots_room / ms_get / ms_set`, `undo_mod` (`U_MOD`, in the undo stage's union, no new RAM) in `app/ui.c`; `ui.ms_own` says whose the selection is; `lane_clear_at` gone (`mm_delete` does it). Test `lanesel.xy` (host: `expect laneat`). No format change.
 
 ## 0.50: the Mix page redesigned (the user, 2026-12-14)
 
