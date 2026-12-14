@@ -1,0 +1,260 @@
+# The song's selection and BLOCKS / FUNC (2026-12-13): as the roll's, on blocks. It takes whole passes of a pattern
+# only; blocks move and paste along their own tracks, in place of what is under them
+wait 300
+pat 1 1 64
+tap SEQ
+expect page Song
+# T1's P1 is 4 bars: an 8 bar block is two passes of it
+block 1 1 8 1
+wait 60
+# BLOCKS to DEL; a tap on the block takes it whole
+turn K3 2
+tap HOME
+wait 100
+shot tapped.png
+turn K4 1
+expect block1.1 0
+expect songbars 0
+press SEL
+tap REC
+release SEL
+expect blen1.1 8
+# a drawn box, bars 1-6: the first pass is inside, the second half in: only the first goes
+wait 500
+cursor 1
+press HOME
+turn ALGO 5
+release HOME
+wait 100
+shot onepass.png
+turn K4 1
+expect block1.1 0
+expect block1.5 1
+expect blen1.5 4
+press SEL
+tap REC
+release SEL
+expect blen1.1 8
+# half a pass: nothing taken
+wait 500
+tap HOME
+cursor 2
+press HOME
+turn ALGO 2
+release HOME
+turn K4 1
+expect blen1.1 8
+tap HOME
+# a 1 bar pattern is cut at any bar
+wait 500
+turn SELECT 1
+expect trk 2
+block 2 1 16 1
+cursor 5
+press HOME
+turn ALGO 3
+release HOME
+turn K4 1
+expect blen2.1 4
+expect block2.5 0
+expect block2.8 0
+expect blen2.9 8
+press SEL
+tap REC
+release SEL
+expect blen2.1 16
+# a short last pass goes only with its whole block
+wait 500
+tap HOME
+turn SELECT -1
+block 1 1 6 1
+block 1 7 2 2
+cursor 5
+press HOME
+turn ALGO 1
+release HOME
+turn K4 1
+expect blen1.1 6
+tap HOME
+wait 500
+cursor 1
+press HOME
+turn ALGO 5
+release HOME
+turn K4 1
+expect block1.1 0
+expect block1.7 2
+# ---- a drag: along the song only, what it passes over untouched, what it is let go on replaced
+wait 500
+tap HOME
+unblock 1 7
+unblock 2 1
+block 3 1 4 1
+block 3 9 4 2
+turn SELECT 2
+expect trk 3
+cursor 1
+wait 500
+tap HOME
+listen
+press HOME
+turn SELECT 1
+said CAN'T MOVE
+turn ALGO 4
+expect block3.5 1
+expect block3.1 0
+turn ALGO 4
+expect block3.9 1
+expect blen3.9 4
+turn ALGO 6
+expect block3.15 1
+expect block3.9 2
+expect blen3.9 4
+# back to the start, as it was
+turn ALGO -14
+expect block3.1 1
+expect block3.9 2
+expect blen3.9 4
+# let go half over the other block: it keeps its end, the pattern starting anew there
+turn ALGO 6
+release HOME
+expect block3.7 1
+expect blen3.7 4
+expect block3.11 2
+expect blen3.11 2
+expect cursorbar 7
+press SEL
+tap REC
+release SEL
+expect block3.1 1
+expect blen3.9 4
+# ---- two taps: the cursor's four bars, every row and MOD; copied, and pasted on
+wait 500
+block 9 5 4 1
+block 4 5 2 1
+block 4 17 8 2
+cursor 6
+listen
+tap HOME
+tap HOME
+said SELECTED bars 5-8
+wait 100
+shot fourbars.png
+turn K3 -1
+listen
+turn K4 -1
+said COPIED
+cursor 18
+wait 100
+shot preview.png
+turn K4 1
+expect block9.17 1
+expect blen9.17 4
+expect block4.17 1
+expect blen4.17 2
+# (where the copy had nothing, what was there stays: trimmed only under the pasted blocks)
+expect block4.19 2
+expect blen4.19 6
+press SEL
+tap REC
+release SEL
+expect block9.17 0
+expect blen4.17 8
+turn SELECT 1
+expect trk 4
+# ---- LENGTH: the tapped block, a bar a click; left to one bar, then it starts earlier; back as it was
+wait 500
+turn K3 -1
+cursor 17
+wait 500
+tap HOME
+turn K4 2
+expect blen4.17 10
+turn K4 -2
+expect blen4.17 8
+turn K4 -7
+expect blen4.17 1
+turn K4 -2
+expect block4.15 2
+expect blen4.15 3
+turn K4 9
+expect block4.17 2
+expect blen4.17 8
+# a stretch stops at the next block
+wait 500
+cursor 5
+tap HOME
+turn K4 20
+expect blen4.5 12
+turn K4 -10
+expect blen4.5 2
+# ADD: an empty bar takes the track's chosen pattern, one block a twist
+wait 500
+tap HOME
+turn SELECT 2
+expect trk 6
+cursor 3
+turn K4 4
+expect block6.3 1
+expect blen6.3 1
+wait 600
+# CLIP on an empty bar: the clipboard emptied
+turn K3 1
+cursor 40
+listen
+turn K4 -1
+said CLIPBOARD CLEARED
+listen
+turn K4 1
+said NOTHING COPIED
+# ---- MOD's row has boxes of its own
+wait 500
+turn K1 1
+cursor 5
+press HOME
+turn SELECT -3
+turn ALGO 3
+release HOME
+turn K3 1
+turn K4 1
+expect block9.5 0
+expect block4.5 1
+# (an empty MOD pattern has nothing to halve: cut at any bar, though its block made it 8 bars long)
+block 9 9 8 2
+cursor 9
+wait 500
+tap HOME
+turn K3 -2
+turn K4 4
+turn K4 -4
+tap HOME
+wait 500
+turn K3 2
+cursor 11
+press HOME
+turn ALGO 1
+release HOME
+turn K4 1
+expect blen9.9 2
+expect block9.11 0
+expect blen9.13 4
+turn K1 -1
+# ---- three taps: the song
+wait 500
+turn SELECT -2
+listen
+tap HOME
+tap HOME
+tap HOME
+said SELECTED song
+wait 100
+shot song_all.png
+turn K4 1
+expect songbars 0
+expect block4.5 0
+# SEQ held: its knobs still PATTERN, BARS
+cursor 5
+press SEQ
+turn K1 1
+release SEQ
+expect block4.5 1

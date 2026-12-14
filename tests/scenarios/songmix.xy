@@ -1,0 +1,143 @@
+# The song's mix keys (2026-12-14): SEQ held, the keys play nothing. White keys 1-8 are T1-T8: the cursor goes to the
+# track, a tap mutes it or brings it back, a hold solos it, a double tap solos it and it stays. Their lights: the
+# cursor's track full, the others on mid, the muted dim (wfull / wmid / wdim: bit n white key n+1)
+wait 300
+tap SEQ
+expect page Song
+block 1 1 4 1
+block 2 1 6 1
+block 3 3 6 1
+block 7 1 4 1
+# SEQ held: the lights come after the knobs' short hold, a key works at once
+press SEQ
+wait 600
+expect wfull 1
+expect wmid 254
+expect wdim 0
+key w9 down
+wait 100
+expect keysheld 0
+expect wfull 1
+key w9 up
+tapkey 1
+wait 100
+expect keysheld 0
+expect amute 0
+# a tap on T2: muted, the cursor there (its own key dim: muted shows as muted)
+tapkey w1
+wait 500
+expect trk 2
+expect amute 2
+expect wdim 2
+expect wfull 0
+expect wmid 253
+shot muted.png
+# again: back on
+tapkey w1
+wait 500
+expect amute 0
+expect wfull 2
+# T7's row is off the screen: the cursor there, the rows scroll to it
+tapkey w6
+wait 500
+expect trk 7
+expect songtop 2
+expect amute 64
+shot t7.png
+tapkey w6
+wait 500
+expect amute 0
+# a double tap: T3 solo, and it stays; its first tap's mute undone
+tapkey w2
+wait 80
+tapkey w2
+wait 500
+expect solo 4
+expect amute 251
+expect wfull 4
+expect wdim 251
+expect wmid 0
+shot solo.png
+# a tap while it stays: the solo ends
+tapkey w4
+wait 500
+expect solo 0
+expect amute 0
+# a hold: solo while held
+key w3 down
+wait 900
+expect solo 8
+expect amute 247
+key w3 up
+wait 100
+expect solo 0
+expect amute 0
+# SEQ let go: the song stays (no page turned), the lights off, the keys play again
+release SEQ
+wait 200
+expect page Song
+expect wfull 0
+expect wmid 0
+expect wdim 0
+# (T4's sound: four voices a key)
+key w0 down
+wait 100
+expect keysheld 4
+key w0 up
+wait 100
+expect keysheld 0
+expect tkmiss 0
+# a muted track's row stays grey without SEQ
+press SEQ
+tapkey w1
+wait 500
+release SEQ
+wait 200
+expect amute 2
+shot stays.png
+press SEQ
+tapkey w1
+wait 500
+release SEQ
+# from MD's row: the cursor goes to the track, and letting SEQ go stays on the song
+turn K1 1
+expect trk 12
+press SEQ
+tapkey w1
+wait 500
+release SEQ
+wait 200
+expect page Song
+expect trk 2
+expect amute 2
+press SEQ
+tapkey w1
+wait 500
+release SEQ
+# recording: a tap still mutes, the cursor (and the take) stays where it is
+press SEQ
+tapkey w0
+wait 500
+tapkey w0
+wait 500
+release SEQ
+expect trk 1
+expect amute 0
+tap REC
+wait 300
+expect rec 1
+press SEQ
+tapkey w1
+wait 500
+expect amute 2
+expect trk 1
+tapkey w1
+wait 500
+release SEQ
+expect amute 0
+tap REC
+tap PLAY
+wait 200
+# SEQ tapped with no key: still on to the piano roll
+tap SEQ
+expect page Steps

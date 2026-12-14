@@ -87,6 +87,18 @@ static uint16_t ink_mix(uint16_t ink, uint32_t a)    /* the ink at a/16 over the
                       (b * a + pb * (16u - a)) / 16u);
 }
 static uint16_t trk_tint(int t) { return ink_mix(trk_ink(t), theme->tint); }
+/* a muted track's row on the song: the ink's grey, pct % of the way from the background to it (made from the 5-bit
+ * value: green has a bit more than red and blue, and mixing the channels apart left a green cast) */
+static uint32_t ink_lum(uint16_t c)
+{
+    return (54u * ((c >> 11) * 255u / 31u) + 183u * ((c >> 5 & 63u) * 255u / 63u) + 19u * ((c & 31u) * 255u / 31u)) >> 8;
+}
+static uint16_t grey_at(uint16_t ink, int pct)
+{
+    const int a = (int)ink_lum(K_BG), z = (int)ink_lum(ink);
+    const uint32_t v = (uint32_t)(a + (z - a) * pct / 100) >> 3;
+    return (uint16_t)(v << 11 | v << 6 | v);
+}
 static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of the way to b */
 {
     uint32_t ar = a >> 11, ag = a >> 5 & 63u, ab = a & 31u, br = b >> 11, bg = b >> 5 & 63u, bb = b & 31u;
@@ -330,6 +342,7 @@ static struct {
      * on fn_trk's pattern fn_pat, fn_d clicks from how the notes were, fn_box: the selection's, fn_w: the columns a
      * rotation wraps in; fn_mute: FUNC ignored till it rests (after ADD, DELETE); paste_t: just pasted */
     uint8_t fn, fn_live, fn_trk, fn_pat, fn_box, fn_mute, pasted;
+    uint8_t sfn;                 /* the song's BLOCKS (KNOB 3): what its FUNC does (SF_*) */
     uint16_t fn_w;                                   /* (256 in a whole pattern of 16 bars) */
     int16_t fn_d;
     uint8_t tap_n;               /* HOME taps in a row (1..3; 0: none): each widens the selection */
@@ -341,7 +354,7 @@ static struct {
 enum { LK_KNOB, LK_MORE, LK_ACTION, LK_PICK, LK_NOTE, LK_HEAD };   /* LK_NOTE: a line that says what to do; LK_HEAD:
                                                                     * a section's name (neither ever picked) */
 enum { A_COPY_PAT, A_PASTE_PAT,
-       A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_AT_END, A_CLEAR_SONG,
+       A_ENGINE, A_PRESET, A_SCRAMBLE, A_SAVE_PRESET, A_INIT, A_AT_END,
        A_NEW_PROJ, A_USB_AUDIO, A_PANIC, A_EFFECT, A_REMOVE_NOTE,
        A_PLAYMODE, A_FTYPE, A_FX_HP, A_FX_LP, A_FX_SEND, A_THEME, A_PUMP_BY, A_PUMP_REL,
        A_PUMP_ACC, A_LEVEL, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT,
@@ -357,7 +370,7 @@ enum { A_COPY_PAT, A_PASTE_PAT,
                                                      * extras; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char *const ACTION_NAME[NACTIONS] = {
     "COPY PATTERN", "PASTE PATTERN", "ENGINE", "PRESET", "SCRAMBLE", "SAVE AS PRESET", "RESET SOUND",
-    "AT END", "CLEAR SONG", "NEW PROJECT", "USB AUDIO",
+    "AT END", "NEW PROJECT", "USB AUDIO",
     "ALL NOTES OFF", "EFFECT", "REMOVE", "PLAY MODE", "FILTER TYPE", "HIGH-PASS", "LOW-PASS",
     "SEND TO FX II", "THEME", "PUMP SOURCE", "RELEASE", "ACCENT", "MASTER LEVEL", "SAVE TO", "AUTOSAVE",
     "RANDOMIZE SOUNDS", "MIDI OUT", "COPY STEP", "PASTE STEP",
@@ -963,6 +976,46 @@ static int row_bars(int row, int p)
 {
     return row == SONG_MOD ? mod_bars(&pats.mod[p % NPATT]) : pat_bars(&pats.pat[row % NTRK][p % NPATT]);
 }
+/* ---- the song's selection (2026-12-13): the roll's own state (ui.box_*) with box_trk SONGBOX: bars box_c0..box_c1,
+ * rows box_lo..box_hi (0 T1 .. SONG_MOD). It takes whole passes of a pattern only (pattern.c song_part) */
+#define SONGBOX 0xFE
+enum { SF_LEN, SF_CLIP, SF_DEL, NSF };               /* BLOCKS' choices (ui.sfn) */
+static sgrid_t sg_clip;                              /* the song's clipboard (apart from the notes'), bar 0 its left, */
+static uint16_t sg_nclip;                            /* its blocks (0: nothing copied), */
+static uint8_t sg_clip_w, sg_clip_ax, sg_clip_lo, sg_clip_hi;   /* its bars, the cursor's bar in them then, its rows */
+static sgrid_t sg_src, sg_pick, sg_work;             /* a drag's or a LENGTH run's: as it was, what moves, the result */
+static int sbox_live(void) { return ui.box_on && ui.page == P_SONG && ui.box_trk == SONGBOX; }
+static int sbox_in(void)                             /* and the cursor in it */
+{
+    const int r = song_cur_row();
+    return sbox_live() && r >= ui.box_lo && r <= ui.box_hi && ui.song_bar >= ui.box_c0 && ui.song_bar <= ui.box_c1;
+}
+/* the part of the block from..to-1 (row, pattern p) the selection takes, *s .. *e - 1; 0 none */
+static int sbox_part(int row, int p, int from, int to, int *s, int *e)
+{
+    return row >= ui.box_lo && row <= ui.box_hi &&
+           song_part(from, to, song_unit(&pats, row, p), ui.box_c0, ui.box_c1, s, e);
+}
+/* the blocks the selection takes a part of: their length in bars (0: they differ, -1: none) */
+static int sbox_len(void)
+{
+    int n = -1;
+    for (int row = ui.box_lo; row <= ui.box_hi; row++)
+        for (int b = 0, from, to; b < NBARS; b++) {
+            const int p = song_at(&pats.song, row, b, &from, &to);
+            int s, e;
+            if (p < 0)
+                continue;
+            if (sbox_part(row, p, from, to, &s, &e)) {
+                if (n >= 0 && n != to - from)
+                    return 0;
+                n = to - from;
+            }
+            b = to - 1;
+        }
+    return n;
+}
+static int sbox_sel(void) { return sbox_in() && sbox_len() >= 0; }   /* what the knobs work on (else the block) */
 static int fx_page(int p) { return p == P_FX1 || p == P_FX2; }
 /* the track a page's knobs edit: the FX pages their effect track, Character and Sends the instrument */
 static int page_trk(int p)
@@ -1798,13 +1851,37 @@ static int func_len(void)
     }
     return n;
 }
+static void clip_knob(knob_t *k, int has)           /* CLIP: has: something is copied */
+{
+    const int just = ui.pasted && plat_ms() - ui.paste_t < PASTED_MS;
+    kv(k, "CLIP", just ? "O<>O" : has ? "O<>   " : " <> ", 0, 0);
+}
+/* the song's KNOB 4, as the roll's: LENGTH (bars; ADD on an empty one), CLIP, DELETE */
+static void sfunc_knob(knob_t *k)
+{
+    static char t[8];
+    if (ui.sfn == SF_CLIP)
+        clip_knob(k, sg_nclip != 0);
+    else if (ui.sfn == SF_DEL)
+        kv(k, "DELETE", sbox_sel() ? "<>" : "-", 0, 0);
+    else {
+        int from, to, n = -1;
+        const int row = song_cur_row(), at = row >= 0 && song_at(&pats.song, row, ui.song_bar, &from, &to) >= 0;
+        if (sbox_sel())
+            n = sbox_len();
+        else if (at)
+            n = sbox_in() ? -2 : to - from;          /* (-2: in the box, no whole pattern there) */
+        if (n > 0)
+            num_s((uint32_t)n, t);
+        kv(k, n == -1 ? "ADD" : "LENGTH", n > 0 ? t : n == -2 ? "-" : "<>", 0, 0);
+    }
+}
 /* the roll's KNOB 4: named for what a turn of it does */
 static void func_knob(knob_t *k)
 {
     static char t[8];
     if (ui.fn == FN_CLIP) {
-        const int just = ui.pasted && plat_ms() - ui.paste_t < PASTED_MS;
-        kv(k, "CLIP", just ? "O<>O" : box_nclip ? "O<>   " : " <> ", 0, 0);
+        clip_knob(k, box_nclip != 0);
     } else if (ui.fn == FN_ROT || ui.fn == FN_DEL)
         kv(k, ui.fn == FN_ROT ? "ROTATE" : "DELETE", box_sel() ? "<>" : "-", 0, 0);
     else {
@@ -2480,15 +2557,16 @@ static void seq_knobs(knob_t *k, int song)
 {
     static const char *const SONG[4] = {"song", "pattern", "bar", "loop"}, *const STEPS[4] = {"pattern", "bar", "step", "loop"};
     static char lt[12];
-    const knob_t move = k[2];
     if (!seq_alt() && !lst.open) {                   /* (a SEL list's rows: PATTERN, LENGTH) */
         memset(k, 0, 4 * sizeof k[0]);
         for (int i = 0; i < 4; i++)
             k[i].live = -1;
         kv(&k[0], "MOD", song && mod_sel() ? "on" : "off", song && mod_sel(), 1);
-        if (song)
-            k[1] = move;
-        else {                                       /* the roll: what FUNC does, FUNC */
+        if (song) {                                  /* the song: what FUNC does, FUNC */
+            static const char *const SF_NAME[NSF] = {"LEN", "C<>P", "DEL"};
+            kv(&k[2], "BLOCKS", SF_NAME[ui.sfn % NSF], 0, 0);
+            sfunc_knob(&k[3]);
+        } else {                                     /* the roll: what FUNC does, FUNC */
             static const char *const FN_NAME[NFN] = {"LEN", "C<>P", "ROT", "DEL"};
             kv(&k[2], "NOTES", FN_NAME[ui.fn % NFN], 0, 0);
             func_knob(&k[3]);
@@ -2556,16 +2634,12 @@ static void page_knobs(knob_t *k)
         if (song_cur_row() >= 0) {
             pt = song_at(&pats.song, song_cur_row(), ui.song_bar, &from, &to);
             if (pt >= 0) {
-                static char mb[4];
                 num_s((uint32_t)pt + 1u, s_cat(pn, "P"));
                 kv(&k[0], "PATTERN", pn, pt + 1, NPATT);
                 kn(&k[1], "BARS", to - from, NBARS);
-                num_s((uint32_t)from + 1u, mb);
-                kv(&k[2], "MOVE", mb, 0, 0);        /* (the bar the block starts on) */
             } else {
                 kv(&k[0], "PATTERN", "-", 0, 0);
                 kv(&k[1], "BARS", "-", 0, 0);
-                kv(&k[2], "MOVE", "-", 0, 0);
             }
         }
         seq_knobs(k, 1);
@@ -3359,7 +3433,6 @@ static void list_home(int keep)
         static char amt_t[8];
         num_i(proj.groove_amt, amt_t);
         list_add(ACTION_NAME[A_GROOVE_AMT], amt_t, LK_PICK, A_GROOVE_AMT);
-        list_add(ACTION_NAME[A_CLEAR_SONG], 0, LK_ACTION, A_CLEAR_SONG);
     }
     list_head("other");
     if (keep != P_SONG)
@@ -3851,6 +3924,74 @@ static void draw_home(void)
 #define SG_ROWS 6                    /* the track rows shown, MOD's pinned under them */
 #define SG_LH 18
 #define SG_MODY (SG_RUL + SG_ROWS * SG_LH + 2)
+/* ---- a selection and a paste preview, as the roll, the MOD strip and the song draw them */
+static void sel_tint(int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    for (int32_t j = y; j < y + h; j++)
+        for (int32_t i = x; i < x + w && i < 240; i++)
+            cv_blend(i, j, K_TEXT, 55u);
+}
+/* its frame; a side that runs on past the screen: left out */
+static void sel_frame(int32_t x, int32_t y, int32_t w, int32_t h, int left, int right, int top, int bottom)
+{
+    if (top)
+        cv_rect(x, y, w, 2, K_TEXT);
+    if (bottom)
+        cv_rect(x, y + h - 2, w, 2, K_TEXT);
+    if (left)
+        cv_rect(x, y, 2, h, K_TEXT);
+    if (right)
+        cv_rect(x + w - 2, y, 2, h, K_TEXT);
+}
+static void ghost_fill(int32_t x0, int32_t x1, int32_t y0, int32_t y1, uint16_t ink)   /* what a paste puts: faint */
+{
+    for (int32_t y = y0; y < y1; y++)
+        for (int32_t x = x0; x < x1 && x < 240; x++)
+            cv_blend(x, y, ink, 130u);
+}
+/* a dashed line round x0..x1, y0..y1, what of it is inside xa..xb, ya..yb */
+static void ghost_frame(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t xa, int32_t ya, int32_t xb, int32_t yb)
+{
+    for (int32_t x = x0 < xa ? xa : x0; x <= x1 && x <= xb; x++)
+        if ((x - x0) % 6 < 3) {
+            if (y0 >= ya && y0 <= yb)
+                cv_blend(x, y0, K_TEXT, 170u);
+            if (y1 >= ya && y1 <= yb)
+                cv_blend(x, y1, K_TEXT, 170u);
+        }
+    for (int32_t y = y0 < ya ? ya : y0; y <= y1 && y <= yb; y++)
+        if ((y - y0) % 6 < 3) {
+            if (x0 >= xa && x0 <= xb)
+                cv_blend(x0, y, K_TEXT, 170u);
+            if (x1 >= xa && x1 <= xb)
+                cv_blend(x1, y, K_TEXT, 170u);
+        }
+}
+/* rows lo..hi on the song's screen (MOD's pinned): *y0 .. *y1, whether their top and bottom edges show; 0: none */
+static int sg_span(int lo, int hi, int top, int32_t *y0, int32_t *y1, int *t, int *b)
+{
+    const int32_t end = SG_RUL + SG_ROWS * SG_LH;    /* the track rows' end */
+    int32_t a = lo == SONG_MOD ? SG_MODY : SG_RUL + (lo - top) * SG_LH;
+    int32_t z = hi == SONG_MOD ? SG_MODY + SG_LH - 1 : SG_RUL + (hi - top + 1) * SG_LH;
+    *t = lo == SONG_MOD || (a >= SG_RUL && a < end);
+    *b = hi == SONG_MOD || (z > SG_RUL && z <= end);
+    if (lo != SONG_MOD)
+        a = a < SG_RUL ? SG_RUL : a > end ? end : a;
+    if (hi != SONG_MOD)
+        z = z < SG_RUL ? SG_RUL : z > end ? end : z;
+    *y0 = a;
+    *y1 = z;
+    return z > a;
+}
+static void song_block(int32_t x, int32_t y, int32_t w, uint16_t fill, int pt)   /* a block (or its picked part) */
+{
+    char t[8];
+    cv_round(x, y + 1, w, SG_LH - 3, 2, fill);
+    if (pt < 0)                                      /* (its name drawn by what lies on it) */
+        return;
+    num_s((uint32_t)pt + 1u, s_cat(t, "P"));
+    cv_text(x + 4, cap_y(y + 1, SG_LH - 3, &FONT_B), &FONT_B, t, K_BG);
+}
 static void draw_song(void)
 {
     const song_t *sg = &pats.song;
@@ -3859,12 +4000,28 @@ static void draw_song(void)
                         ? seq.bar * 16 + (seq.count_in || seq.rec_wait ? 0 : seq.six_in_bar) - first * 16
                         : -1;                                /* sixteenths into the view */
     const int32_t foot = SG_MODY + SG_LH - 1;
+    const int boxed = sbox_live(), ghost = !lst.open && ui.sfn == SF_CLIP && sg_nclip;   /* (the paste's) */
     char t[8];
     uint32_t h = hash_u(hash_u(2166136261u, 0x50u), (uint32_t)first | (uint32_t)(sel + 1) << 8 |
                                           (uint32_t)ui.song_bar << 16 | (uint32_t)(len == 0) << 24 | (uint32_t)recording() << 25);
     h = hash_u(h, (uint32_t)(run + 1) | (uint32_t)(sg->flags & SG_LOOP) << 12 | (uint32_t)sg->loop_from << 16 |
                       (uint32_t)sg->loop_to << 24);
     h = hash_u(h, (uint32_t)top);
+    uint32_t muted = 0;                              /* (at the mixer, or out of a solo: the row in grey) */
+    for (int r = 0; r < NTRK; r++)
+        muted |= (uint32_t)(eng_amix[r] == AMIX_MUTE) << r;
+    h = hash_u(h, muted);
+    h = hash_u(h, ghost ? 1u + box_clip_gen : 0u);
+    if (boxed) {
+        h = hash_u(h, (uint32_t)ui.box_c0 | (uint32_t)ui.box_c1 << 8 | (uint32_t)ui.box_lo << 16 |
+                          (uint32_t)ui.box_hi << 24);
+        for (int r = ui.box_lo; r <= ui.box_hi; r++)     /* (a pattern's length: what of a block it takes) */
+            for (int b = 0, from, to; b < SG_BARS; b++) {
+                const int pt = song_at(sg, r, first + b, &from, &to);
+                if (pt >= 0)
+                    h = hash_u(h, (uint32_t)song_unit(&pats, r, pt));
+            }
+    }
     for (int r = 0; r < NROWS; r++)
         for (int b = 0; b < SG_BARS; b++) {          /* (a block's ends may be off the screen: where it starts too) */
             int from = 0, to = 0, pt = song_at(sg, r, first + b, &from, &to);
@@ -3885,14 +4042,17 @@ static void draw_song(void)
     for (int i = 0; i <= SG_ROWS; i++) {
         const int md = i == SG_ROWS, r = md ? SONG_MOD : top + i;
         const int32_t y = md ? SG_MODY : SG_RUL + i * SG_LH;
-        const uint16_t ink = md ? theme->aux : trk_ink(r);
+        const int off = !md && (muted >> r & 1u);
+        const uint16_t ink = off ? grey_at(trk_ink(r), 30) : md ? theme->aux : trk_ink(r);
+        const uint16_t num = off ? grey_at(trk_ink(r), 50) : ink;          /* (brighter than the blocks) */
+        const uint16_t fill = off ? grey_at(trk_ink(r), 20) : ink_mix(ink, 11);
         if (r == sel)
             cv_rect(0, y, 240, SG_LH - 1, K_PANEL);
         if (md)
             text_c(11, cap_y(y, SG_LH - 1, &FONT_B), &FONT_B, "MD", ink);
         else {
             num_s((uint32_t)r + 1u, t);
-            text_c(11, cap_y(y, SG_LH - 1, &FONT_B), &FONT_B, t, ink);
+            text_c(11, cap_y(y, SG_LH - 1, &FONT_B), &FONT_B, t, num);
         }
         for (int b = 0; b < SG_BARS; b++)
             cv_rect(SG_RAIL + b * SG_BW, y, 1, SG_LH - 1, (first + b) & 3 ? K_LINE : K_DIM);
@@ -3904,21 +4064,71 @@ static void draw_song(void)
             }
             const int a = from > first ? from - first : 0, e = to - first < SG_BARS ? to - first : SG_BARS;
             const int32_t x = SG_RAIL + a * SG_BW + 1, w = (e - a) * SG_BW - 1;
-            cv_round(x, y + 1, w, SG_LH - 3, 2, ink_mix(ink, 11));
+            int s, z;                                /* (picked from here on: the white part names it) */
+            const int under = boxed && sbox_part(r, pt, from, to, &s, &z) && clampi(s - first, 0, SG_BARS) == a;
+            song_block(x, y, w, fill, under ? -1 : pt);
             if (from >= first)                       /* (its start: a bright edge) */
                 cv_rect(x, y + 1, 2, SG_LH - 3, ink);
-            num_s((uint32_t)pt + 1u, s_cat(t, "P"));
-            cv_text(x + 4, cap_y(y + 1, SG_LH - 3, &FONT_B), &FONT_B, t, K_BG);
             b = e;
+        }
+        int picked = 0;                              /* the cursor on a selected part (white: a dark cursor) */
+        if (boxed && r >= ui.box_lo && r <= ui.box_hi) {   /* the selection: tinted, the parts it takes white */
+            const int a = clampi(ui.box_c0 - first, 0, SG_BARS), z = clampi(ui.box_c1 + 1 - first, 0, SG_BARS);
+            sel_tint(SG_RAIL + a * SG_BW, y, (z - a) * SG_BW, SG_LH - 1);
+            for (int b = 0; b < SG_BARS;) {
+                int from, to, s, e, pt = song_at(sg, r, first + b, &from, &to);
+                if (pt < 0) {
+                    b++;
+                    continue;
+                }
+                if (sbox_part(r, pt, from, to, &s, &e)) {
+                    const int pa = clampi(s - first, 0, SG_BARS), pz = clampi(e - first, 0, SG_BARS);
+                    if (pa < pz)
+                        song_block(SG_RAIL + pa * SG_BW + 1, y, (pz - pa) * SG_BW - 1, K_TEXT, pt);
+                    picked |= r == sel && ui.song_bar >= first + pa && ui.song_bar < first + pz;
+                }
+                b = to - first;
+            }
         }
         if (r == sel && ui.song_bar >= first && ui.song_bar < first + SG_BARS) {   /* the cursor */
             const int32_t x = SG_RAIL + (ui.song_bar - first) * SG_BW;
             const uint16_t fr = recording() ? K_REC : K_SEL;
-            cv_rect(x, y, SG_BW + 1, 1, fr);
-            cv_rect(x, y + SG_LH - 2, SG_BW + 1, 1, fr);
-            cv_rect(x, y, 1, SG_LH - 1, fr);
-            cv_rect(x + SG_BW, y, 1, SG_LH - 1, fr);
+            /* (on a white part: dark, a pixel in from the cell's edges, clear of the block's name) */
+            const int in = picked ? 2 : 0;
+            const uint16_t c = picked ? K_BG : fr;
+            const int32_t cx = x + in / 2, cy = y + in, cw = SG_BW + 1 - in, ch = SG_LH - 1 - 2 * in;
+            cv_rect(cx, cy, cw, 1, c);
+            cv_rect(cx, cy + ch - 1, cw, 1, c);
+            cv_rect(cx, cy, 1, ch, c);
+            cv_rect(cx + cw - 1, cy, 1, ch, c);
         }
+    }
+    int32_t y0, y1;
+    int et, eb;
+    if (boxed && sg_span(ui.box_lo, ui.box_hi, top, &y0, &y1, &et, &eb)) {   /* the selection's frame */
+        const int a = clampi(ui.box_c0 - first, 0, SG_BARS), z = clampi(ui.box_c1 + 1 - first, 0, SG_BARS);
+        if (a < z)
+            sel_frame(SG_RAIL + a * SG_BW, y0, (z - a) * SG_BW + 1, y1 - y0, ui.box_c0 >= first,
+                      ui.box_c1 + 1 <= first + SG_BARS, et, eb);
+    }
+    if (ghost) {                                     /* where CLIP's paste would go: the copied blocks faint, */
+        const int at = ui.song_bar - sg_clip_ax - first;   /* its left bar's column (either may be off the screen) */
+        for (int i = 0; i <= SG_ROWS; i++) {
+            const int md = i == SG_ROWS, r = md ? SONG_MOD : top + i;
+            const int32_t y = md ? SG_MODY : SG_RUL + i * SG_LH;
+            for (int b = 0, from, to; b < sg_clip_w; b++) {
+                if (grid_at(&sg_clip, r, b, &from, &to) < 0)
+                    continue;
+                const int a = clampi(at + from, 0, SG_BARS), z = clampi(at + to, 0, SG_BARS);
+                if (a < z)
+                    ghost_fill(SG_RAIL + a * SG_BW + 2, SG_RAIL + z * SG_BW - 1, y + 3, y + SG_LH - 4,
+                               md ? theme->aux : trk_ink(r));
+                b = to - 1;
+            }
+        }
+        if (sg_span(sg_clip_lo, sg_clip_hi, top, &y0, &y1, &et, &eb))    /* a dashed line round what was copied */
+            ghost_frame(SG_RAIL + at * SG_BW, y0, SG_RAIL + (at + sg_clip_w) * SG_BW, y1 - 1, SG_RAIL, et ? y0 : y0 + 1,
+                        239, eb ? y1 - 1 : y1 - 2);
     }
     if ((sg->flags & SG_LOOP) && sg->loop_to > first && sg->loop_from < first + SG_BARS) {   /* the looped stretch */
         const int a = sg->loop_from > first ? sg->loop_from - first : 0;
@@ -4270,26 +4480,11 @@ static void roll_ghost(int col, int row, int rows, int rh, int end, uint16_t ink
             continue;
         const int32_t x0 = RL_X + c * RL_CW + 2;
         const int32_t x1 = RL_X + c * RL_CW + q * RL_CW / 4;
-        for (int32_t y = RL_Y + r * rh + 2; y < RL_Y + (r + 1) * rh - 2; y++)
-            for (int32_t x = x0; x < x1 && x < gx; x++)
-                cv_blend(x, y, ink, 130u);
+        ghost_fill(x0, x1 < gx ? x1 : gx, RL_Y + r * rh + 2, RL_Y + (r + 1) * rh - 2, ink);
     }
     const int32_t x0 = RL_X + col * RL_CW, x1 = x0 + box_clip_w * RL_CW;
     const int32_t y0 = RL_Y + row * rh, y1 = y0 + box_clip_h * rh - 1;
-    for (int32_t x = x0 < RL_X ? RL_X : x0; x <= x1 && x <= gx && x < 240; x++)
-        if ((x - x0) % 6 < 3) {
-            if (y0 >= RL_Y && y0 < gy)
-                cv_blend(x, y0, K_TEXT, 170u);
-            if (y1 >= RL_Y && y1 < gy)
-                cv_blend(x, y1, K_TEXT, 170u);
-        }
-    for (int32_t y = y0 < RL_Y ? RL_Y : y0; y <= y1 && y < gy; y++)
-        if ((y - y0) % 6 < 3) {
-            if (x0 >= RL_X && x0 <= gx && x0 < 240)
-                cv_blend(x0, y, K_TEXT, 170u);
-            if (x1 >= RL_X && x1 <= gx && x1 < 240)
-                cv_blend(x1, y, K_TEXT, 170u);
-        }
+    ghost_frame(x0, y0, x1, y1, RL_X, RL_Y, gx < 239 ? gx : 239, gy - 1);
 }
 /* mod mode's strip under the keys (y0 .. y0 + h): the knob's values on the 16 steps, a dot where one is set, the line
  * what plays, dotted the knob's own; the cursor's step framed */
@@ -4322,9 +4517,8 @@ static void mm_strip(int trk, int32_t y0, int32_t h, int len, int first, int at)
     const int sa = ms_live() ? clampi(ui.ms_c0 - first, 0, 16) : 0;   /* the selection: tinted, framed below */
     const int sb = ms_live() ? clampi(ui.ms_c1 - first + 1, 0, 16) : 0;
     const int32_t sx = RL_X + sa * RL_CW, sw = (sb - sa) * RL_CW + 1;
-    for (int32_t j = y0; sa < sb && j < y0 + h; j++)
-        for (int32_t i = sx; i < sx + sw && i < 240; i++)
-            cv_blend(i, j, K_TEXT, 55u);
+    if (sa < sb)
+        sel_tint(sx, y0, sw, h);
     for (int32_t x = RL_X + 2; x < RL_X + 206; x += 4)   /* the knob's own value */
         cv_rect(x, MM_Y(own), 2, 1, K_DIM);
     if (shape) {                                     /* SHAPE: it slopes, a smooth line */
@@ -4546,9 +4740,7 @@ static void draw_roll(void)
         const int r1 = clampi(drum ? ui.box_hi - d0 : top - ui.box_lo + 1, 0, rows);
         if (a < b && r0 < r1) {
             const int32_t x = RL_X + a * RL_CW, w = (b - a) * RL_CW + 1, y = RL_Y + r0 * rh, hh = (r1 - r0) * rh;
-            for (int32_t j = y; j < y + hh; j++)
-                for (int32_t i = x; i < x + w && i < 240; i++)
-                    cv_blend(i, j, K_TEXT, 55u);
+            sel_tint(x, y, w, hh);
             for (int s = ui.box_c0; s <= ui.box_c1; s++) {
                 const step_t *st = pat_st(&pats, tp, s);
                 const int32_t x0 = RL_X + (s - first) * RL_CW;
@@ -4566,12 +4758,7 @@ static void draw_roll(void)
                         roll_block(x0, x0 + q * RL_CW / 4, RL_Y + r * rh, rh, K_TEXT);
                 }
             }
-            cv_rect(x, y, w, 2, K_TEXT);
-            cv_rect(x, y + hh - 2, w, 2, K_TEXT);
-            if (ui.box_c0 >= first)                  /* (no side where it runs on past the screen) */
-                cv_rect(x, y, 2, hh, K_TEXT);
-            if (ui.box_end < first + 16)
-                cv_rect(x + w - 2, y, 2, hh, K_TEXT);
+            sel_frame(x, y, w, hh, ui.box_c0 >= first, ui.box_end < first + 16, 1, 1);
         }
     }
     for (int c = 0; c < 2; c++) {                    /* the playhead's column (stopped: the cursor's); playing, the

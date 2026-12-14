@@ -24,6 +24,10 @@ enum { AUX_GLFO = NTRK, AUX_FX1, AUX_FX2, NALLTRK };   /* AUX_GLFO: no track, th
 #define SONG_MOD NTRK                 /* the MOD row: its blocks hold MOD patterns */
 #define BAR_CONT 9                    /* a bar of the song: 0 empty, 1..8 a block starts with pattern 1..8, 9 it goes on */
 #define NSONG 64
+/* the song's blocks: a row a track, 4 bits a bar, the even bar the low ones: 0, 1..8, BAR_CONT */
+typedef struct {
+    uint8_t b[NROWS][NBARS / 2];
+} sgrid_t;
 #define SONG_BARS 64
 #define NLANE 96                      /* parameter lock lanes (the whole project) */
 #define NDRUM 11                      /* drumline keys: the black keys (a model instance each) */
@@ -157,7 +161,7 @@ static inline int lane_on(const lane_t *l, int step) { return l->used && lane_pa
 #define SG_STOP 1u                    /* flags: at the song's end it stops (else it goes round) */
 #define SG_LOOP 2u                    /* the stretch loop_from .. loop_to - 1 loops */
 typedef struct {
-    uint8_t grid[NROWS][NBARS / 2];   /* 4 bits a bar, the even bar the low ones: 0, 1..8, BAR_CONT */
+    sgrid_t grid;
     uint8_t cur[NSEQT];               /* each sequenced track's chosen pattern (the one SEQ edits) */
     uint8_t mod;                      /* the MOD pattern the Lanes page edits (+ 1; 0: P1) */
     uint8_t flags;                    /* SG_* */
@@ -165,12 +169,14 @@ typedef struct {
     uint8_t color[NTRK];              /* (kept for later: a track's colour picked, 0 its own) */
     uint8_t rsv[128];                 /* Steps' loops: 2 bytes a pattern (pages.c steps_loop_at); the rest for later */
 } song_t;
-static inline int bar_get(const song_t *sg, int row, int bar) { return sg->grid[row][bar >> 1] >> ((bar & 1) * 4) & 15; }
-static inline void bar_set(song_t *sg, int row, int bar, int v)
+static inline int grid_get(const sgrid_t *g, int row, int bar) { return g->b[row][bar >> 1] >> ((bar & 1) * 4) & 15; }
+static inline int bar_get(const song_t *sg, int row, int bar) { return grid_get(&sg->grid, row, bar); }
+static inline void grid_set(sgrid_t *g, int row, int bar, int v)
 {
-    uint8_t *b = &sg->grid[row][bar >> 1];
+    uint8_t *b = &g->b[row][bar >> 1];
     *b = (uint8_t)(bar & 1 ? (*b & 0x0Fu) | (unsigned)v << 4 : (*b & 0xF0u) | (unsigned)v);
 }
+static inline void bar_set(song_t *sg, int row, int bar, int v) { grid_set(&sg->grid, row, bar, v); }
 /* the block at (row, bar): its pattern 0..7 and its bars *from .. *to - 1; -1 none there (from, to: untouched) */
 int song_at(const song_t *sg, int row, int bar, int *from, int *to);
 int song_len(const song_t *sg);       /* the bars up to the last block's end (0: no block on T1-T8; MOD's blocks
@@ -179,7 +185,7 @@ int song_len(const song_t *sg);       /* the bars up to the last block's end (0:
 int song_place(song_t *sg, int row, int bar, int bars, int pat);
 void song_remove(song_t *sg, int row, int bar);                  /* the block at bar, gone */
 int song_resize(song_t *sg, int row, int bar, int bars);         /* its length (cut as song_place): the bars now, 0 none */
-int song_shift(song_t *sg, int row, int bar, int d);   /* the block at bar a bar on (d > 0) or back: 1; 0 blocked */
+int grid_at(const sgrid_t *g, int row, int bar, int *from, int *to);   /* (song_at, on any grid) */
 void song_repair(song_t *sg);         /* a loaded one: no values past BAR_CONT, no BAR_CONT with no block before it */
 
 /* a kit hit's own condition (as a step's: cond); the project keeps the distinct ones (patterns_t hit[]), the
@@ -254,6 +260,24 @@ typedef struct {
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
 } patterns_t;
 #define PAT_SAVE (sizeof(patterns_t))   /* the bytes a project keeps */
+
+/* ---- the song screen's selection (2026-12-13): bars c0..c1 of rows lo..hi. It takes whole passes of a pattern only,
+ * never half of one: a block is split only where its pattern is back at step 1 on a bar line (every song_unit bars); a
+ * block's short last pass goes only with the whole block inside */
+int song_unit(const patterns_t *P, int row, int pat);
+/* what of the block from..to-1 lies in bars c0..c1: 1, its bars *s .. *e - 1; 0 none */
+int song_part(int from, int to, int unit, int c0, int c1, int *s, int *e);
+/* the selected parts of src, in out from bar 0 (= c0): how many blocks */
+int song_pick(const patterns_t *P, const sgrid_t *src, sgrid_t *out, int c0, int c1, int lo, int hi);
+/* g without those parts (picked from it at c0): what is left of a block after one starts its pattern anew */
+void song_lift(sgrid_t *g, const sgrid_t *pick, int c0);
+/* pick's blocks put on g, its bar 0 at bar `at`, in place of what is under them; one that would pass the song's first
+ * or last bar is left out: how many were */
+int song_drop(sgrid_t *g, const sgrid_t *pick, int at);
+/* out = src with every block that has a selected part d bars longer (d < 0: shorter, and at one bar it starts earlier
+ * instead, ending where it did), up to its neighbours: how many blocks, their first bar *b0 and last + 1 *b1 */
+int song_stretch(const patterns_t *P, const sgrid_t *src, sgrid_t *out, int c0, int c1, int lo, int hi, int d, int *b0,
+                 int *b1);
 /* a track pattern's steps, only ever through these. pat_st reads step i of tp (one of P's patterns): a quarter with
  * no page reads as empty steps (STEP_NONE). pat_stw is for writing it: a quarter with no page takes a free one
  * (zeroed, under plat_lock: the interrupt's live recording takes them too); with none free, a scratch step whose writes

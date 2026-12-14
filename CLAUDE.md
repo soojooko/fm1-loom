@@ -2,22 +2,38 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (end of the 2026-12-13 session; read this first, it overrides older notes below)
+## Where things stand (2026-12-14, after 0.49; read this first, it overrides older notes below)
 
-- **Version 0.47 is flashed and on the user's FM-1** ("seems to be working"; identity FM-1_10004700; installer `app/build/site`, way back `app/build/site-0.46`; older ones kept down to `site-0.34`). **Next version: 0.48** (copy `app/build/site` to `app/build/site-0.47` first).
-- **Nothing is in progress or waiting.** The user put a pin in the ARP work (2026-12-13) and will start a new session for their next task: wait for it, do not start on the open items.
-- **Git: 0.35 to 0.47 are committed on `mod-row` and pushed to `origin`** (0.46 and 0.47 in one commit on 2026-12-13, at the user's request), not merged into `main`: start new work from this branch. Ask before committing or pushing again.
-- Sizes on 0.47: image 553,644 of 597,948 B (44,304 B free); RAM free 25,008 B of which 1,656 must stay. All tests passed (163 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- **Version 0.49 is flashed; the user: "its working well"** (identity FM-1_10004900; installer `app/build/site`, way back `app/build/site-0.48`; 0.48 went in with 0.49; older ones kept down to `site-0.34`). **Next version: 0.50** (copy `app/build/site` to `app/build/site-0.49` first).
+- **Waiting:** nothing. The ARP work stays pinned (2026-12-13): do not start on the open items. A Mix page overhaul is to come (the user, not specified yet).
+- **Git: 0.35 to 0.49 are committed on `mod-row` and pushed to `origin`** (0.48 and 0.49 in one commit, 2026-12-14), not merged into `main`: start new work from this branch. Further commits and pushes still need the user's say-so.
+- Sizes on 0.49: image 559,044 of 597,948 B (38,904 B free); RAM free 22,672 B of which 1,656 must stay. All tests passed (165 ok, 3 skipped: no node / emcc), update-path tests on the package too.
+- `git status` run inside WSL shows `base` as changed (CRLF, the files are untouched): use Windows git (Git Bash).
 - **Saved projects are format 42; only format 42 loads** (older loads as defaults, "OLD FORMAT"; the user chose start fresh). User sound presets and kits are unaffected. Nothing since 0.34 changed the format (0.45 uses the drum velocity lanes the format already had).
 - **Open items (none asked for yet; do not start or guess which comes first):**
   - SEL lists not yet gone through: EDIT, ENV, FX, LFO, ARP, GLO's Mix and Setup. (HOME's list is gone with its page.)
   - KNOB 2 on the piano roll is free. NOTES can take more jobs.
-  - The selection on the Song and Lanes pages was floated ("same rules later"), not asked for.
+  - The selection on the Lanes page was floated ("same rules later"), not asked for (the Song page has it since 0.48).
   - Still deciding whether to keep CONTROL X-Y (0.31).
   - **ARP knob moves record but do nothing on playback** (noted 2026-12-13 at the user's request, "for later"; not asked to fix). Live REC, SEQ + knob and MOD lanes all accept the numeric ones (random: all; arp: RANGE, GATE, HOLD), but recorded values only reach the synth (`s_lock` -> `synth_lock`, `app/engine.c`), while the players read the knob (`s->par` in `app/seq/seq.c`). Simulator: DENSITY locked 0 % on every step still played them all (arp / strum: from the code, not tested). RATE, PATTERN, STYLE, GLIDE, STEREO are named choices and cannot be recorded at all (`lockable` in `app/pages.c`). A fix: the players read the recorded values.
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.49: mix keys and grey muted rows on the Song page (the user, 2026-12-13/14)
+
+- **The user's spec:** on the Song page with SEQ held the keys stop playing and become a mix deck: white keys 1-8 are T1-T8; on and selected keep their brightness (mid, full), muted dim; tap / double tap as on Mix. **Do not model it on the Mix page otherwise: the Mix page gets an overhaul later.** Wet only does not matter here.
+- **Look (from mock-ups in `app/build/mock_mute/`):** a muted row in **neutral grey** (no saturation), blocks at 30 %, its number at 50 %. Colour at 50 % / 30 % was "a bit messy". Shown all the time, not only with SEQ held.
+- **Claude's picks (told to the user, not objected to):** a key also moves the song's cursor to the track (not while recording), so T7 / T8 scroll in; hold = solo while held kept; a selected track that is muted shows dim; the lights come with the knobs' swap (400 ms), a key works at once.
+- **How:** `deck / deck_key` (reuses `KM_SOLO`, its release and `holds()`), `leds` (`app/ui.c`); `grey_at`, `draw_song` (`app/pages.c`). Test `songmix.xy` (host: `expect wfull / wmid / wdim`, the white keys' lights). No format change, no new RAM.
+
+## 0.48: the roll's selection tools on the Song page (the user, 2026-12-13)
+
+- **The user's request:** the roll's HOME selection (draw, tap, drag, taps to widen) and NOTES / FUNC knobs on the Song page, on blocks. No ROTATE. Three taps = the whole song. **The user's rule: a box takes only full patterns, never half of one.** Look: the same as the roll (mock-ups in `app/build/mock_song/`), sharing code with it.
+- **Claude's picks, accepted:** knobs MOD, -, **BLOCKS** (LEN, C<>P, DEL), **FUNC**; MOVE gone; blocks stay on their own tracks (drag and paste along the song only; a paste lands on the tracks copied from); a drag passes over blocks untouched, what it is let go or pasted on is replaced (a partly covered block is trimmed and its pattern starts anew); two taps = the cursor's 4 bars; taps take MD too, a drawn box is T1-T8 or MD; LEN counts bars, ADD places the track's chosen pattern; the clipboard is apart from the notes'; CLEAR SONG off the SEL list.
+- **The unit of "full pattern" is one pass, not the whole block** (proposed, accepted with "build it"): a block is split only where its pattern is back at step 1 on a bar line (`song_unit`); a short last pass comes only with the whole block in the box; a tap takes the whole block; an empty MOD pattern cuts anywhere.
+- **Claude's choices while building (told to the user):** LEN on a box that takes part of a block changes the whole block; HOME + SELECT while dragging says CAN'T MOVE; SEQ held draws / drags 4 bars a click; a box with no whole pattern under the cursor: LENGTH "-" and NO WHOLE PATTERN; empty bars in a copy leave what is there; a selection on one page drops the other's; the cursor on a white block is dark.
+- **How:** `sgrid_t` (the song's grid as a type) and `song_unit / song_part / song_pick / song_lift / song_drop / song_stretch` (`app/seq/pattern.c`); state `ui.box_*` with `box_trk` SONGBOX, `sg_clip / sg_src / sg_pick / sg_work`, `sbox_*`, `sfunc_knob`, `sel_tint / sel_frame / ghost_fill / ghost_frame` (shared with the roll and MOD strip), `draw_song` (`app/pages.c`); `sbox_turn / sbox_tap / sclip_* / sdelete / slen_click / sfunc_turn` (`app/ui.c`). `song_shift` and `do_clear_song` gone. Test `songbox.xy`. No format change.
 
 ## 0.47: a chord keeps its note order through box edits (the user, 2026-12-13)
 

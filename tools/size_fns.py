@@ -99,7 +99,7 @@ COLD = {
                       "modpats_init", "mod_lanes", "mod_lane_find", "mod_lane_add",
                       # (2026-12-04: the step pages: taken, freed, copied, counted; a write, never a read)
                       "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used",
-                      "pat_bars", "song_place", "song_remove", "song_resize", "song_repair", "song_shift"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
+                      "pat_bars", "song_place", "song_remove", "song_resize", "song_repair", "song_unit", "song_part", "song_pick", "song_lift", "song_drop", "song_stretch", "grid_at"],   # (the pages', a pool's)   # (the UI's edits, a recording's lanes, a step's weave)
     "seq/seq.c": ["fire_notes", "key_in", "seq_init", "do_start", "arr_apply", "song_wrap", "emit_drum", "rec_key_off",
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "arp_fire", "apply_locks", "kit_emit", "step_note", "next_pos", "roll_fire", "step_roll_fire",

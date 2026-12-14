@@ -106,6 +106,6 @@ L += ["projnew", "track 1", "tap HOME", "tap SEQ", "expect page Song", "block 1 
       "wait 60", "turn K3 1", "wait 60", "turn K3 -1", "wait 60", "turn K2 5", "turn ALGO 200", "wait 60", "turn SELECT 9",
       "wait 60", "turn K3 1", "wait 60", "turn K1 -9", "wait 60", "turn K3 1", "wait 60", "turn K1 3", "press SEQ", "wait 500",
       "turn K1 1", "turn K2 -1", "wait 60", "turn ALGO 3", "turn K2 1", "wait 60", "release SEQ", "turn ALGO -200",
-      "wait 1600", "tap PLAY", "wait 400", "tap PLAY", "wait 60", "tap SEL", "row CLEAR SONG", "tap SEL", "wait 60",
-      "tap HOME", "wait 60", "press SEQ", "wait 500", "release SEQ"]
+      "wait 1600", "tap PLAY", "wait 400", "tap PLAY", "wait 60", "turn K3 2", "tap HOME", "tap HOME",
+      "tap HOME", "wait 60", "turn K3 -1", "turn K4 -1", "wait 60", "cursor 3", "wait 60", "turn K4 1", "wait 700", "press SEQ", "wait 500", "release SEQ"]
 open(sys.argv[1], "w").write("\n".join(L) + "\n")

@@ -545,6 +545,12 @@ int app_expect(const char *what, int *got)
         *got = 0;
         for (int t = 0; t < NTRK; t++)
             *got |= (eng_amix[t] == (what[1] == 'm' ? AMIX_MUTE : AMIX_WET)) << t;
+    } else if (!strcmp(what, "wfull") || !strcmp(what, "wmid") || !strcmp(what, "wdim")) {   /* the white keys'
+                                                     * lights (bit n: white key n+1): full, mid, dim */
+        const uint32_t m = what[1] == 'f' ? lit_full : what[1] == 'm' ? lit_mid : lit_dim;
+        *got = 0;
+        for (int i = 0; i < 16; i++)
+            *got |= (int)(m >> WHITE_K[i] & 1u) << i;
     } else if (!strcmp(what, "solo"))               /* Mix: the tracks soloed (bit t-1) */
         *got = ui.solo;
     else if (!strncmp(what, "mixk", 4) && isnum(what + 4))   /* mixkT: kit T's keys muted at the mixer (bit k-1) */

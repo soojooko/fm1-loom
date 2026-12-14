@@ -2131,6 +2131,23 @@ static int pool_page(void)
     return (ui.page == P_PLAYERS || ui.page == P_PLAYERS2 || ui.page == P_PLAYERS3) && pl_type(sel_trk()) == PL_RAND;
 }
 static int pool_pick(void) { return (ui.btn >> B_SEL & 1u) && !ui.ask && !lst.open && !home_held() && pool_page(); }
+/* the song's mix keys: SEQ held, the keys play nothing. White keys 1-8 are T1-T8: the song's cursor goes to the track
+ * (not while recording), a tap mutes it or brings it back, a hold solos it, a double tap solos it and it stays (the
+ * release and holds(), as on Mix) */
+static int deck(void) { return ui.page == P_SONG && (ui.btn >> B_SEQ & 1u) && !ui.ask && !lst.open && !home_held(); }
+static void deck_key(int k, int w)
+{
+    ui.btn_used |= 1u << B_SEQ;                  /* (letting SEQ go turns no page) */
+    ui.kmode[k] = KM_IDLE;
+    if (w < 0 || w >= NTRK)
+        return;
+    ui.kmode[k] = KM_SOLO;
+    ui.knote[k] = (uint8_t)w;
+    if (!rec_live()) {
+        ui.song_mod = 0;
+        track_select(w);
+    }
+}
 static void key_down(int k)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
@@ -2151,6 +2168,10 @@ static void key_down(int k)
     }
     if (home_held())                             /* (HOME shifts the knobs and buttons, not the keys) */
         return;
+    if (deck()) {
+        deck_key(k, w);
+        return;
+    }
     if (pool_pick()) {
         pool_toggle(trk, cur_pat(trk), key_note(k) % 12);
         ui.btn_used |= 1u << B_SEL;              /* (SEL's release then opens no list) */
@@ -2314,7 +2335,7 @@ static int key_plays(int k, int *tr, int *nt)
     if (ui.ask || (ui.btn >> B_SAVE & 1u))
         return 0;
     if (!lst.open) {
-        if (home_held() || (pool_pick() && (seq.rec || seq.rec_wait)))
+        if (home_held() || deck() || (pool_pick() && (seq.rec || seq.rec_wait)))
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
@@ -2513,6 +2534,7 @@ static void button_down(int b)
         play_press();
 }
 static void box_tap(void);
+static void sbox_tap(void);
 static void button_up(int b)
 {
     if (lst.open && b == PAGE_BTN[page_group(ui.page)].btn && b != B_HOME) {
@@ -2931,6 +2953,16 @@ static void box_turn(int dr, int dc)
 static void box_hug(void)
 {
     const int trk = sel_trk();
+    if (ui.box_on && ui.box_trk == SONGBOX) {    /* (the song's: a tapped block's) */
+        int from, to;
+        if (!ui.box_fit || ui.page != P_SONG)
+            return;
+        if (song_at(&pats.song, ui.box_lo, ui.box_c0, &from, &to) < 0 || from != ui.box_c0)
+            ui.box_on = 0;
+        else
+            ui.box_c1 = ui.box_end = (uint8_t)(to - 1);
+        return;
+    }
     if (!ui.box_on || !ui.box_fit || !roll_page() || mm_on() || ui.box_trk != trk || ui.box_pat != cur_pat(trk))
         return;
     const int drum = is_drum(trk), len = tp_len(tpat(trk));
@@ -3191,6 +3223,10 @@ static void box_tap(void)
     const uint32_t now = plat_ms();
     ui.tap_n = (uint8_t)(!ui.tap_n || now - ui.tap_t >= HOLD_MS ? 1 : ui.tap_n < 3 ? ui.tap_n + 1 : 3);
     ui.tap_t = now;
+    if (ui.page == P_SONG) {
+        sbox_tap();
+        return;
+    }
     if (mm_on()) {                               /* (the MOD strip: its own selection; a tap drops it) */
         ui.box_on = 0;
         if (ui.tap_n > 1)
@@ -3628,13 +3664,13 @@ static void mod_from_song(void)
     ui.lane_col = (uint8_t)(st % 16);
     ui.lane_free = 0;
 }
-/* the song's knobs: 1 PATTERN of the block at the cursor ("-" none: placed, changed, removed), 2 its BARS, 3 MOVE */
+/* the song's SEQ-held knobs: 1 PATTERN of the block at the cursor ("-" none: placed, changed, removed), 2 its BARS */
 static void song_knob(int k, int32_t e)
 {
-    const int t = song_cur_row(), dir = e > 0 ? 1 : -1, md = t == SONG_MOD;
+    const int t = song_cur_row(), md = t == SONG_MOD;
     song_t *sg = &pats.song;
     int from = 0, to = 0, p, want, n;
-    if (t < 0 || k > 2 || song_busy())
+    if (t < 0 || k > 1 || song_busy())
         return;
     p = song_at(sg, t, ui.song_bar, &from, &to);
     if (k == 0) {
@@ -3665,27 +3701,250 @@ static void song_knob(int k, int32_t e)
     } else if (p < 0) {
         say_no("NO BLOCK HERE", "SEQ + PATTERN");
         return;
-    } else if (k == 1) {
+    } else {
         undo_arr();
         n = song_resize(sg, t, from, to - from + (int)e);
         if (md && n)
             mod_grow(p, n);
         if (ui.song_bar >= from + n)             /* (the cursor stays on it) */
             ui.song_bar = (uint8_t)(from + n - 1);
-    } else {
-        for (; e; e -= dir) {
-            if (song_at(sg, t, ui.song_bar, &from, &to) < 0)
-                break;
-            if (dir > 0 ? to >= NBARS || bar_get(sg, t, to) : !from || bar_get(sg, t, from - 1)) {
-                say_no("BLOCKED", (dir > 0 ? to >= NBARS : !from) ? "the song's end" : "another block");
-                return;
-            }
-            undo_arr();
-            song_shift(sg, t, ui.song_bar, dir);
-            song_cursor(dir);
-        }
     }
     mark_dirty();
+}
+/* ---- the song's selection (2026-12-13; pages.c sbox_*): HOME and the cursor's knobs draw and drag it, as on the roll;
+ * BLOCKS / FUNC work on it. Blocks stay on their own tracks: moved and pasted along the song only */
+static void sbox_set(int c0, int c1, int lo, int hi, int fit)
+{
+    ui.box_on = 1;
+    ui.box_fit = (uint8_t)fit;
+    ui.box_trk = SONGBOX;
+    ui.box_c0 = (uint8_t)c0;
+    ui.box_c1 = ui.box_end = (uint8_t)c1;
+    ui.box_lo = (uint8_t)lo;
+    ui.box_hi = (uint8_t)hi;
+}
+static void sbox_turn(int dr, int dc)            /* HOME held: dr rows, dc bars */
+{
+    const int row = song_cur_row();
+    if (row < 0 || song_busy())
+        return;
+    if (!ui.box_mode) {
+        if (sbox_in()) {                         /* the cursor in the selection: this hold drags it */
+            sg_src = pats.song.grid;
+            box_ndrag = (uint16_t)song_pick(&pats, &sg_src, &sg_pick, ui.box_c0, ui.box_c1, ui.box_lo, ui.box_hi);
+            box_kept = 0;
+            box_dx = box_dy = 0;
+            ui.box_mode = 2;
+        } else {                                 /* else a new one from the cursor (T1-T8, or along MOD) */
+            sbox_set(ui.song_bar, ui.song_bar, row, row, 0);
+            ui.box_ac = ui.song_bar;
+            ui.box_av = (uint8_t)row;
+            ui.box_mode = 1;
+        }
+    }
+    if (ui.box_mode == 1) {
+        const int col = clampi(ui.song_bar + dc, 0, NBARS - 1);
+        const int r = row == SONG_MOD ? SONG_MOD : clampi(row + dr, 0, NTRK - 1);
+        if (r != row)
+            track_select(r);
+        ui.song_bar = (uint8_t)col;
+        sbox_set(col < ui.box_ac ? col : ui.box_ac, col > ui.box_ac ? col : ui.box_ac, r < ui.box_av ? r : ui.box_av,
+                 r > ui.box_av ? r : ui.box_av, 0);
+    } else if (sbox_live()) {
+        const int x = clampi(dc, -ui.box_c0, NBARS - 1 - ui.box_c1);
+        if (dr && !box_dy) {                     /* (said once a hold) */
+            say_no("CAN'T MOVE", "between tracks");
+            box_dy = 1;
+        }
+        if (!x)
+            return;
+        if (box_ndrag) {
+            if (!box_kept) {                     /* (the whole drag is one undo) */
+                undo.valid = 0;
+                undo_arr();
+                box_kept = 1;
+            }
+            box_dx = (int16_t)(box_dx + x);
+            sg_work = sg_src;                    /* (from as it was: what was passed over is untouched) */
+            if (box_dx) {
+                song_lift(&sg_work, &sg_pick, ui.box_c0 + x - box_dx);
+                song_drop(&sg_work, &sg_pick, ui.box_c0 + x);
+            }
+            pats.song.grid = sg_work;
+            mark_dirty();
+        }
+        ui.box_c0 = (uint8_t)(ui.box_c0 + x);
+        ui.box_c1 = ui.box_end = (uint8_t)(ui.box_c1 + x);
+        song_cursor(x);
+    }
+}
+static void sbox_tap(void)                       /* HOME tapped on the song: as box_tap */
+{
+    int from, to;
+    if (ui.tap_n > 1) {                          /* two: the cursor's four bars; three: the song. Every row */
+        const int all = ui.tap_n == 3, len = song_len(&pats.song);
+        const int c0 = all ? 0 : ui.song_bar / 4 * 4;
+        char t[16];
+        sbox_set(c0, !all ? c0 + 3 : len ? len - 1 : 0, 0, SONG_MOD, 0);
+        num_s((uint32_t)c0 + 4u, s_cat(num_s((uint32_t)c0 + 1u, s_cat(t, "bars ")), "-"));
+        say("SELECTED", all ? "song" : t);
+    } else if (song_cur_row() >= 0 && !sbox_in() &&
+               song_at(&pats.song, song_cur_row(), ui.song_bar, &from, &to) >= 0)
+        sbox_set(from, to - 1, song_cur_row(), song_cur_row(), 1);
+    else
+        ui.box_on = 0;
+}
+static void blocks_say(const char *a, int n)
+{
+    char t[16];
+    s_cat(num_s((uint32_t)n, t), n == 1 ? " block" : " blocks");
+    say(a, t);
+}
+/* CLIP turned left: the selection (the cursor in it), else the block at the cursor; on an empty bar: emptied */
+static void sclip_copy(void)
+{
+    const int row = song_cur_row();
+    int c0 = ui.box_c0, c1 = ui.box_c1, lo = ui.box_lo, hi = ui.box_hi, from, to;
+    if (!sbox_sel()) {
+        if (song_at(&pats.song, row, ui.song_bar, &from, &to) < 0) {
+            sg_nclip = 0;
+            say("CLIPBOARD CLEARED", 0);
+            return;
+        }
+        if (sbox_in()) {
+            say_no("NO WHOLE PATTERN", "in the box");
+            return;
+        }
+        c0 = from;
+        c1 = to - 1;
+        lo = hi = row;
+    }
+    sg_nclip = (uint16_t)song_pick(&pats, &pats.song.grid, &sg_clip, c0, c1, lo, hi);
+    sg_clip_w = (uint8_t)(c1 - c0 + 1);
+    sg_clip_ax = (uint8_t)clampi(ui.song_bar - c0, 0, NBARS - 1);
+    sg_clip_lo = (uint8_t)lo;
+    sg_clip_hi = (uint8_t)hi;
+    box_clip_gen++;
+    blocks_say("COPIED", sg_nclip);
+}
+/* CLIP turned right: the clipboard with the cursor's bar where it was in it, on the tracks copied from, in place of what
+ * is under its blocks */
+static void sclip_paste(void)
+{
+    int lost;
+    if (!sg_nclip) {
+        say_no("NOTHING COPIED", 0);
+        return;
+    }
+    sg_work = pats.song.grid;
+    lost = song_drop(&sg_work, &sg_clip, ui.song_bar - sg_clip_ax);
+    if (memcmp(&sg_work, &pats.song.grid, sizeof sg_work)) {
+        undo_arr();
+        pats.song.grid = sg_work;
+        mark_dirty();
+    }
+    ui.pasted = 1;
+    ui.paste_t = plat_ms();
+    if (lost)
+        say_no("PAST THE SONG", "some blocks left out");
+    else
+        blocks_say("PASTED", sg_nclip);
+}
+static void sdelete(void)                        /* the selection's blocks gone (a drawn selection stays) */
+{
+    if (!sbox_sel())
+        return;
+    undo.valid = 0;
+    undo_arr();
+    const int n = song_pick(&pats, &pats.song.grid, &sg_pick, ui.box_c0, ui.box_c1, ui.box_lo, ui.box_hi);
+    sg_work = pats.song.grid;
+    song_lift(&sg_work, &sg_pick, ui.box_c0);
+    pats.song.grid = sg_work;
+    mark_dirty();
+    blocks_say("DELETED", n);
+}
+static uint8_t srun_c0, srun_c1, srun_lo, srun_hi;   /* what a LENGTH run works on */
+static void slen_click(int dir)                  /* a detent of it: the blocks from as they were */
+{
+    const int d = ui.fn_d + dir;
+    int b0, b1;
+    if (!song_stretch(&pats, &sg_src, &sg_work, srun_c0, srun_c1, srun_lo, srun_hi, d, &b0, &b1) ||
+        !memcmp(&sg_work, &pats.song.grid, sizeof sg_work))
+        return;                                  /* (nothing more to give: the click not counted) */
+    ui.fn_d = (int16_t)d;
+    pats.song.grid = sg_work;
+    for (int b = b0, from, to; srun_hi == SONG_MOD && b < b1; b++) {   /* (an empty MOD pattern: its block's) */
+        const int p = song_at(&pats.song, SONG_MOD, b, &from, &to);
+        if (p >= 0) {
+            mod_grow(p, to - from);
+            b = to - 1;
+        }
+    }
+    if (ui.fn_box && ui.box_fit) {
+        ui.box_c0 = (uint8_t)b0;
+        ui.box_c1 = ui.box_end = (uint8_t)(b1 - 1);
+    } else if (ui.fn_box)                        /* (drawn: stretched left to keep them, and back) */
+        ui.box_c0 = (uint8_t)(b0 < ui.fn_c0 ? b0 : ui.fn_c0);
+    ui.song_bar = (uint8_t)clampi(ui.song_bar, ui.fn_box ? ui.box_c0 : b0, ui.fn_box ? ui.box_c1 : b1 - 1);
+    mark_dirty();
+}
+static void sfunc_turn(int e)                    /* KNOB 4 on the song: what BLOCKS says */
+{
+    const int dir = e > 0 ? 1 : -1, row = song_cur_row();
+    int from, to;
+    if (row < 0 || song_busy())
+        return;
+    if (ui.fn_mute) {
+        const int still = plat_ms() - ui.fn_t < FN_REST_MS;
+        ui.fn_t = plat_ms();
+        if (still)
+            return;
+        ui.fn_mute = 0;
+    }
+    if (ui.sfn == SF_CLIP) {
+        if (dir < 0)
+            sclip_copy();
+        else
+            sclip_paste();
+        return;
+    }
+    if (ui.sfn == SF_DEL) {
+        sdelete();
+        return;
+    }
+    if (ui.fn_live != FL_LEN || ui.fn_trk != SONGBOX) {
+        const int box = sbox_sel(), p = song_at(&pats.song, row, ui.song_bar, &from, &to);
+        ui.fn_live = FL_NONE;
+        if (!box && p < 0) {                     /* an empty bar: the track's chosen pattern (one click, one block) */
+            const int want = row == SONG_MOD ? (pats.song.mod ? pats.song.mod - 1 : 0) % NPATT
+                                             : pats.song.cur[row] % NPATT;
+            undo.valid = 0;
+            undo_arr();
+            song_place(&pats.song, row, ui.song_bar, row_bars(row, want), want);
+            mark_dirty();
+            ui.fn_mute = 1;
+            ui.fn_t = plat_ms();
+            return;
+        }
+        if (!box && sbox_in()) {
+            say_no("NO WHOLE PATTERN", "in the box");
+            return;
+        }
+        srun_c0 = box ? ui.box_c0 : (uint8_t)from;
+        srun_c1 = box ? ui.box_c1 : (uint8_t)(to - 1);
+        srun_lo = box ? ui.box_lo : (uint8_t)row;
+        srun_hi = box ? ui.box_hi : (uint8_t)row;
+        sg_src = pats.song.grid;
+        undo.valid = 0;
+        undo_arr();
+        ui.fn_live = FL_LEN;
+        ui.fn_trk = SONGBOX;
+        ui.fn_box = (uint8_t)box;
+        ui.fn_c0 = ui.box_c0;
+        ui.fn_d = 0;
+    }
+    for (; e; e -= dir)
+        slen_click(dir);
 }
 /* the pattern editor opened from the song: the pattern of the block at the cursor, the playhead at the cursor's
  * place in it. No block there: the editor as it was */
@@ -4268,6 +4527,15 @@ static void mm_knob(int k, int32_t e)
 static void knob_do(int k, int32_t e)
 {
     int trk = sel_trk(), p;
+    if (k >= 2 && ui.page == P_SONG && !lst.open && !ui.ask && !rec_settings() &&
+        !(ui.btn & (1u << B_SEQ | 1u << B_SEL))) {   /* the song: BLOCKS (KNOB 3), FUNC (KNOB 4) */
+        touch(k);
+        if (k == 2)
+            ui.sfn = (uint8_t)clampi(ui.sfn + (e > 0 ? 1 : -1), 0, NSF - 1);
+        else if (!home_held())                   /* (HOME held: a drag has the blocks) */
+            sfunc_turn((int)e);
+        return;
+    }
     if (k && roll_page() && ui.page == P_STEPS && !mm_on() && !lst.open && !ui.ask && !ui.lockpg && !ui.held &&
         !rec_settings() && !(ui.btn & (1u << B_SEQ | 1u << B_SEL))) {   /* the roll: NOTES (KNOB 3), FUNC (KNOB 4) */
         touch(k);
@@ -4349,12 +4617,9 @@ static void knob_do(int k, int32_t e)
     switch (ui.page) {
     case P_ARRANGE:
         return;
-    case P_SONG:                                 /* 1 MOD (the cursor on MOD's row, or back), 2 MOVE */
-        if (k == 0) {
-            if (!song_busy())
-                song_area(e > 0 ? 1 : -1);
-        } else if (k == 1)
-            song_knob(2, e);
+    case P_SONG:                                 /* 1 MOD (the cursor on MOD's row, or back); 3, 4: above */
+        if (k == 0 && !song_busy())
+            song_area(e > 0 ? 1 : -1);
         return;
     case P_STEPS: steps_knob(k, e); return;
     case P_BAR: bar_knob(k, e); return;
@@ -5412,16 +5677,6 @@ static void act_save_kit(int slot)
         do_save_kit();
     }
 }
-static void do_clear_song(void)
-{
-    undo_arr();
-    memset(pats.song.grid, 0, sizeof pats.song.grid);   /* (the blocks: the choices stay) */
-    pats.song.flags = 0;
-    pats.song.loop_from = pats.song.loop_to = 0;
-    ui.song_bar = 0;
-    mark_dirty();
-    say("CLEARED", "song");
-}
 static int save_project(int slot)
 {
     int rc;
@@ -5820,7 +6075,6 @@ static void action_run(int a)
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
     case A_REMOVE_NOTE: act_remove_note(lst.sel); break;
-    case A_CLEAR_SONG: ask("CLEAR THE SONG?", do_clear_song); return;
     case A_PROJ1: case A_PROJ2: case A_PROJ3: act_project(a - A_PROJ1); return;
     case A_NEW_PROJ: ask("NEW PROJECT?", do_new_proj); return;
     case A_RANDOM_SOUNDS: ask("NEW SOUNDS ON T2 TO T8?", do_random_sounds); return;
@@ -6083,9 +6337,9 @@ static void input(void)
     }
     if (ui.box_on && !ui.box_mode && ui.fn_live != FL_ROT)
         box_hug();                               /* (a tapped note's: gone by a key, undo, a list: its box too) */
-    if (ui.box_on && (ui.box_trk != sel_trk() || ui.box_pat != cur_pat(sel_trk())))
+    if (ui.box_on && ui.box_trk != SONGBOX && (ui.box_trk != sel_trk() || ui.box_pat != cur_pat(sel_trk())))
         ui.box_on = 0;                           /* (another track or pattern: gone) */
-    if (ui.box_on && ui.box_end >= tp_len(tpat(sel_trk()))) {   /* (the pattern cut shorter: the box with it) */
+    if (ui.box_on && ui.box_trk != SONGBOX && ui.box_end >= tp_len(tpat(sel_trk()))) {   /* (the pattern cut shorter: the box with it) */
         const int last = tp_len(tpat(sel_trk())) - 1;
         ui.box_on = ui.box_c0 <= last;
         ui.box_end = (uint8_t)last;
@@ -6096,6 +6350,10 @@ static void input(void)
     if ((ev[EN_SELECT] || ev[EN_ALGO]) && home_held() && roll_page() && ui.page == P_STEPS && !mm_on() && !lst.open &&
         !ui.roll_keys && !ui.lockpg && !ui.held && !(btn & (1u << B_SEQ | 1u << B_SEL))) {
         box_turn((int)ev[EN_SELECT], (int)ev[EN_ALGO]);
+        ev[EN_SELECT] = ev[EN_ALGO] = 0;
+    }
+    if ((ev[EN_SELECT] || ev[EN_ALGO]) && home_held() && ui.page == P_SONG && !lst.open && !(btn & (1u << B_SEL))) {
+        sbox_turn((int)ev[EN_SELECT], (int)ev[EN_ALGO] * (btn >> B_SEQ & 1u ? 4 : 1));
         ev[EN_SELECT] = ev[EN_ALGO] = 0;
     }
     if (ev[EN_ALGO] && home_held() && mm_on() && !lst.open && !ui.roll_keys && !(btn & (1u << B_SEQ | 1u << B_SEL))) {
@@ -6190,6 +6448,9 @@ static void input(void)
 }
 
 /* ------------------------------------------------------------- lights --- */
+#ifdef PLAT_HOST
+static uint32_t lit_full, lit_mid, lit_dim;      /* (the keys' lights, for the scripts: bit n note key n) */
+#endif
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -6202,7 +6463,16 @@ static void leds(void)
         b |= 1u << B_SAVE;
     b |= 1u << PAGE_BTN[page_group(ui.page)].btn;
     if (proj.lights) {
-        if (roll_page()) {                       /* the piano roll: the keys of what sounds at the playhead; a kit's
+        if (ui.page == P_SONG && seq_alt()) {    /* SEQ held on the song, the mix keys: the cursor's track full, the
+                                                  * others on mid, the muted dim */
+            for (i = 0; i < NTRK; i++)
+                if (eng_amix[i] == AMIX_MUTE)
+                    dim |= 1u << WHITE_K[i];
+                else if ((int)i == song_cur_row())
+                    k |= 1u << WHITE_K[i];
+                else
+                    mid |= 1u << WHITE_K[i];
+        } else if (roll_page()) {                /* the piano roll: the keys of what sounds at the playhead; a kit's
                                                   * picked sound's key full */
             const tpat_t *tp = tpat(trk);
             const int at = playing() ? roll_head(trk) : roll_at(trk), len = tp_len(tp), drum = is_drum(trk);
@@ -6272,6 +6542,11 @@ static void leds(void)
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
     plat_lights_mid(0, mid & ~k);
+#ifdef PLAT_HOST
+    lit_full = k;
+    lit_mid = mid & ~k;
+    lit_dim = dim & ~k & ~mid;
+#endif
 }
 
 void ui_init(void)

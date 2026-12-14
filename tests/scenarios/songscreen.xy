@@ -1,5 +1,5 @@
 # The song screen (SEQ's first page, 2026-12-08): SELECT its rows (T1-T8), ALGORITHM the cursor's bar (SEQ held: four),
-# KNOB 1 the block's PATTERN, KNOB 2 its BARS, KNOB 3 MOVE; the 8 bars shown scroll as the piano roll's 16 steps do
+# SEQ held: KNOB 1 the block's PATTERN, KNOB 2 its BARS (the selection and BLOCKS: songbox.xy); the 8 bars shown scroll as the piano roll's 16 steps do
 wait 300
 tap SEQ
 expect page Song
@@ -82,22 +82,12 @@ press SEQ
 turn K2 -3
 release SEQ
 expect blen2.1 2
-# MOVE: the block and the cursor a bar a click, stopped by the next block and by the start
+# KNOB 2 does nothing (MOVE went: HOME drags a block)
 turn K2 1
-expect block2.1 0
-expect block2.2 1
-expect blen2.2 2
-expect cursorbar 2
-turn K2 5
-expect block2.4 1
-expect blen2.4 2
-expect block2.6 3
-expect cursorbar 4
-shot moved.png
-turn K2 -9
 expect block2.1 1
 expect cursorbar 1
-# no block under the cursor: BARS and MOVE do nothing
+shot moved.png
+# no block under the cursor: BARS does nothing
 turn ALGO 2
 turn K2 1
 press SEQ

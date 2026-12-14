@@ -82,7 +82,11 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | change a pattern's length | Hold **SEQ** and turn **KNOB 2**. |
 | place a block | On the song, hold **SEQ** and turn **KNOB 1**. |
 | make a block longer | On the song, hold **SEQ** and turn **KNOB 2**. |
-| move a block | On the song, turn **KNOB 2** (MOVE). |
+| select blocks | On the song, hold **HOME** and turn **ALGORITHM** and **SELECT**. Tap **HOME** on a block to select that one. See [selecting blocks](#selecting-blocks). |
+| select 4 bars or the song | On the song, tap **HOME** twice quickly for the cursor's 4 bars, three times for the whole song. |
+| move blocks | On the song, with the cursor in the selection, hold **HOME** and turn **ALGORITHM**. |
+| copy and paste blocks | Turn **KNOB 3** (BLOCKS) to C<>P, turn **KNOB 4** left, move the cursor and turn it right. |
+| delete blocks | Select them, turn **KNOB 3** (BLOCKS) to DEL and turn **KNOB 4**. |
 | loop a stretch | Hold **SEQ**, turn **KNOB 3** to "loop", then turn **KNOB 4** left for the first bar and right for the last, each at the cursor. |
 | add a knob lane | On a sound page, hold **SEQ** and turn the knob. <!-- hint: hold SEQ; turn KNOB 1 --> |
 | change how hard notes play | On the piano roll, turn **KNOB 1** (MOD) to [velocity](#velocity), move with **ALGORITHM** and set it with **KNOB 4**. |
@@ -101,7 +105,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | edit a drum sound | On a kit, press **EDIT** and press the sound's black key. <!-- hint: press EDIT; black 1 --> |
 | change the filter type | Press **ENV** to the Filter page and turn **PRESETS**. |
 | put an effect on a track | Press **FX** and turn **PRESETS**. Press **FX** again for Insert 2. |
-| mute a track | On Mix, tap its black key. <!-- hint: press GLO; black 1 --> |
+| mute a track | On the song, hold **SEQ** and tap its white key (1 to 8). Or on Mix, tap its black key. <!-- hint: press GLO; black 1 --> |
 | solo a track | On Mix, hold its black key. <!-- hint: press GLO; black 1 --> |
 | play | Press **PLAY**. Twice quickly starts from the top. |
 | pick the random player's notes | On the **ARP** pages, hold **SEL** and tap keys. See [the note pool](#the-note-pool). |
@@ -118,8 +122,8 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | **PLAY** | Starts and stops, from where START says (hold **SEQ**, **KNOB 3**). A message says where it started. Twice quickly starts from the top. With **REC** on, it records. |
 | **REC** | A click turns recording on and off. Hold it for the record settings. |
 | **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob clears its recorded moves. |
-| **HOME** | On the piano roll, draws and drags the [selection](#selecting-notes); a tap drops it, two or three quick taps select a bar or the pattern. Answers "no" to a question and closes a list. |
-| **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs. |
+| **HOME** | On the piano roll and the song, draws and drags the selection (of [notes](#selecting-notes) or [blocks](#selecting-blocks)); a tap selects or drops it, two or three quick taps select more. Answers "no" to a question and closes a list. |
+| **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs; on the song, the white keys then [mute and solo tracks](#muting-on-the-song). |
 | **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one. Every button comes back to the page you were last on (forgotten at power-off). |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On a drum track's piano roll, they go back or on a bar. |
@@ -153,7 +157,7 @@ Turn **SELECT** to choose a track (on the piano roll, hold **SEQ** and turn it).
 
 ### The lights
 
-**PLAY** is green while it plays and red while you record. **REC** lights while recording is on. **SAVE** lights when there is something to save, and the current page's button is lit. On the piano roll the keys of the notes under the playhead light. On Mix, a track's black key is lit while it is heard, dim while wet only, and dark when muted. LIGHTS on Setup chooses what lights up.
+**PLAY** is green while it plays and red while you record. **REC** lights while recording is on. **SAVE** lights when there is something to save, and the current page's button is lit. On the piano roll the keys of the notes under the playhead light. On Mix, a track's black key is lit while it is heard, dim while wet only, and dark when muted. With **SEQ** held on the song, the first eight white keys show the mutes ([Muting on the song](#muting-on-the-song)). LIGHTS on Setup chooses what lights up.
 
 ## The song
 
@@ -161,7 +165,7 @@ Press **SEQ** for the song. Patterns are blocks placed on tracks T1 to T8, left 
 
 - **SELECT** chooses the track and **ALGORITHM** moves the cursor a bar. Hold **SEQ** and turn **ALGORITHM** to move four bars.
 - **KNOB 1** (MOD) turned right moves the cursor to the [MD row](#mod), and left back to your track.
-- **KNOB 2** (MOVE) moves the block under the cursor along its track. Another block, or the end of the song, stops it.
+- **KNOB 3** (BLOCKS) and **KNOB 4** work on [the selected blocks](#selecting-blocks), or the block under the cursor.
 
 With **SEQ** held, the knobs are:
 
@@ -172,9 +176,41 @@ With **SEQ** held, the knobs are:
 
 <img src="img/screen-song-seq.png" width="240" alt="The song with SEQ held: PATTERN, BARS, START and LOOP on the knobs" title="SEQ held on the song">
 
-The keys play the selected track. A track with no block at a bar is silent there. While the song has no blocks at all, every track plays its chosen pattern round and round, so you can write patterns first and arrange them later.
+The keys play the selected track, except with **SEQ** held, when they [mute and solo tracks](#muting-on-the-song). A track with no block at a bar is silent there. While the song has no blocks at all, every track plays its chosen pattern round and round, so you can write patterns first and arrange them later.
 
-The **SEL** list has AT END (loop the song or stop), TEMPO, GROOVE TYPE, GROOVE AMOUNT, CLEAR SONG and ALL NOTES OFF. To play from the start, put the cursor on bar 1 (START on "bar") or set START to "song".
+The **SEL** list has AT END (loop the song or stop), TEMPO, GROOVE TYPE, GROOVE AMOUNT and ALL NOTES OFF. To play from the start, put the cursor on bar 1 (START on "bar") or set START to "song".
+
+### Muting on the song
+
+With **SEQ** held, the keys play nothing, and the first eight white keys are tracks T1 to T8.
+
+- **Tap** a track's key to mute it. Tap it again to bring it back.
+- **Hold** a key to solo that track while you hold it. Hold several to hear several.
+- **Tap twice quickly** to solo a track so that it stays. One more tap ends the solo.
+
+A track's key is lit when it is the cursor's track, half lit when it is heard, and dim when it is muted or left out of a solo. Pressing a key also moves the cursor to that track, so T7 and T8 scroll into view (while you record, the cursor stays where it is). A muted track's row turns grey, and stays grey after you let go of **SEQ**.
+
+These are the same mutes as the [Mix page's](#mix-and-master): they turn off the track's sound, not its notes, and the project saves them.
+
+### Selecting blocks
+
+**HOME** selects blocks as it selects notes on the piano roll.
+
+- Hold **HOME** and turn **ALGORITHM** and **SELECT** to draw a box from the cursor (hold **SEQ** too to go four bars a click). The box can cover several tracks. On the MD row it goes along that row only.
+- Tap **HOME** with the cursor on a block to select that block. A tap anywhere else, or in a box, drops the selection.
+- Tap **HOME** twice quickly for the cursor's 4 bars (1-4, 5-8 and so on) on every track and MD, or three times for the whole song.
+
+A box takes **whole patterns only**. A block longer than its pattern plays it several times over, and the box takes each full time through that is inside it: from a 16 bar block of a 1 bar pattern it can take any bars, but it never takes half of a 4 bar pattern. If a block ends part way through its pattern, that last part comes only with the whole block. A pattern that isn't a whole number of bars can only be split where it starts on a bar line. What the box takes turns white.
+
+- **Move:** with the cursor in the selection, hold **HOME** and turn **ALGORITHM**. Blocks stay on their own tracks. The blocks you pass over are left alone; where you let go, the moved ones replace what is under them. What is left of a partly covered block starts its pattern from the beginning.
+
+**KNOB 3** (BLOCKS) chooses what **KNOB 4** does. It works on the selection when the cursor is in it, otherwise on the block under the cursor.
+
+- **LEN:** turn **KNOB 4** to make blocks longer or shorter, a bar a click. A block stops at the next one. Turned left past one bar, it starts earlier instead. With a part of a block selected, the whole block changes. On an empty bar the knob says ADD and places the track's current pattern.
+- **C<>P:** turn **KNOB 4** left to copy, right to paste. A faint picture shows where the paste will go. It goes onto the tracks it was copied from, with the cursor's bar where it was in the copy, and replaces what is under its blocks. Bars that were empty in the copy are left as they are. Turned left on an empty bar, it empties the clipboard. Copied blocks and copied notes are kept separately.
+- **DEL:** turn **KNOB 4** to delete what is selected.
+
+Hold **SEL** and press **REC** to undo any of these. To clear the song, tap **HOME** three times and use DEL.
 
 ## The piano roll
 
@@ -1147,8 +1183,8 @@ These pages are the original's and have not been tested with this fork. From a t
 
 | Button | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Keys |
 | --- | --- | --- | --- | --- | --- | --- |
-| SEQ | Song | MOD | move | | | play |
-| SEQ held | Song | pattern | bars | start | loop | |
+| SEQ | Song | MOD | | blocks | func | play |
+| SEQ held | Song | pattern | bars | start | loop | white 1-8: tap mute, hold solo, twice: solo stays |
 | SEQ | Piano roll | MOD | | notes | func | play; REC: write |
 | SEQ held | Piano roll | pattern | length | start | loop | play without writing |
 | SEQ | Piano roll, MOD on | MOD | shape | | value | play |

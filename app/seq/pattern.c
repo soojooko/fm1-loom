@@ -153,25 +153,32 @@ void patterns_init(patterns_t *P)
 }
 
 /* ------------------------------------------------------------- the song --- */
-int pat_bars(const tpat_t *p)
+static int pat_halves(const tpat_t *p)    /* one pass in half sixteenths */
 {
     static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};   /* a step in half sixteenths */
-    int from, to, h;
+    int from, to;
     pat_loop(p, &from, &to);
-    h = (to - from) * HALVES[p->scale < NTS ? p->scale : TS_1];
-    return (h + 31) / 32;
+    return (to - from) * HALVES[p->scale < NTS ? p->scale : TS_1];
+}
+int pat_bars(const tpat_t *p)
+{
+    return (pat_halves(p) + 31) / 32;
 }
 int song_at(const song_t *sg, int row, int bar, int *from, int *to)
+{
+    return grid_at(&sg->grid, row, bar, from, to);
+}
+int grid_at(const sgrid_t *g, int row, int bar, int *from, int *to)
 {
     int a = bar, b, v;
     if ((unsigned)bar >= NBARS || (unsigned)row >= NROWS)
         return -1;
-    while (a >= 0 && bar_get(sg, row, a) == BAR_CONT)
+    while (a >= 0 && grid_get(g, row, a) == BAR_CONT)
         a--;
-    v = a < 0 ? 0 : bar_get(sg, row, a);
+    v = a < 0 ? 0 : grid_get(g, row, a);
     if (!v || v >= BAR_CONT)
         return -1;
-    for (b = bar + 1; b < NBARS && bar_get(sg, row, b) == BAR_CONT; b++)
+    for (b = bar + 1; b < NBARS && grid_get(g, row, b) == BAR_CONT; b++)
         ;
     if (from)
         *from = a;
@@ -225,21 +232,126 @@ int song_resize(song_t *sg, int row, int bar, int bars)
         bar_set(sg, row, --to, 0);
     return n;
 }
-int song_shift(song_t *sg, int row, int bar, int d)
+int song_unit(const patterns_t *P, int row, int pat)
 {
-    int from, to, p = song_at(sg, row, bar, &from, &to);
-    if (p < 0 || (d > 0 ? to >= NBARS || bar_get(sg, row, to) : from <= 0 || bar_get(sg, row, from - 1)))
-        return 0;
-    if (d > 0) {
-        bar_set(sg, row, to, BAR_CONT);
-        bar_set(sg, row, from + 1, p + 1);
-        bar_set(sg, row, from, 0);
-    } else {
-        bar_set(sg, row, from - 1, p + 1);
-        bar_set(sg, row, from, BAR_CONT);
-        bar_set(sg, row, to - 1, 0);
+    const modpat_t *m = &P->mod[pat % NPATT];
+    const int h = row == SONG_MOD ? md_len(m) * mod_scale_six(m->scale) * 2 : pat_halves(&P->pat[row % NTRK][pat % NPATT]);
+    uint8_t ix[NMODL];
+    if (row == SONG_MOD && !mod_lanes(P->lane, pat % NPATT, ix))
+        return 1;                                 /* (a MOD pattern with no moves: nothing to cut in half) */
+    const int low = h & -h;                       /* (the passes meet a bar line, 32 halves, every h / gcd(h, 32) bars) */
+    return h ? h / (low < 32 ? low : 32) : 1;
+}
+int song_part(int from, int to, int unit, int c0, int c1, int *s, int *e)
+{
+    const int z = c1 + 1;
+    if (from >= c0 && to <= z) {
+        *s = from;
+        *e = to;
+        return 1;
     }
-    return 1;
+    *s = from >= c0 ? from : from + (c0 - from + unit - 1) / unit * unit;
+    *e = from + ((to < z ? to : z) - from) / unit * unit;
+    return *s < *e;
+}
+/* the next block of g's row at or after *bar: its pattern, *bar .. *to - 1; -1 none */
+static int grid_next(const sgrid_t *g, int row, int *bar, int *to)
+{
+    for (int b = *bar; b < NBARS; b++) {
+        const int v = grid_get(g, row, b);
+        if (v && v < BAR_CONT) {
+            *bar = b;
+            return grid_at(g, row, b, 0, to);
+        }
+    }
+    return -1;
+}
+static void grid_block(sgrid_t *g, int row, int from, int to, int pat)
+{
+    grid_set(g, row, from, pat + 1);
+    while (++from < to)
+        grid_set(g, row, from, BAR_CONT);
+}
+/* bars a .. z - 1 emptied; a block going on past them starts again at z */
+static void grid_clear(sgrid_t *g, int row, int a, int z)
+{
+    if (z < NBARS && grid_get(g, row, z) == BAR_CONT)
+        grid_set(g, row, z, grid_at(g, row, z, 0, 0) + 1);
+    while (a < z)
+        grid_set(g, row, a++, 0);
+}
+int song_pick(const patterns_t *P, const sgrid_t *src, sgrid_t *out, int c0, int c1, int lo, int hi)
+{
+    int n = 0;
+    *out = (sgrid_t){{{0}}};
+    for (int row = lo; row <= hi && row < NROWS; row++)
+        for (int from = 0, to, p; (p = grid_next(src, row, &from, &to)) >= 0; from = to) {
+            int s, e;
+            if (!song_part(from, to, song_unit(P, row, p), c0, c1, &s, &e))
+                continue;
+            grid_block(out, row, s - c0, e - c0, p);
+            n++;
+        }
+    return n;
+}
+void song_lift(sgrid_t *g, const sgrid_t *pick, int c0)
+{
+    for (int row = 0; row < NROWS; row++)
+        for (int from = 0, to; grid_next(pick, row, &from, &to) >= 0; from = to)
+            grid_clear(g, row, c0 + from, c0 + to);
+}
+int song_drop(sgrid_t *g, const sgrid_t *pick, int at)
+{
+    int lost = 0;
+    for (int row = 0; row < NROWS; row++)
+        for (int from = 0, to, p; (p = grid_next(pick, row, &from, &to)) >= 0; from = to) {
+            if (at + from < 0 || at + to > NBARS) {
+                lost++;
+                continue;
+            }
+            grid_clear(g, row, at + from, at + to);
+            grid_block(g, row, at + from, at + to, p);
+        }
+    return lost;
+}
+int song_stretch(const patterns_t *P, const sgrid_t *src, sgrid_t *out, int c0, int c1, int lo, int hi, int d, int *b0,
+                 int *b1)
+{
+    int n = 0;
+    *out = *src;
+    *b0 = NBARS;
+    *b1 = 0;
+    for (int row = lo; row <= hi && row < NROWS; row++) {
+        for (int from = 0, to, p; (p = grid_next(src, row, &from, &to)) >= 0; from = to) {   /* (off, all of them) */
+            int s, e;
+            if (song_part(from, to, song_unit(P, row, p), c0, c1, &s, &e))
+                for (int b = from; b < to; b++)
+                    grid_set(out, row, b, 0);
+        }
+        for (int from = 0, to, p, low = 0; (p = grid_next(src, row, &from, &to)) >= 0; from = to) {
+            int s, e, a = from, z = to, next = to, over;
+            if (!song_part(from, to, song_unit(P, row, p), c0, c1, &s, &e)) {
+                low = to;                                /* (one left alone: the next cannot start before its end) */
+                continue;
+            }
+            if (to - from + d >= 1) {
+                z = to + d;
+                if (grid_next(src, row, &next, &over) < 0)
+                    next = NBARS;
+                z = z > next ? next : z;                 /* (d > 0: the starts stay where they are) */
+            } else {
+                a = to + d - 1;                          /* ends a bar past where it started */
+                z = from + 1;
+                a = a < low ? low : a;
+            }
+            grid_block(out, row, a, z, p);
+            low = z;
+            *b0 = a < *b0 ? a : *b0;
+            *b1 = z > *b1 ? z : *b1;
+            n++;
+        }
+    }
+    return n;
 }
 void song_repair(song_t *sg)
 {
