@@ -34,9 +34,11 @@ typedef struct {
 #define PPS 24                        /* ticks a step (a sixteenth at scale 1): nudge and lengths count in these */
 
 /* a step's condition: 0 always; 1..99 that chance in %; COND_AB + k = the A:B cycle k (X0X's order
- * 1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8: on the A-th of every B passes of the pattern); COND_FILL + k only in the bar
- * before a scene change (the song's next scene, a scene cued), COND_LAST + k only on the pattern's last pass before
- * it, each at 100 - 25 k % (k 0..3); COND_NFILL every bar but that one. A change is seq.c to_change's */
+ * 1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8: on the A-th of every B passes of the pattern; the passes count from the start of
+ * the track's song block); COND_FILL + k only in the last bar of the track's song block (before 0.11: the bar before a
+ * scene change), COND_LAST + k only on the pattern's last pass before that block's end, each at 100 - 25 k % (k 0..3);
+ * COND_NFILL every bar but that one. The UI can no longer set these three; a project saved earlier may hold them.
+ * The end is seq.c to_change's */
 #define COND_AB 100
 #define COND_NAB 35
 #define COND_FILL (COND_AB + COND_NAB)

@@ -29,7 +29,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
    <img src="img/screen-beat-playing.png" width="240" alt="The piano roll on T1, a drum kit, playing: kick, snare and hats on the grid, the playhead lit" title="The beat playing">
 2. **A bass line.** Hold **SEQ** and turn **SELECT** to T2. Tap **REC** and play notes, moving along with **ALGORITHM**. To make a note longer, hold its key and turn **ALGORITHM**. Tap **REC** to finish.
 
-   <img src="img/screen-roll.png" width="240" alt="The piano roll on T2: a bass line, the piano keys at the left, the playhead as a pale column" title="A bass line">
+   <img src="img/screen-roll.png" width="240" alt="The piano roll on T2: a bass line, the piano keys at the left, the playhead as a pale column, two notes with a CHANCE ratio drawn hollow, and CHANCE on KNOB 2" title="A bass line">
 3. **A sound.** Press **EDIT** and turn **PRESETS** until you like what you hear. **KNOB 1** to **4** shape it.
 4. **A knob move.** Press **ENV** twice for the Filter page. Hold **SEQ** and turn the cutoff knob: the cutoff gets a lane in the pattern. Press **SEQ** to go back to the piano roll, and turn **KNOB 1** (MOD) past "velocity" to the cutoff. Now move along with **ALGORITHM** and set values under your notes with **KNOB 4**. Turn **KNOB 1** back to "off".
 
@@ -283,7 +283,7 @@ A box holds 512 notes at most to move, copy, rotate or change in length. DEL has
 
 ### CHANCE
 
-**KNOB 2** gives a note a ratio, A/B: it plays on the A-th of every B passes of the pattern. **1/2** plays the first time round and skips the second, then plays the third, and so on. **2/2** plays on the second pass of every two. **3/3** plays on every third pass. Turning right goes through off, 1/2, 2/2, 1/3, 2/3, 3/3, 1/4 and on up to 8/8; left comes back down to **off**, where the note plays every time. The count starts at 1 when you press PLAY and goes on round while the song loops.
+**KNOB 2** gives a note a ratio, A/B: it plays on the A-th of every B passes of the pattern. **1/2** plays the first time round and skips the second, then plays the third, and so on. **2/2** plays on the second pass of every two. **3/3** plays on every third pass. Turning right goes through off, 1/2, 2/2, 1/3, 2/3, 3/3, 1/4 and on up to 8/8; left comes back down to **off**, where the note plays every time. The count starts at 1 when you press PLAY, and it starts again at 1 whenever a new block begins on the track, including the first block when the song goes round. A block of one pattern repeated plays its ratios in the same way every time through. When you loop a single block on the piano roll with PLAY, the count carries on round the loop, so you can hear the ratio.
 
 It works on the box when the cursor is in it and it holds notes, otherwise on the note under the cursor. With a box, every note in it takes the ratio you turn to, whatever it had. If they differ, the knob shows "<>", and the first click right gives 1/2 and the first click left gives off. With no note under the cursor the knob shows "-" and does nothing.
 

@@ -918,6 +918,9 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         return 1;
     if (!strcmp(what, "step")) {                    /* expect step T VALUE: the playhead of track T (0-based) */
         host_fails += expect_val(what, eng_step[(atoi(a) - 1) % NSEQT], b);
+    } else if (!strcmp(what, "pass")) {             /* expect pass T VALUE: how many times track T (from 1) has played its pattern
+                                                     * since its block began (what a CHANCE ratio counts) */
+        host_fails += expect_val(what, (int)seq.t[(atoi(a) - 1) % NSEQT].pass, b);
     } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 BARS: slot S's summary (GLO's list) */
         uint16_t tx = 0;
         uint8_t ns = 0;

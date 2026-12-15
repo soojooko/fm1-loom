@@ -1,0 +1,60 @@
+# CHANCE counts the passes of a pattern within its song block, and starts over with a new block (the user, 2026-12-15):
+# one-bar pattern, two blocks of two bars side by side on T2, and the song looped. Read half a bar into each bar
+wait 300
+bpm 120
+wait 50
+pat 2 1 16 1 60 0
+notes 2 1 1 0.5 100 A1
+chance 2 1 1 1:2
+block 2 1 2 1
+block 2 3 2 1
+songend loop
+cursor 1
+tap SEQ
+tap PLAY
+wait 100
+# block 1: bar 1 is its first pass, bar 2 its second
+bars 0.5
+expect songpos 1
+expect pass 2 0
+bars 1
+expect songpos 2
+expect pass 2 1
+# bar 3: the second block begins, counting from its own first pass
+bars 1
+expect songpos 3
+expect pass 2 0
+bars 1
+expect songpos 4
+expect pass 2 1
+# the song goes round: its first block begins anew
+bars 1
+expect songpos 1
+expect pass 2 0
+bars 1
+expect songpos 2
+expect pass 2 1
+bars 1
+expect songpos 3
+expect pass 2 0
+tap PLAY
+wait 200
+expect playing 0
+# PLAY on the piano roll loops the block being edited: its passes count on across the loop (or a ratio would never be
+# heard while editing)
+cursor 1
+tap SEQ
+expect page Steps
+tap PLAY
+wait 100
+bars 0.5
+expect pass 2 0
+bars 1
+expect pass 2 1
+bars 1
+expect pass 2 2
+bars 1
+expect pass 2 3
+tap PLAY
+wait 200
+expect playing 0

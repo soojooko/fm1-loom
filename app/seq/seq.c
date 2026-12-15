@@ -1248,17 +1248,21 @@ static void seek(seq_t *s, int t, int32_t h)
     s->t[t].start_at = (uint16_t)(p + 1);
 }
 /* the range's end: T1-T8 back to its start (their notes held end, the effects' tails ring on; the passes count on, so
- * the conditions keep moving) */
+ * the conditions keep moving, except for a track whose block begins there on a song's loop: a new block counts from its
+ * first pass, as at any other bar line. A loop of the block being edited counts on, or a ratio would never be heard) */
 static void song_wrap(seq_t *s, int from, const seq_sink_t *o)
 {
+    uint32_t fresh;
     s->bar = (uint8_t)from;
-    arr_apply(s);
+    fresh = arr_apply(s);
+    if (s->block_on)
+        fresh = 0;
     for (int t = 0; t < NTRK; t++) {
         seq_trk_t *tr = &s->t[t];
         uint16_t pass = tr->pass;
         cancel_offs(s, t, o);
         track_reset(s, t);
-        tr->pass = (uint16_t)(pass + 1u);
+        tr->pass = (uint16_t)(fresh >> t & 1u ? 0u : pass + 1u);
         tr->to_next = s->ext ? NEVER : 0;
         seek(s, t, into_block(s, t, 0));
     }
