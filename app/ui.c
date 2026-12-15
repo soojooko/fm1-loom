@@ -3688,6 +3688,48 @@ static void func_turn(int e)
     for (; e; e -= dir)
         fn_click(dir);
 }
+/* KNOB 2 on the roll: CHANCE. The ratios go off, 1/2, 2/2, 1/3, 2/3, 3/3, 1/4 .. 8/8 (cond_ab's order); every note it works
+ * on takes the one turned to, whatever it had (notes that differ start from the first: right 1/2, left off). A run of turns
+ * is one undo */
+static void chance_turn(int e)
+{
+    const int trk = sel_trk(), drum = is_drum(trk), dir = e > 0 ? 1 : -1, cur = chance_get();
+    static uint32_t last;
+    int s0, s1, v0, v1, a, b, i, c, r = HIT_OK;
+    if (cur == CH_NONE) {
+        say_no("NO NOTE", "put one at the cursor");
+        return;
+    }
+    i = cur == CH_MIXED || (cur && !ch_ratio(cur, &a, &b)) ? -1 : cur ? cur - COND_AB + 1 : 0;
+    for (; e; e -= dir)
+        i = i < 0 ? (dir > 0 ? 1 : 0) : clampi(i + dir, 0, COND_NAB);
+    c = i ? COND_AB + i - 1 : 0;
+    if (c == cur)
+        return;
+    ui.fn_live = FL_NONE;                              /* (a LENGTH or ROTATE run works from the notes as they were) */
+    if (plat_ms() - last >= UNDO_RUN_MS)
+        undo.valid = 0;                                /* (a new run: its own undo) */
+    last = plat_ms();
+    undo_keep();
+    chance_span(&s0, &s1, &v0, &v1);
+    for (int s = s0; s <= s1 && r == HIT_OK; s++) {
+        step_t *st = pat_stw(&pats, tpat(trk), s);
+        for (int v = v0; !step_empty(st) && v <= v1 && r == HIT_OK; v++) {
+            hit_t h;
+            if (!box_has(st, drum, v))
+                continue;
+            if (!drum) {
+                st->cond = (uint8_t)c;
+                break;                                 /* (a chord's notes share it) */
+            }
+            h.cond = (uint8_t)c;
+            r = hit_put(trk, cur_pat(trk), s, v - 1, &h);
+            st = pat_stw(&pats, tpat(trk), s);
+        }
+    }
+    hit_said(r);
+    mark_dirty();
+}
 /* recording on the song: the cursor and the blocks stay as they are, until REC again */
 static int song_busy(void)
 {
@@ -4655,7 +4697,9 @@ static void knob_do(int k, int32_t e)
     if (k && roll_page() && ui.page == P_STEPS && !mm_on() && !lst.open && !ui.ask && !ui.lockpg && !ui.held &&
         !rec_settings() && !(ui.btn & (1u << B_SEQ | 1u << B_SEL))) {   /* the roll: NOTES (KNOB 3), FUNC (KNOB 4) */
         touch(k);
-        if (k == 2)
+        if (k == 1)
+            chance_turn((int)e);
+        else if (k == 2)
             ui.fn = (uint8_t)clampi(ui.fn + (e > 0 ? 1 : -1), 0, NFN - 1);
         else if (k == 3 && !home_held() && !ui.roll_keys)   /* (HOME held: a drag has the notes) */
             func_turn((int)e);

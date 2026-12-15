@@ -2,9 +2,10 @@
 
 Notes for Claude about this project and its owner. Read this first in every session.
 
-## Where things stand (2026-12-14, 0.58 flashed, committed and pushed; read this first, it overrides older notes below)
+## Where things stand (2026-12-15, 0.59 packaged, not flashed, not committed; read this first, it overrides older notes below)
 
-- **Version 0.58 is flashed** (identity FM-1_10005800; installer `app/build/site`, way back `app/build/site-0.57`; older ones kept down to `site-0.34`). The user: "all working nicely. awesome", and asked to wrap up. **Next version: 0.59** (copy `app/build/site` to `app/build/site-0.58` first).
+- **Version 0.59 is packaged, not yet flashed** (identity FM-1_10005900; installer `app/build/site`, way back `app/build/site-0.58`). It brings CHANCE back on the piano roll's KNOB 2 (see "0.59" below). Image 562,056 of 597,948 B (35,892 B free); RAM free 22,888 B (1,656 kept). 173 tests ok, update-path tests on the package too. **Next version: 0.60** (copy `app/build/site` to `app/build/site-0.59` first). **Not committed** (the user has not asked): the work is on branch `glo-sections`, uncommitted.
+- **0.58 was flashed** (identity FM-1_10005800; way back `app/build/site-0.57`; older ones kept down to `site-0.34`). The user: "all working nicely. awesome".
   - 0.58 fixed 0.57's open-project square not moving on OPEN: `proj_slot` was OR-ed into bits `0x5E700` already sets in `draw_setup`'s redraw hash. `expect openmark N` (host) reads the square off the screen (`setupproj.xy`). A test that only reads state cannot catch a redraw that never happens.
   - 0.58 also took the settings summary off GLO held on SETUP (the user: distracting; SEL has it all).
 - **Waiting:** nothing asked for. The ARP work stays pinned (2026-12-13): do not start on the open items.
@@ -22,6 +23,14 @@ Notes for Claude about this project and its owner. Read this first in every sess
   - About fifteen of the manual's screenshots are older than the app.
 - The accessibility pass is paused. Work in this folder itself, not a git worktree (the build tools in `base/.toolchain/` are git-ignored).
 - When writing notes through a shell heredoc, never put backticks inside a quoted string: the shell runs them. For edits with many quotes, write a Python script to the scratchpad with the Write tool and run it (python3 is in WSL, not in Git Bash).
+
+## 0.59: CHANCE on the piano roll's KNOB 2 (the user, 2026-12-15)
+
+- **Found first:** the original LOOM-8 CHANCE was never stripped from the sequencer or the data (`step_t.cond`, `cond_plays` in `app/seq/seq.c`, kit hits' own `hit_t.cond` through LANE_HIT0 lanes, saved in projects). What went with the piano roll (0.6) was the way to set it: the held-step KNOB 3, now only reachable through the simulator's `grid 1`.
+- **The user's design:** CHANCE on KNOB 2 ("NOTES does not fit: it does not act on the notes physically"); **ratios only** (A/B: plays on the A-th of every B passes), no percentages; a note with a ratio is drawn **hollow**; the notes that sit out the pass **fade while playing**; in a selection a ratio note is a **white outline** (still tinted inside) so selected and ratio both show. With a selection **a turn sets every note to the one turned to** (the user's choice over relative / fill-in).
+- **Claude's choices (told to the user):** list off, 1/2, 2/2, 1/3 .. 8/8 (`cond_ab`'s 35, `COND_AB` + k); mixed notes show `<>`, first click right = 1/2, left = off; no note = "-" and "NO NOTE"; same target as FUNC (box with notes and cursor in it, else the note under the cursor); a synth step's chord shares one ratio, a kit's sounds each their own (`hit_put`, uses lanes: "NO LANE LEFT"); an old percent / FILL / LAST value shows as before ("50%") and the next turn goes into the ratios (FILL / LAST can no longer be set; their comments in `pattern.h` still say "scene change"); a CHANCE turn ends a LENGTH / ROTATE run; a run of turns is one undo (fresh stage after 1 s).
+- **Not checked:** whether a new song block resets the pass count (`song_wrap` keeps it; `track_reset` zeroes it). The manual's roll screenshot is not redone.
+- **How:** `chance_span / chance_get / chance_text / ch_ratio` (`app/pages.c`, after `hit_view`), `roll_look` (hollow, tint, fade; called from `draw_roll` for the notes and the box's white ones), the knob in `seq_knobs`; `chance_turn` and the K2 branch of `knob_do` (`app/ui.c`). Host: `expect chancetext TEXT`. Tests `chance.xy`, `chancekit.xy`. Mock-ups of four looks (dot, hollow, segments, digits) in `app/build/mock_chance/`. No format change.
 
 ## 0.57: SETUP is the projects (the user, 2026-12-15)
 

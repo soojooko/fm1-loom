@@ -1,0 +1,28 @@
+# CHANCE on a kit (the roll's KNOB 2), 2026-12-15: each sound has its own ratio (the kick 1/2, the snare 2/2 on one step)
+wait 300
+track 1
+pat 1 1 16
+hits 1 1 1 X...X...X...X...
+hits 1 1 2 ....x.......x...
+wait 100
+expect chancetext off
+turn K2 3
+expect chancetext 1/3
+expect kcond1.1.1.1 102
+expect kcond1.1.5.1 0
+expect kcond1.1.5.2 0
+turn K2 -3
+expect kcond1.1.1.1 0
+turn ALGO 4
+turn K2 1
+expect kcond1.1.5.1 100
+expect kcond1.1.5.2 0
+turn SELECT 1
+expect chancetext off
+turn K2 2
+expect kcond1.1.5.2 101
+expect kcond1.1.5.1 100
+turn SELECT -1
+expect chancetext 1/2
+wait 100
+shot kit.png

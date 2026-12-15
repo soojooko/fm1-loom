@@ -932,6 +932,13 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             bad = p[i] != (a[i] == '_' ? ' ' : a[i]);
         printf("%s page \"%s\"%s%s\n", bad ? "FAIL" : "  ok", p, bad ? ", expected " : "", bad ? a : "");
         host_fails += bad;
+    } else if (!strcmp(what, "chancetext")) {       /* expect chancetext TEXT: the roll's CHANCE knob as shown (off, 1/2, <>, -) */
+        char t[16];
+        int bad;
+        chance_text(chance_get(), t);
+        bad = strcmp(t, a) != 0;
+        printf("%s chance \"%s\"%s%s\n", bad ? "FAIL" : "  ok", t, bad ? ", expected " : "", bad ? a : "");
+        host_fails += bad;
     } else if (!strcmp(what, "slen")) {             /* expect slen T S VALUE: step S's length code on the playing pattern (0 = the pattern's) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int s = atoi(b) - 1;

@@ -2273,6 +2273,71 @@ static void hit_view(int trk, int s, hit_t *h)   /* what the knobs show for step
     else
         hit_of_step(pat_st(&pats, tpat(trk), s), h);
 }
+/* ---- CHANCE, the roll's KNOB 2: a ratio A/B (plays on the A-th of every B passes of the pattern; "off": every pass).
+ * It works on what FUNC does: the selection's notes (the cursor in it), else the note under the cursor. A synth step has
+ * one for all its notes (a chord shares it), a kit's sounds each their own (hit_put) */
+enum { CH_NONE = -1, CH_MIXED = -2 };            /* chance_get: no note there; the notes differ */
+static int ch_ratio(int c, int *a, int *b)       /* c is a ratio (not off, a percent or a FILL / LAST): its A and B */
+{
+    if (c < COND_AB || c >= COND_AB + COND_NAB)
+        return 0;
+    cond_ab(c - COND_AB, a, b);
+    return 1;
+}
+/* the notes CHANCE works on: s0..s1, rows v0..v1 (a kit: sound v - 1). 0: none */
+static int chance_span(int *s0, int *s1, int *v0, int *v1)
+{
+    const int trk = sel_trk();
+    if (box_sel()) {
+        *s0 = ui.box_c0;
+        *s1 = ui.box_c1;
+        *v0 = ui.box_lo;
+        *v1 = ui.box_hi;
+        return 1;
+    }
+    *s0 = *s1 = roll_find(trk, roll_v(), roll_at(trk));
+    *v0 = *v1 = roll_v();
+    return *s0 >= 0;
+}
+static int chance_get(void)                      /* their condition when it is the same, else CH_MIXED, CH_NONE */
+{
+    const int trk = sel_trk(), drum = is_drum(trk);
+    int s0, s1, v0, v1, c = CH_NONE;
+    if (!chance_span(&s0, &s1, &v0, &v1))
+        return CH_NONE;
+    for (int s = s0; s <= s1; s++) {
+        const step_t *st = pat_st(&pats, tpat(trk), s);
+        for (int v = v0; !step_empty(st) && v <= v1; v++) {
+            hit_t h;
+            if (!box_has(st, drum, v))
+                continue;
+            if (drum)
+                hit_get(trk, cur_pat(trk), s, v - 1, &h);
+            else
+                hit_of_step(st, &h);
+            if (c == CH_NONE)
+                c = h.cond;
+            else if (c != h.cond)
+                return CH_MIXED;
+        }
+    }
+    return c;
+}
+static void chance_text(int c, char *t)
+{
+    int a, b;
+    t[0] = 0;
+    if (c == CH_NONE)
+        s_cat(t, "-");
+    else if (c == CH_MIXED)
+        s_cat(t, "<>");
+    else if (!c)
+        s_cat(t, "off");
+    else if (ch_ratio(c, &a, &b))
+        num_s((uint32_t)b, s_cat(num_s((uint32_t)a, t), "/"));
+    else
+        cond_text(c, t);
+}
 /* what step s's cell marks: a chance on any of its sounds (the first with one) */
 static void hit_marks(int trk, int pt, int s, const step_t *st, hit_t *h)
 {
@@ -2727,8 +2792,11 @@ static void seq_knobs(knob_t *k, int song)
             static const char *const SF_NAME[NSF] = {"LEN", "C<>P", "DEL"};
             kv(&k[2], "BLOCKS", SF_NAME[ui.sfn % NSF], 0, 0);
             sfunc_knob(&k[3]);
-        } else {                                     /* the roll: what FUNC does, FUNC */
+        } else {                                     /* the roll: CHANCE, what FUNC does, FUNC */
             static const char *const FN_NAME[NFN] = {"LEN", "C<>P", "ROT", "DEL"};
+            static char ct[8];
+            chance_text(chance_get(), ct);
+            kv(&k[1], "CHANCE", ct, 0, 0);
             kv(&k[2], "NOTES", FN_NAME[ui.fn % NFN], 0, 0);
             func_knob(&k[3]);
         }
@@ -4567,6 +4635,29 @@ static void roll_block(int32_t x0, int32_t x1, int32_t y, int32_t h, uint16_t in
     if (x1 - x0 > 2)
         cv_round(x0 + 1, y + 1, x1 - x0 - 1, h - 2, 3, ink);
 }
+/* a note with a ratio: hollow (the block's inside goes back to the row's colour, tinted again inside a selection), and
+ * while the song plays, faded on the passes it does not sound on */
+static void roll_look(int trk, int32_t x0, int32_t x1, int32_t y, int32_t h, uint16_t bg, int cond, int tint)
+{
+    int a, b;
+    if (!ch_ratio(cond, &a, &b))
+        return;
+    if (x0 < RL_X)
+        x0 = RL_X;
+    if (x1 > 240)
+        x1 = 240;
+    if (x1 - x0 < 7)                                 /* (a sliver at the screen's edge stays solid) */
+        return;
+    cv_round(x0 + 3, y + 3, x1 - x0 - 5, h - 6, 1, bg);
+    if (tint)
+        for (int32_t j = y + 3; j < y + h - 3; j++)
+            for (int32_t i = x0 + 3; i < x1 - 2; i++)
+                cv_blend(i, j, K_TEXT, 55u);
+    if (playing() && (int)(seq.t[trk].pass % (uint32_t)b) != a - 1)
+        for (int32_t j = y + 1; j < y + h - 1; j++)
+            for (int32_t i = x0 + 1; i < x1; i++)
+                cv_blend(i, j, bg, 175u);
+}
 /* where CLIP's paste would go, its top left at column col, row row of the grid (either may be off it): the copied
  * notes faint, a dashed line round what was copied. end: the pattern's end, in columns (a paste drops what is past it) */
 static void roll_ghost(int col, int row, int rows, int rh, int end, uint16_t ink)
@@ -4748,7 +4839,17 @@ static void draw_roll(void)
         h = hash_u(h, (uint32_t)st->note[0] | (uint32_t)st->note[1] << 8 | (uint32_t)st->note[2] << 16 |
                           (uint32_t)st->note[3] << 24);
         h = hash_u(h, st->len);
+        h = hash_u(h, st->cond);
     }
+    if (drum)                                        /* (a kit's sounds each have their own ratio: those on screen) */
+        for (int s = first; s < first + 16 && s < len; s++)
+            for (int k = 0; k < NDRUM; k++) {
+                hit_t hh;
+                hit_get(trk, cur_pat(trk), s, k, &hh);
+                h = hash_u(h, hh.cond);
+            }
+    if (playing())                                   /* (the notes that sit this pass out are faded) */
+        h = hash_u(h, 1u + seq.t[trk].pass);
     if (marks)
         for (int i = 0; i < 8; i++)
             h = hash_u(h, bm[i]);
@@ -4826,12 +4927,20 @@ static void draw_roll(void)
                 continue;
             if (drum) {
                 for (int k = d0; k < d0 + rows; k++)
-                    if (kit_has(st, k + 1))
+                    if (kit_has(st, k + 1)) {
+                        hit_t hh;
                         roll_block(x0, x1, RL_Y + (k - d0) * rh, rh, ink);
+                        hit_get(trk, cur_pat(trk), s, k, &hh);
+                        roll_look(trk, x0, x1, RL_Y + (k - d0) * rh, rh, k - d0 == sel ? K_PANEL2 : K_PANEL, hh.cond, 0);
+                    }
             } else
                 for (int k = 0; k < SN && st->note[k]; k++)
-                    if (st->note[k] <= top && st->note[k] > top - rows)
-                        roll_block(x0, x1, RL_Y + (top - st->note[k]) * rh, rh, ink);
+                    if (st->note[k] <= top && st->note[k] > top - rows) {
+                        const int n = st->note[k], r = top - n;
+                        roll_block(x0, x1, RL_Y + r * rh, rh, ink);
+                        roll_look(trk, x0, x1, RL_Y + r * rh, rh, r == sel ? K_PANEL2 : BLACK_KEY(n) ? dark : K_PANEL,
+                                  st->cond, 0);
+                    }
         }
     }
     if (boxed) {                                     /* the selection: tinted, its notes (those that start in it)
@@ -4855,8 +4964,17 @@ static void draw_roll(void)
                     else
                         for (int k = 0; k < SN; k++)
                             has |= st->note[k] && st->note[k] == top - r;
-                    if (has)
+                    if (has) {
+                        const int n = top - r;
+                        hit_t hh;
+                        if (drum)
+                            hit_get(trk, cur_pat(trk), s, d0 + r, &hh);   /* (this row's sound: d0 + r from 0) */
+                        else
+                            hit_of_step(st, &hh);
                         roll_block(x0, x0 + q * RL_CW / 4, RL_Y + r * rh, rh, K_TEXT);
+                        roll_look(trk, x0, x0 + q * RL_CW / 4, RL_Y + r * rh, rh,
+                                  r == sel ? K_PANEL2 : !drum && BLACK_KEY(n) ? dark : K_PANEL, hh.cond, 1);
+                    }
                 }
             }
             sel_frame(x, y, w, hh, ui.box_c0 >= first, ui.box_end < first + 16, 1, 1);

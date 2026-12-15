@@ -236,6 +236,7 @@ The keys only play until you tap **REC**.
 ### The knobs
 
 - **KNOB 1** (MOD) opens the pattern's [knob moves](#knob-moves-in-a-pattern).
+- **KNOB 2** (CHANCE): a note plays only on some passes of the pattern. See [CHANCE](#chance).
 - **KNOB 3** (NOTES): what **KNOB 4** does: LEN, C<>P, ROT or DEL. See [NOTES and FUNC](#notes-and-func).
 - **KNOB 4**: does it. Its label says what a turn will do.
 
@@ -279,6 +280,17 @@ A box holds 512 notes at most to move, copy, rotate or change in length. DEL has
 - **CLIP** shows " <> " with nothing copied and "O<>" once there is. The cursor keeps the place in the box it had when you copied: move it a bar on and the paste lands a bar on. While something is copied, the piano roll shows where it would be pasted: a dashed outline of the copied box, with its notes faint. The paste adds to what is there, and your box stays where it was. Notes that would fall outside the pattern are left out. Copy on an empty step empties the clipboard.
 - **ROTATE** works across the box's width, so a box a bar wide rotates the whole bar. A note that leaves one side comes in at the other.
 - Each run of turns is one undo.
+
+### CHANCE
+
+**KNOB 2** gives a note a ratio, A/B: it plays on the A-th of every B passes of the pattern. **1/2** plays the first time round and skips the second, then plays the third, and so on. **2/2** plays on the second pass of every two. **3/3** plays on every third pass. Turning right goes through off, 1/2, 2/2, 1/3, 2/3, 3/3, 1/4 and on up to 8/8; left comes back down to **off**, where the note plays every time. The count starts at 1 when you press PLAY and goes on round while the song loops.
+
+It works on the box when the cursor is in it and it holds notes, otherwise on the note under the cursor. With a box, every note in it takes the ratio you turn to, whatever it had. If they differ, the knob shows "<>", and the first click right gives 1/2 and the first click left gives off. With no note under the cursor the knob shows "-" and does nothing.
+
+- **On a synth track** the ratio belongs to the step, so the notes of a chord share it.
+- **On a drum track** each sound on a step has its own: the kick can be 1/2 while the hat on the same step plays every time. Each sound with a ratio uses one of the pattern's lanes, so a pattern full of locks may say NO LANE LEFT.
+- **On the screen** a note with a ratio is drawn hollow. In a box it is a white outline instead of a white block. While the song plays, the notes that sit out this pass fade.
+- A note moved, copied or pasted takes its ratio with it. Each run of turns is one undo.
 
 ### The pattern's list
 
@@ -1232,7 +1244,7 @@ These pages are the original's and have not been tested with this fork. From a t
 | --- | --- | --- | --- | --- | --- | --- |
 | SEQ | Song | MOD | | blocks | func | play |
 | SEQ held | Song | pattern | bars | start | loop | white 1-8: tap mute, hold solo, twice: solo stays |
-| SEQ | Piano roll | MOD | | notes | func | play; REC: write |
+| SEQ | Piano roll | MOD | chance | notes | func | play; REC: write |
 | SEQ held | Piano roll | pattern | length | start | loop | play without writing |
 | SEQ | Piano roll, MOD on | MOD | shape | | value | play |
 | SEQ (MD) | Lanes | MOD (the lane) | | zoom | value | the lane's track |

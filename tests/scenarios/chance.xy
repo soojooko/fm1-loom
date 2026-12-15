@@ -1,0 +1,99 @@
+# the piano roll's CHANCE (KNOB 2), 2026-12-15: a ratio A/B a note (plays on the A-th of every B passes); the ratios go off,
+# 1/2, 2/2, 1/3, 2/3, 3/3, 1/4 .. (cond 100 up: 1/2 = 100, 2/2 = 101, 1/3 = 102, 2/3 = 103, 3/3 = 104); on the selection
+# with the cursor in it, else on the note under the cursor; the selection's notes all take the one turned to; a kit's
+# sounds each have their own
+wait 300
+expect page Steps
+track 2
+pat 2 1 16
+notes 2 1 1 1 100 45
+notes 2 1 5 1 100 48
+notes 2 1 9 1 100 52
+wait 60
+turn SELECT 21
+expect rollnote 45
+expect rollpos 1
+expect chancetext off
+# ---- the note under the cursor: right goes up the list, left down; off is the end of it
+turn K2 1
+expect chancetext 1/2
+expect kcond2.1.1.1 100
+expect kcond2.1.5.1 0
+turn K2 3
+expect chancetext 2/3
+expect kcond2.1.1.1 103
+turn K2 -3
+expect chancetext 1/2
+turn K2 -1
+expect chancetext off
+expect kcond2.1.1.1 0
+turn K2 -1
+expect chancetext off
+expect kcond2.1.1.1 0
+# the list goes on to 8/8 and stops
+turn K2 40
+expect chancetext 8/8
+expect kcond2.1.1.1 134
+turn K2 1
+expect chancetext 8/8
+turn K2 -40
+expect chancetext off
+# ---- the roll shows it (hollow notes): a screenshot
+turn K2 3
+expect chancetext 1/3
+wait 100
+shot one_ratio.png
+# ---- a selection: its notes differ, so the knob says so; a turn sets them all to one
+press HOME
+turn ALGO 8
+turn SELECT -7
+release HOME
+wait 100
+expect rollpos 9
+expect rollnote 52
+expect chancetext <>
+shot selection_mixed.png
+turn K2 1
+expect chancetext 1/2
+expect kcond2.1.1.1 100
+expect kcond2.1.5.1 100
+expect kcond2.1.9.1 100
+wait 100
+shot selection_all.png
+turn K2 1
+expect chancetext 2/2
+expect kcond2.1.5.1 101
+turn K2 -2
+expect chancetext off
+expect kcond2.1.1.1 0
+expect kcond2.1.9.1 0
+# a mixed lot (one note has a ratio): the knob says so, and left is off for all
+chance 2 1 5 1:3
+expect chancetext <>
+turn K2 -1
+expect chancetext off
+expect kcond2.1.1.1 0
+expect kcond2.1.5.1 0
+expect kcond2.1.9.1 0
+chance 2 1 5 1:3
+turn K2 1
+expect chancetext 1/2
+expect kcond2.1.9.1 100
+turn K2 -1
+# ---- a run of turns is one undo
+wait 1200
+turn K2 2
+turn K2 1
+expect kcond2.1.5.1 102
+press SEL
+tap REC
+release SEL
+expect kcond2.1.1.1 0
+expect kcond2.1.5.1 0
+expect kcond2.1.9.1 0
+# ---- no note under the cursor: "-", and a turn does nothing
+tap HOME
+turn ALGO 1
+expect chancetext -
+turn K2 1
+expect chancetext -
