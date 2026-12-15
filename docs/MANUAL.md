@@ -110,7 +110,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | play | Press **PLAY**. Twice quickly starts from the top. |
 | pick the random player's notes | On the **ARP** pages, hold **SEL** and tap keys. See [the note pool](#the-note-pool). |
 | undo | Hold **SEL** and press **REC**. Hold **SEL** and press **PLAY** to redo. |
-| set the tempo | Hold **SEL** and turn **SELECT**. Or turn **KNOB 4** on SETUP, or use TEMPO in the song's **SEL** list. |
+| set the tempo | Hold **SEL** and turn **SELECT** (with CONTROL set to X-Y, **ALGORITHM**). Or turn **KNOB 4** on SETUP, or use TEMPO in the song's **SEL** list. |
 | save | LOOM-8 saves by itself when stopped and quiet. Press **SAVE** to save at once. |
 | keep a sound | On a sound page, hold **SAVE** and press a white key (U1 to U16). <!-- hint: hold SAVE; white 1 --> |
 | load a project | Press **GLO** until you reach [SETUP](#setup-the-projects). Turn **SELECT** to the project and press **HOME** (OPEN). |
@@ -121,7 +121,7 @@ This takes you from a new project to a short song. Count the white keys 1 to 16 
 | --- | --- |
 | **PLAY** | Starts and stops, from where START says (hold **SEQ**, **KNOB 3**). A message says where it started. Twice quickly starts from the top. With **REC** on, it records. |
 | **REC** | A click turns recording on and off. Hold it for the record settings. |
-| **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo, and turning a knob clears its recorded moves. |
+| **SEL** | Opens a list of this page's settings and actions. When LOOM-8 asks a question, **SEL** means yes. Hold it as a shift key: **REC** undoes, **PLAY** redoes, **SELECT** sets the tempo (**ALGORITHM** with CONTROL set to X-Y), and turning a knob clears its recorded moves. |
 | **HOME** | On the piano roll and the song, draws and drags the selection (of [notes](#selecting-notes) or [blocks](#selecting-blocks)); a tap selects or drops it, two or three quick taps select more. Answers "no" to a question and closes a list. On SETUP, does the action picked for the project. |
 | **SEQ** | Opens the song or the piano roll, whichever you used last. Press again for the other. With the cursor on MD, it goes between the song and Lanes. Hold it for the less used knobs; on the song, the white keys then [mute and solo tracks](#muting-on-the-song). |
 | **EDIT**, **ENV**, **FX**, **LFO**, **ARP**, **GLO** | Open their pages. Press again for the next one (**GLO**: the next [section](#glos-sections)). Every button comes back to the page you were last on (forgotten at power-off). |
@@ -1311,7 +1311,7 @@ Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. T1 to T8 start 
 
 ### Where is the tempo?
 
-Hold **SEL** and turn **SELECT** on any page, or turn **KNOB 4** on SETUP, or use TEMPO in the song's **SEL** list.
+Hold **SEL** and turn **SELECT** on any page (with CONTROL set to X-Y, turn **ALGORITHM**), or turn **KNOB 4** on SETUP, or use TEMPO in the song's **SEL** list.
 
 ### Can I export a song as audio?
 
