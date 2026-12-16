@@ -929,7 +929,7 @@ static int take_lane(int i)                       /* its lane (made, every page 
         const int sel = mod_pat_now() == pt ? mod_lane_now() : -1;   /* (the lane picked stays picked: replace) */
         l = mod_lane_add(pats.lane, pt, tg, p, LS_LINEAR);
         if (l < 0) {
-            say_no(l == -2 ? "EIGHT LANES" : "LANES FULL", l == -2 ? "the most per pattern" : "96 locks and lanes at most");
+            say_no(l == -2 ? "EIGHT LANES" : "LANES FULL", l == -2 ? "the limit" : "96 at most");
             return -1;
         }
         fresh = 1;
@@ -1061,7 +1061,7 @@ static void take_set(int tg, int p, int v)        /* a knob turned by hand, now 
     if (!take_rolling() || !mod_target_ok(tg, p))
         return;
     if ((i = take_find(tg, p)) < 0) {
-        say_no("EIGHT LANES", "the most per pattern");
+        say_no("EIGHT LANES", "the limit");
         return;
     }
     if (take_lane(i) < 0)
@@ -3976,7 +3976,7 @@ static void sclip_paste(void)
     ui.pasted = 1;
     ui.paste_t = plat_ms();
     if (lost)
-        say_no("PAST THE SONG", "some blocks left out");
+        say_no("PAST THE SONG", "blocks left out");
     else
         blocks_say("PASTED", sg_nclip);
 }
@@ -4513,11 +4513,11 @@ static int mod_add(int tg, int p)
     const int l = mod_lane_add(pats.lane, mod_pat_now(), tg, p, LS_SMOOTH);   /* (a new lane: smooth) */
     char t[24];
     if (l == -2) {
-        say_no("EIGHT LANES", "the most per pattern");
+        say_no("EIGHT LANES", "the limit");
         return 0;
     }
     if (l < 0) {
-        say_no("LANES FULL", "96 locks and lanes at most");
+        say_no("LANES FULL", "96 at most");
         return 0;
     }
     mod_select_lane(l);
@@ -4896,9 +4896,9 @@ static void seq_learn(int k)
             mod_grow(pt, to - from);
         l = mod_lane_add(pats.lane, pt, tg, p, LS_SMOOTH);
         if (l == -2)
-            say_no("EIGHT LANES", "the most per pattern");
+            say_no("EIGHT LANES", "the limit");
         else if (l < 0)
-            say_no("LANES FULL", "96 locks and lanes at most");
+            say_no("LANES FULL", "96 at most");
         else {
             mod_select_lane(l);
             num_s((uint32_t)pt + 1u, s_cat(where, "added to MD P"));
@@ -4916,7 +4916,7 @@ static void seq_learn(int k)
             }
         undo_pat(tg, pt, UNDO_RUN_MS);
         if (lane_alloc(pats.lane, tg, pt, p, 0) < 0) {
-            say_no("LANES FULL", "96 locks and lanes at most");
+            say_no("LANES FULL", "96 at most");
             return;
         }
         num_s((uint32_t)pt + 1u, s_cat(where, "added to P"));
@@ -5373,7 +5373,7 @@ static void act_paste_pat(void)
         }
     mark_dirty();
     if (full)
-        say_no("PASTED, LOCKS FULL", "some locks left out");
+        say_no("PASTED, LOCKS FULL", "some left out");
     else
         say("PASTED", "pattern");
 }
@@ -5434,7 +5434,7 @@ static void act_paste(int locks_only)
         ok = paste_steps(trk, pt, 0, 0, NSTEP, 1);
     mark_dirty();
     if (!ok)
-        say_no("PASTED, LOCKS FULL", "some locks left out");
+        say_no("PASTED, LOCKS FULL", "some left out");
     else
         say("PASTED", locks_only ? "locks" : "step");
 }
@@ -5446,7 +5446,7 @@ static void act_copy_empty(void)
     int trk = sel_trk(), from = cur_pat(trk), to = pat_first_empty(trk), full = 0;
     char t[8];
     if (to < 0) {
-        say_no("NO EMPTY PATTERN", "clear one first");
+        say_no("NO EMPTY PATTERN", "clear one");
         return;
     }
     undo_arr();
@@ -5466,7 +5466,7 @@ static void act_copy_empty(void)
     pattern_pick(trk, to);
     num_s((uint32_t)to + 1u, s_cat(t, "P"));
     if (full)
-        say_no("COPIED, LOCKS FULL", "some locks left out");
+        say_no("COPIED, LOCKS FULL", "some left out");
     else
         say("COPIED TO", t);
 }
@@ -5564,7 +5564,7 @@ static void act_del_bar(void)
         return;
     }
     if (from >= len) {
-        say_no("NO BAR HERE", "past the pattern's end");
+        say_no("NO BAR HERE", "past the end");
         return;
     }
     n = len - from < 16 ? len - from : 16;          /* (a last bar shorter than 16 steps: what it has) */
@@ -6266,7 +6266,7 @@ static void action_run(int a)
             BTA(hangup)();                       /* (looking ends the link: the radio does one or the other) */
         BTA(on)(1);
         BTA(scan)(1);
-        say("LOOKING", "for headphones or speakers");
+        say("LOOKING", "for headphones");
         return;
     case A_BT_FORGET: {
         char q[32], nm[17];
@@ -6309,7 +6309,7 @@ static void save_key(int k)
         return;
     }
     if (w >= NPROJ) {
-        say_no("THREE PROJECTS", "use white keys 1 to 3");
+        say_no("THREE PROJECTS", "white keys 1-3");
         return;
     }
     act_save_slot(w);

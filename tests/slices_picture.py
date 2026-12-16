@@ -21,7 +21,7 @@ fails, checks = [], 0
 
 def band(large):
     """the wave's top row and height on the screen"""
-    return (30 + 24 + 21, 28) if large else (24 + 24 + 20, 66)
+    return (30 + 24 + 21, 28) if large else (24 + 31, 75)       # (regular: under the header, the picture from 31, 75 tall, its lines at the foot)
 
 
 def view(pts, sel, zoom):
