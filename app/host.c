@@ -561,6 +561,12 @@ int app_expect(const char *what, int *got)
         *got = 0;
         for (int i = 0; i < 11; i++)
             *got |= (int)(m >> BLACK_K[i] & 1u) << i;
+    } else if (!strcmp(what, "tabson")) {         /* GLO's tabs are on screen (1), or not (0): one screen row through them has
+                                                   * pixels that are not the background */
+        int n = 0;
+        for (int x = 0; x < 240; x++)
+            n += fb[35 * 240 + x] != fb[35 * 240];
+        *got = n > 100;
     } else if (!strcmp(what, "openmark")) {       /* SETUP: the row whose number is in a square on screen (0 none) */
         *got = 0;
         for (int i = 0; i < NPROJ; i++) {             /* (a pixel of the square against one of the row beside it) */
@@ -1025,6 +1031,40 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok pool %s %s == 0x%03x\n", t, pt, got);
+    } else if (!strcmp(what, "poolroot")) {        /* expect poolroot T PAT PC: arp+'s root (the note picked first, 0 = C), -1 no pool */
+        char t[16], pt[16], v[16];
+        int got;
+        if (sscanf(plat_host_line, "%*s %*s %15s %15s %15s", t, pt, v) != 3) {
+            printf("FAIL expect poolroot: T PAT PC\n");
+            host_fails++;
+            return 1;
+        }
+        got = lane_pool_root(pats.lane, atoi(t) - 1, atoi(pt) - 1);
+        if (got != atoi(v)) {
+            printf("FAIL expect poolroot %s %s == %s, got %d\n", t, pt, v, got);
+            host_fails++;
+        } else
+            printf("  ok poolroot %s %s == %d\n", t, pt, got);
+    } else if (!strcmp(what, "poolorder")) {       /* expect poolorder T PAT STR: arp+'s pool in the order picked, one hex digit a
+                                                    * pitch class (0 = C .. b = B); "-" no pool */
+        char t[16], pt[16], v[16], got[16] = "-";
+        uint8_t o[12];
+        int n;
+        if (sscanf(plat_host_line, "%*s %*s %15s %15s %15s", t, pt, v) != 3) {
+            printf("FAIL expect poolorder: T PAT STR\n");
+            host_fails++;
+            return 1;
+        }
+        if ((n = lane_pool_order(pats.lane, atoi(t) - 1, atoi(pt) - 1, o)) > 0) {
+            for (int i = 0; i < n; i++)
+                got[i] = "0123456789ab"[o[i]];
+            got[n] = 0;
+        }
+        if (strcmp(got, v)) {
+            printf("FAIL expect poolorder %s %s == %s, got %s\n", t, pt, v, got);
+            host_fails++;
+        } else
+            printf("  ok poolorder %s %s == %s\n", t, pt, got);
     } else if (!strcmp(what, "lane")) {            /* expect lane T PAT PARAM N: the steps a lock / motion lane holds */
         char t[16] = {0}, pt[16] = {0}, pn[24] = {0}, nv[16] = {0};
         int ln, got = 0;
@@ -1235,6 +1275,9 @@ static int param_of(const char *s)                 /* a TP_* name, dK.NAME (drum
             if (ieq(s + 2, MEN[k]))
                 return TP_ME(s[1] - '1', k);
     }
+    if ((s[0] == 'a' || s[0] == 'A') && (s[1] == 'x' || s[1] == 'X') && s[2] >= '0' && s[2] <= '7' && !s[3])   /* arp+'s
+                                                     * seeds ax0..ax3 (push, vel, gate, order) and bars ax4..ax7 */
+        return TP_AX0 + (s[2] - '0');
     if (ieq(s, "rops") || ieq(s, "rratio") || ieq(s, "rdepth") || ieq(s, "rfb"))   /* rayon's Ops page */
         return ieq(s, "rops") ? TP_ROPS : ieq(s, "rratio") ? TP_RRATIO : ieq(s, "rdepth") ? TP_RDEPTH : TP_RFB;
     host_die("no parameter", s);

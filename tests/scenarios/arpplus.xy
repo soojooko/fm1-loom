@@ -1,0 +1,160 @@
+# arp+ (the player after random): three pages, Arp+ (PLAYER, NOTES, GATE, KEYS), Random (PUSH, VEL, GATE, ORDER) and Repeat
+# (the bars each repeats after); ARP held swaps the knobs: Random's become the seeds, Arp+'s KEYS become HOLD. In chord
+# mode the pool is picked with SEL held and keys, as the random player's
+pagemem 0
+wait 300
+bpm 120
+track 2
+pat 2 1 16
+tap ARP
+expect page Players
+turn K1 5
+expect par2.player 5
+expect page Arp+
+expect pages 3
+# the defaults: 8 notes a bar, gate 64, notes, no hold; push 32, vel 48, gate 32, order 0; the seeds 0, the bars 2
+expect par2.p1 8
+expect par2.p2 64
+expect par2.p3 0
+expect par2.p4 0
+expect par2.ap1 32
+expect par2.ap2 48
+expect par2.ap3 32
+expect par2.ap4 0
+expect par2.ax0 0
+expect par2.ax3 0
+expect par2.ax4 2
+expect par2.ax7 2
+shot arpplus.png
+# KEYS is KNOB 4; ARP held, the same knob is HOLD (and letting go turns no page)
+turn K4 1
+expect par2.p3 1
+turn K4 -1
+expect par2.p3 0
+press ARP
+wait 500
+turn K4 1
+expect par2.p4 1
+turn K4 -1
+expect par2.p4 0
+release ARP
+wait 100
+expect page Arp+
+expect par2.p3 0
+# page 2: the amounts; ARP held, the seeds
+tap ARP
+expect page Random
+turn K1 1
+expect par2.ap1 33
+press ARP
+wait 500
+shot arpplus-seeds.png
+turn K1 1
+turn K2 1
+turn K3 1
+turn K4 1
+expect par2.ax0 1
+expect par2.ax1 1
+expect par2.ax2 1
+expect par2.ax3 1
+expect par2.ap1 33
+release ARP
+wait 100
+expect page Random
+tap ARP
+expect page Repeat
+turn K1 1
+expect par2.ax4 3
+turn K4 -1
+expect par2.ax7 1
+shot arpplus-repeat.png
+# the pool: chord mode only
+tap ARP
+expect page Arp+
+press SEL
+tapkey 7
+release SEL
+wait 100
+expect pool 2 1 0x000
+turn K4 1
+expect par2.p3 1
+press SEL
+tapkey 7
+tapkey 11
+tapkey 14
+release SEL
+wait 100
+expect pool 2 1 0x091
+expect listopen 0
+# the pool keeps the order picked, and the root is the note picked first (C here); taking it out makes the next one picked
+# the root, and a note put back goes last; a new pool starts again
+expect poolroot 2 1 0
+expect poolorder 2 1 047
+press SEL
+tapkey 7
+release SEL
+wait 50
+expect pool 2 1 0x090
+expect poolroot 2 1 4
+expect poolorder 2 1 47
+press SEL
+tapkey 7
+release SEL
+wait 50
+expect pool 2 1 0x091
+expect poolroot 2 1 4
+expect poolorder 2 1 470
+press SEL
+tapkey 14
+tapkey 11
+tapkey 7
+release SEL
+wait 50
+expect pool 2 1 0x000
+expect poolroot 2 1 -1
+# A first, then A#, C# and D: the root is A, and the line names the pool from it
+press SEL
+tapkey 16
+tapkey 17
+tapkey 8
+tapkey 9
+release SEL
+wait 50
+expect pool 2 1 0x606
+expect poolroot 2 1 9
+expect poolorder 2 1 9a12
+shot arpplus-pool.png
+# a key outside the pool (G) plays nothing and says so; one in it (A, the pool's first) says nothing
+listen
+key w1 down
+wait 600
+said NOTE NOT IN POOL
+key w1 up
+wait 100
+key w2 down
+wait 300
+unsaid NOTE NOT IN POOL
+key w2 up
+wait 100
+# saved with the project (format 43), the seeds and the bars with it
+turn K4 -1
+tap ARP
+press ARP
+wait 500
+turn K1 1
+turn K1 1
+turn K1 1
+turn K1 1
+release ARP
+projsave 1 arpplus
+reboot
+wait 400
+expect trk 2
+expect par2.player 5
+expect par2.ax0 5
+expect par2.ax4 3
+expect par2.ax7 1
+# another player: the pool goes
+knob 2 player arp
+expect pool 2 1 0x000
+expect par2.ax0 0

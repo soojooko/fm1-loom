@@ -212,7 +212,7 @@ static void set_tp(int trk, int p, int v)
     if (par[p] == v)
         return;
     undo_sound(trk);
-    was_rand = !is_aux(trk) && !is_drum(trk) && par[TP_PLAYER] % NPL == PL_RAND;
+    was_rand = !is_aux(trk) && !is_drum(trk) && (par[TP_PLAYER] % NPL == PL_RAND || par[TP_PLAYER] % NPL == PL_ARPX);
     if (p == TP_LTYPE && !is_aux(trk)) {         /* another LFO type: a knob that means the same there keeps its
                                                   * value (wave and drift share speed, amount, dest, param); one
                                                   * that means another thing starts from its default */
@@ -282,6 +282,12 @@ static void set_tp(int trk, int p, int v)
         par[TP_RUP] = 0;                                             /* (oct up) */
         engine_set(trk, TP_RUP, 0);
     }
+    if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk)) {           /* arp+'s seeds and bars: their defaults (the others' 0) */
+        for (int i = 0; i < NAX; i++) {
+            par[TP_AX0 + i] = (uint8_t)tp_info_par(TP_AX0 + i, par)->def;
+            engine_set(trk, TP_AX0 + i, par[TP_AX0 + i]);
+        }
+    }
     if (p == TP_LDEST && !is_aux(trk) && par[TP_LX] > tp_info_par(TP_LX, par)->hi) {   /* another module: a control
                                                   * past its last (the synth's extras, #52) from its first */
         par[TP_LX] = 0;
@@ -292,7 +298,7 @@ static void set_tp(int trk, int p, int v)
         par[TP_O2SHAPE] = AT[v - O2W_SAW];
         engine_set(trk, TP_O2SHAPE, par[TP_O2SHAPE]);
     }
-    if (was_rand && (is_drum(trk) || par[TP_PLAYER] % NPL != PL_RAND))
+    if (was_rand && (is_drum(trk) || (par[TP_PLAYER] % NPL != PL_RAND && par[TP_PLAYER] % NPL != PL_ARPX)))
         lane_pool_free(pats.lane, trk);              /* (another player, or an engine without one) */
     if (is_aux(trk))
         apply_aux(trk);
@@ -1888,7 +1894,7 @@ static void pool_toggle(int trk, int pat, int pc)
     uint16_t m;
     if (!is_seqt(trk) || is_drum(trk))
         return;
-    m = lane_pool_get(pats.lane, trk, pat) ^ (uint16_t)(1u << pc);
+    m = lane_pool_get(pats.lane, trk, pat) ^ (uint16_t)(1u << pc);   /* (the pool keeps the order picked: pattern.c) */
     undo_pat(trk, pat, UNDO_RUN_MS);
     if (lane_pool_set(pats.lane, trk, pat, m) < 0)
         say_no("NO LANE LEFT", "clear locks first");
@@ -2145,7 +2151,9 @@ static void roll_key(int k)
  * is pitch classes, pattern.h LANE_POOL) */
 static int pool_page(void)
 {
-    return (ui.page == P_PLAYERS || ui.page == P_PLAYERS2 || ui.page == P_PLAYERS3) && pl_type(sel_trk()) == PL_RAND;
+    const int t = sel_trk();
+    return (ui.page == P_PLAYERS || ui.page == P_PLAYERS2 || ui.page == P_PLAYERS3) &&
+           (pl_type(t) == PL_RAND || (pl_type(t) == PL_ARPX && proj.trk[t].par[TP_P3]));   /* (arp+: in chord mode) */
 }
 static int pool_pick(void) { return (ui.btn >> B_SEL & 1u) && !ui.ask && !lst.open && !home_held() && pool_page(); }
 /* the song's mix keys: SEQ held, the keys play nothing. White keys 1-8 are T1-T8: the song's cursor goes to the track
@@ -6907,6 +6915,13 @@ void ui_frame(void)
                                       sel_trk() < NTRK - SG_ROWS ? sel_trk() : NTRK - SG_ROWS);
     if (glo_held())
         ui.btn_used |= 1u << B_GLO;              /* (its second knobs seen: no next section) */
+    if (arp_alt())
+        ui.btn_used |= 1u << B_ARP;              /* (arp+'s seeds seen: no next page) */
+    for (int t = 0; t < NTRK; t++)               /* arp+: a key outside the pool was pressed (it plays nothing) */
+        if (seq.player[t].ax_out) {
+            seq.player[t].ax_out = 0;
+            say_no("NOTE NOT IN POOL", "ignored");
+        }
     if (seq_alt())
         ui.btn_used |= 1u << B_SEQ;              /* (the other knobs seen: letting go turns no page) */
     ink_follow();

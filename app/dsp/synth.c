@@ -98,7 +98,11 @@ static const char *const LDEST_N[NLD] = {"synth", "envelope", "filter", "voice",
                                          "voice free"};
 static const char *const DUCK_N[DUCK_KICK + 1] = {"track 1", "track 2", "track 3", "track 4", "track 5", "track 6", "track 7",
                                        "track 8", "metro", "kicks"};
-static const char *const PLAYER_N[NPL] = {"off", "arp", "strum", "hold", "random"};
+static const char *const PLAYER_N[NPL] = {"off", "arp", "strum", "hold", "random", "arp+"};
+static const char *const AXKEYS_N[2] = {"notes", "chord"};
+static const char *const AXBARS_N[17] = {"never", "1 bar", "2 bars", "3 bars", "4 bars", "5 bars", "6 bars", "7 bars",
+                                         "8 bars", "9 bars", "10 bars", "11 bars", "12 bars", "13 bars", "14 bars",
+                                         "15 bars", "16 bars"};
 static const char *const ARPSPD_N[NARPSPD] = {"1/4D", "1/4", "1/8D", "1/4T", "1/8", "1/16D", "1/8T", "1/16", "1/16T", "1/32",
                                                "1/32T", "1/64"};
 static const char *const ARPPAT_N[6] = {"up", "down", "bounce", "bounce+", "played", "random"};
@@ -237,7 +241,8 @@ static smp_cache_t smp_xc[SMP_NXF];
 static uint8_t smp_xo[SMP_NXF] = {NVOICE, NVOICE, NVOICE, NVOICE};
 
 #define NTP_LOCK TP_DRUM0             /* the synth's locks: the kit's own parameters never reach a voice */
-#define NTP_LOCK2 (NTP - TP_O2FINE)   /* and the ones after the kit's (knit's osc 2: fine, wave, shape), after them */
+#define NTP_LOCK2 (TP_AX0 - TP_O2FINE)   /* and the ones after the kit's (knit's osc 2: fine, wave, shape), after them (not
+                                          * arp+'s seeds and bars: no voice reads them) */
 typedef struct {
     uint8_t lock[NTP_LOCK + NTP_LOCK2];
     perf_t perf;
@@ -405,7 +410,7 @@ static inline int P(const synth_t *s, int trk, int p)      /* the knob, or its l
 }
 static inline int lock_at(int p)                           /* a parameter's place in lock[], -1 none */
 {
-    return p >= 0 && p < NTP_LOCK ? p : p >= TP_O2FINE && p < NTP ? NTP_LOCK + p - TP_O2FINE : -1;
+    return p >= 0 && p < NTP_LOCK ? p : p >= TP_O2FINE && p < TP_AX0 ? NTP_LOCK + p - TP_O2FINE : -1;
 }
 static inline int P2(const synth_t *s, int trk, int p)     /* P for one past the kit's (TP_O2FINE on) */
 {
@@ -5274,6 +5279,21 @@ static const tp_info_t RAND_P[8] = {
     {"length", 1, 64, 16, PK_NUM, 0},    /* AP2: the generator cycle in grid steps */
     {"vel %", 0, 127, 0, PK_PCT, 0},     /* AP3: chance the velocity is scaled */
     {"gate %", 0, 127, 0, PK_PCT, 0}};   /* AP4: chance the gate is scaled */
+/* arp+: TP_P1..TP_AP4 (seq.c arpx_fire), then TP_AX0..: the seeds (a number to come back to), the bars each repeats after */
+static const tp_info_t ARPX_P[8] = {
+    {"notes", 1, 16, 8, PK_NUM, 0},                   /* P1: notes a bar, spread evenly over its sixteen steps */
+    {"gate", ARP_GATE_LO, 127, 64, PK_PCT, 0},        /* P2: the note's share of the bar's spacing for it */
+    {"keys", 0, 1, 0, PK_NAMES, AXKEYS_N},            /* P3: held notes, or the pool as a chord on the key */
+    {"hold", 0, 1, 0, PK_SWITCH, 0},                  /* P4 */
+    {"push", 0, 127, 32, PK_PCT, 0},                  /* AP1: how many notes move off their place, and how far */
+    {"vel", 0, 127, 48, PK_PCT, 0},                   /* AP2: how far a velocity falls */
+    {"gate", 0, 127, 32, PK_PCT, 0},                  /* AP3: how far a gate stretches or shrinks */
+    {"order", 0, 127, 0, PK_PCT, 0}};                 /* AP4: the share of notes that take a random one */
+static const tp_info_t ARPX_X_P[NAX] = {
+    {"push sd", 0, 127, 0, PK_NUM, 0}, {"vel sd", 0, 127, 0, PK_NUM, 0},
+    {"gate sd", 0, 127, 0, PK_NUM, 0}, {"ord sd", 0, 127, 0, PK_NUM, 0},
+    {"push", 0, 16, 2, PK_NAMES, AXBARS_N}, {"vel", 0, 16, 2, PK_NAMES, AXBARS_N},
+    {"gate", 0, 16, 2, PK_NAMES, AXBARS_N}, {"order", 0, 16, 2, PK_NAMES, AXBARS_N}};
 /* the LFO's knobs per type (synth.h): speed / amount / dest / x / x2 */
 static const tp_info_t LFO_SPEED_DUCK = {"source", 0, DUCK_KICK, 0, PK_NAMES, DUCK_N};
 static const tp_info_t LFO_AMT[NLT] = {{"-", 0, 0, 0, PK_NUM, 0}, {"amount", 0, 127, 64, PK_BIP, 0},
@@ -5488,8 +5508,10 @@ const tp_info_t *tp_info(int p, int engine)
         return &ITYPE_P;
     if (p == TP_S2MIX)
         return &SMIX_P;
-    if (p >= TP_ME0 && p < NTP)
+    if (p >= TP_ME0 && p < TP_AX0)
         return &ME_P[(p - TP_ME0) % ME_N];
+    if (p >= TP_AX0 && p < NTP)                  /* (arp+'s: tp_info_par has them by the player) */
+        return &ARPX_X_P[p - TP_AX0];
     if ((p >= TP_I1 && p <= TP_I3) || p >= TP_S1K3)   /* (a slot's knobs and extras as its effect names them:
                                                   * tp_info_par) */
         return &INS_ANY_P;
@@ -5564,10 +5586,14 @@ const tp_info_t *tp_info_par(int p, const uint8_t *par)
             return &STRUM_P[p - TP_P1];
         if (player == PL_RAND)
             return &RAND_P[p - TP_P1];
+        if (player == PL_ARPX)
+            return &ARPX_P[p - TP_P1];
         return &NONE_P;
     }
     if (p == TP_RUP)                             /* (the random player's second octave knob) */
         return player == PL_RAND ? &RUP_P : &NONE_P;
+    if (p >= TP_AX0 && p < NTP)                  /* arp+'s seeds and bars */
+        return player == PL_ARPX ? &ARPX_X_P[p - TP_AX0] : &NONE_P;
     if ((p >= TP_CAMT && p <= TP_CTONE) || (p >= TP_I1 && p <= TP_I3) || p >= TP_S1K3) {   /* a slot's knobs and
                                                   * extras, as its effect names them */
         int j, q = tp_slot_of(p, &j);
@@ -5872,7 +5898,7 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
         unit[0] = 0;
         return;
     }
-    if (p >= TP_ME0 && (p - TP_ME0) % ME_N == ME_TGT) {   /* a mod envelope's target: its name ("-": not this
+    if (p >= TP_ME0 && p < TP_AX0 && (p - TP_ME0) % ME_N == ME_TGT) {   /* a mod envelope's target: its name ("-": not this
                                                   * engine's) */
         const int t = menv_target_par(v - 1);
         unit[0] = 0;
@@ -5921,7 +5947,7 @@ void sound_default(uint8_t *par, int engine)
 }
 void menv_defaults(uint8_t *par)                 /* the mod envelopes off, at their defaults */
 {
-    for (int p = TP_ME0; p < NTP; p++)
+    for (int p = TP_ME0; p < TP_AX0; p++)
         par[p] = (uint8_t)menv_def(p - TP_ME0);
 }
 int menv_def(int f) { return ME_P[f % ME_N].def; }

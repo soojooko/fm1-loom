@@ -346,6 +346,8 @@ int kit_sound_vel(patterns_t *P, step_t *st, int trk, int pat, int step, int sou
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound);
 uint16_t lane_pool_get(const lane_t *L, int trk, int pat);              /* a random pattern's pool mask, 0 none */
 int lane_pool_set(lane_t *L, int trk, int pat, uint16_t mask);          /* -1 = no lane free */
+int lane_pool_order(const lane_t *L, int trk, int pat, uint8_t *out);   /* the pool's pitch classes, first picked first (12 at most); how many, 0 no pool */
+int lane_pool_root(const lane_t *L, int trk, int pat);                  /* arp+'s root: the note picked first, -1 no pool */
 void lane_pool_free(lane_t *L, int trk);
 extern volatile uint16_t lane_epoch;     /* bumped when a lane is allocated or freed (the ISR's pool cache) */
 void pattern_clear_locks(lane_t *L, int trk, int pat);   /* (not the kit tune lane: that is notes) */

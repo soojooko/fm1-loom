@@ -1050,6 +1050,342 @@ static void t_player_switch(void)     /* the player changed while its notes soun
     printf("ok %s\n", cur);
 }
 
+/* arp+ (PL_ARPX): notes a bar spread over the sixteen steps, pushed by seed, repeating after their bars */
+#define AT(i) (on_n(i)->t - T0)
+static uint32_t T0;                  /* when the keys went down */
+static void ax_keys(void)
+{
+    T0 = now;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 60, 1, 100);
+    seq_key(&S, 0, 64, 1, 100);
+    seq_key(&S, 0, 67, 1, 100);
+}
+static void ax_set(int notes, int push, int vel, int gate, int order)
+{
+    par[0][TP_PLAYER] = PL_ARPX;
+    par[0][TP_P1] = (uint8_t)notes;
+    par[0][TP_P2] = 127;                             /* gate: all the spacing */
+    par[0][TP_P3] = 0;
+    par[0][TP_P4] = 0;
+    par[0][TP_AP1] = (uint8_t)push;
+    par[0][TP_AP2] = (uint8_t)vel;
+    par[0][TP_AP3] = (uint8_t)gate;
+    par[0][TP_AP4] = (uint8_t)order;
+    for (int k = 0; k < 4; k++) {
+        par[0][TP_AXSEED(k)] = 0;
+        par[0][TP_AXBARS(k)] = 1;
+    }
+}
+static void pool_pick(int n, const int *pcs)       /* track 1's pattern 1 pool, picked one note at a time in this order */
+{
+    unsigned m = 0;
+    int i;
+    lane_pool_free(P.lane, 0);
+    for (i = 0; i < n; i++) {
+        m |= 1u << pcs[i];
+        lane_pool_set(P.lane, 0, 0, (uint16_t)m);
+    }
+}
+static void t_arpx(void)
+{
+    int i, k, sixteenths[40], n;
+    cur = "arpx";
+    reset();
+    /* 16 notes: every sixteenth, in turn through the keys */
+    ax_set(16, 0, 0, 0, 0);
+    ax_keys();
+    run(4 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 60 && on_n(1)->a == 64 && on_n(2)->a == 67 && on_n(3)->a == 60);
+    CHECK(near(AT(1), L16, 3) && near(AT(2), 2 * L16, 3) && near(AT(3), 3 * L16, 4));
+    /* the keys play in the order pressed, not low to high */
+    nev = 0;
+    ax_set(16, 0, 0, 0, 0);
+    T0 = now;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 67, 1, 100);
+    seq_key(&S, 0, 60, 1, 100);
+    seq_key(&S, 0, 64, 1, 100);
+    run(3 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 67 && on_n(1)->a == 60 && on_n(2)->a == 64);
+    /* 4 notes: every fourth sixteenth */
+    nev = 0;
+    ax_set(4, 0, 0, 0, 0);
+    ax_keys();
+    run(13 * L16);
+    CHECK(count(E_ON, 0) == 4);
+    CHECK(near(AT(1) - AT(0), 4 * L16, 4) && near(AT(3) - AT(0), 12 * L16, 8));
+    /* 9 notes: spread as evenly as the sixteen places allow: 1 2 4 6 8 9 11 13 15, then the next bar's 1 */
+    nev = 0;
+    par[0][TP_P1] = 9;
+    ax_keys();
+    run(17 * L16);
+    {
+        static const int want[10] = {0, 1, 3, 5, 7, 8, 10, 12, 14, 16};
+        CHECK(count(E_ON, 0) == 10);
+        for (i = 0; i < 10; i++)
+            CHECK(near(AT(i) - AT(0), (uint32_t)want[i] * L16, 10));
+    }
+    /* push: the same seed, the same bar; bars 1 repeats every bar; another seed another bar */
+    nev = 0;
+    ax_set(8, 127, 0, 0, 0);
+    par[0][TP_AXSEED(AX_PUSH)] = 5;
+    ax_keys();
+    run(48 * L16 - L16 / 2);
+    n = count(E_ON, 0);
+    CHECK(n >= 12 && n <= 24);                       /* (a note lost to another, never a note more) */
+    for (i = 0, k = 0; i < n; i++)
+        if (AT(i) >= 16 * L16 && AT(i) < 32 * L16) {
+            int j, found = 0;
+            for (j = 0; j < n; j++)
+                found |= near(AT(j) + 16 * L16, AT(i), 12);
+            CHECK(found);                            /* (bar 2's every note is bar 1's) */
+            k++;
+        }
+    {
+        int bar1 = 0;
+        for (i = 0; i < n; i++)
+            bar1 += AT(i) < 16 * L16;
+        CHECK(k == bar1);
+    }
+    sixteenths[0] = 0;
+    for (i = 0, k = 0; i < n && k < 40; i++)
+        if (AT(i) < 16 * L16)
+            sixteenths[k++] = (int)((AT(i) + L16 / 2) / L16);
+    nev = 0;                                         /* seed 6: not the same bar */
+    par[0][TP_AXSEED(AX_PUSH)] = 6;
+    ax_keys();
+    run(16 * L16 - L16 / 2);
+    {
+        int same = count(E_ON, 0) == k;
+        for (i = 0; same && i < k; i++)
+            same = (int)((AT(i) + L16 / 2) / L16) == sixteenths[i];
+        CHECK(!same);
+    }
+    nev = 0;                                         /* and back to seed 5: the first bar again */
+    par[0][TP_AXSEED(AX_PUSH)] = 5;
+    ax_keys();
+    run(16 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == k);
+    for (i = 0; i < k; i++)
+        CHECK((int)((AT(i) + L16 / 2) / L16) == sixteenths[i]);
+    /* bars 2: the second bar is its own, the third the first again */
+    nev = 0;
+    for (k = 0; k < 4; k++)
+        par[0][TP_AXBARS(k)] = 2;
+    ax_keys();
+    run(48 * L16 - L16 / 2);
+    {
+        int a = 0, b = 0, c = 0, same13 = 1, same12 = 1;
+        for (i = 0; i < count(E_ON, 0); i++) {
+            const uint32_t t = AT(i);
+            a += t < 16 * L16;
+            b += t >= 16 * L16 && t < 32 * L16;
+            c += t >= 32 * L16;
+        }
+        same13 = a == c;
+        same12 = a == b;
+        for (i = 0; same13 && i < a; i++)
+            same13 = near(AT(i) + 32 * L16, AT(a + b + i), 40);
+        for (i = 0; same12 && i < a && a == b; i++)
+            same12 = near(AT(i) + 16 * L16, AT(a + i), 40);
+        CHECK(same13);
+        CHECK(!same12);
+    }
+    /* velocity: down from the key's by the amount, the same each repeat */
+    nev = 0;
+    ax_set(16, 0, 127, 0, 0);
+    par[0][TP_AXSEED(AX_VEL)] = 3;
+    ax_keys();
+    run(32 * L16 - L16 / 2);
+    {
+        int low = 0;
+        for (i = 0; i < 16; i++) {
+            CHECK(on_n(i)->b >= 1 && on_n(i)->b <= 100);
+            CHECK(on_n(i)->b == on_n(16 + i)->b);
+            low |= on_n(i)->b < 90;
+        }
+        CHECK(low);
+    }
+    /* gate: about the knob, the same each repeat */
+    nev = 0;
+    ax_set(16, 0, 0, 127, 0);
+    par[0][TP_P2] = 64;
+    par[0][TP_AXSEED(AX_GATE)] = 9;
+    ax_keys();
+    run(18 * L16);
+    {
+        int diff = 0;
+        for (i = 0; i < 16; i++) {
+            const ev_t *a = on_n(i), *b = off_of(a), *a2 = on_n(16 + i), *b2 = a2 ? off_of(a2) : 0;
+            CHECK(a && b);
+            CHECK(!a2 || !b2 || near(b->t - a->t, b2->t - a2->t, 4));
+            diff |= !near(b->t - a->t, L16 * 64 / 127, 200);
+        }
+        CHECK(diff);
+    }
+    /* order: in turn, or a random pitch; the same each repeat */
+    nev = 0;
+    ax_set(16, 0, 0, 0, 127);
+    par[0][TP_AXSEED(AX_ORDER)] = 2;
+    ax_keys();
+    run(32 * L16 - L16 / 2);
+    {
+        int off = 0;
+        for (i = 0; i < 16; i++) {
+            CHECK(on_n(i)->a == on_n(16 + i)->a);
+            off |= on_n(i)->a != (i % 3 == 0 ? 60 : i % 3 == 1 ? 64 : 67);
+        }
+        CHECK(off);
+    }
+    /* chord keys: the pool is the scale and a key starts it on its own note, up through the octave above that note: pool C E G,
+     * key E plays E G C */
+    nev = 0;
+    ax_set(16, 0, 0, 0, 0);
+    par[0][TP_P3] = 1;
+    lane_pool_set(P.lane, 0, 0, 1u << 0 | 1u << 4 | 1u << 7);
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 64, 1, 100);
+    run(4 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 64 && on_n(1)->a == 67 && on_n(2)->a == 72 && on_n(3)->a == 64);
+    /* a key outside the pool (D) plays nothing and is flagged for the toast; held with one in the pool it is ignored */
+    nev = 0;
+    S.player[0].ax_out = 0;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 62, 1, 100);
+    run(4 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 0 && S.player[0].ax_out == 1);
+    S.player[0].ax_out = 0;
+    seq_key(&S, 0, 60, 1, 100);
+    CHECK(S.player[0].ax_out == 0);
+    run(3 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 60 && on_n(1)->a == 64 && on_n(2)->a == 67);
+    /* pool A A#: key A is A A#, key A# is A# then the A above it */
+    {
+        const int aa[] = {9, 10};
+        pool_pick(2, aa);
+    }
+    nev = 0;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 57, 1, 100);
+    run(3 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 57 && on_n(1)->a == 58 && on_n(2)->a == 57);
+    nev = 0;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 58, 1, 100);
+    run(3 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 3 && on_n(0)->a == 58 && on_n(1)->a == 69 && on_n(2)->a == 58);
+    /* the pool plays in the order picked: A, A#, C# and D, key A: A A# C# D; key C# starts mid way: C# D A A# */
+    {
+        const int p4[] = {9, 10, 1, 2};
+        uint8_t o[12];
+        pool_pick(4, p4);
+        CHECK(lane_pool_order(P.lane, 0, 0, o) == 4 && o[0] == 9 && o[1] == 10 && o[2] == 1 && o[3] == 2);
+    }
+    nev = 0;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 57, 1, 100);
+    run(4 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 57 && on_n(1)->a == 58 && on_n(2)->a == 61 && on_n(3)->a == 62);
+    nev = 0;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 61, 1, 100);
+    run(4 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 61 && on_n(1)->a == 62 && on_n(2)->a == 69 && on_n(3)->a == 70);
+    {
+        /* A A# C# D E, hold C#: C# D E A A# */
+        const int p5[] = {9, 10, 1, 2, 4};
+        pool_pick(5, p5);
+        nev = 0;
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 61, 1, 100);
+        run(6 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == 6 && on_n(0)->a == 61 && on_n(1)->a == 62 && on_n(2)->a == 64 && on_n(3)->a == 69 &&
+              on_n(4)->a == 70 && on_n(5)->a == 61);
+        /* two keys in different octaves: each plays the pool from its note, the first pressed first (A3, then A4) */
+        nev = 0;
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 57, 1, 100);
+        seq_key(&S, 0, 69, 1, 100);
+        run(10 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == 10 && on_n(0)->a == 57 && on_n(4)->a == 64 && on_n(5)->a == 69 && on_n(6)->a == 70 &&
+              on_n(7)->a == 73 && on_n(8)->a == 74 && on_n(9)->a == 76);
+        /* A2 then C#3: the C#3 run's notes already in the list play once, at their first place */
+        nev = 0;
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 45, 1, 100);
+        seq_key(&S, 0, 49, 1, 100);
+        run(8 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == 8 && on_n(0)->a == 45 && on_n(1)->a == 46 && on_n(2)->a == 49 && on_n(3)->a == 50 &&
+              on_n(4)->a == 52 && on_n(5)->a == 57 && on_n(6)->a == 58 && on_n(7)->a == 45);
+    }
+    {
+        /* picked A C# G A# E D, hold G: G A# E D A C#, up and down but all within the octave above the G */
+        const int p6[] = {9, 1, 7, 10, 4, 2};
+        pool_pick(6, p6);
+        nev = 0;
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 55, 1, 100);
+        run(6 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == 6 && on_n(0)->a == 55 && on_n(1)->a == 58 && on_n(2)->a == 64 && on_n(3)->a == 62 &&
+              on_n(4)->a == 57 && on_n(5)->a == 61);
+    }
+    lane_pool_free(P.lane, 0);
+    {
+        const int p4[] = {9, 10, 1, 2};
+        pool_pick(4, p4);
+    }
+    /* a note taken out closes the order up, and put back it goes last; the root taken out: the next one picked is it */
+    {
+        uint8_t o[12];
+        lane_pool_set(P.lane, 0, 0, 1u << 10 | 1u << 1 | 1u << 2);
+        CHECK(lane_pool_root(P.lane, 0, 0) == 10);
+        lane_pool_set(P.lane, 0, 0, 1u << 10 | 1u << 1 | 1u << 2 | 1u << 9);
+        CHECK(lane_pool_order(P.lane, 0, 0, o) == 4 && o[0] == 10 && o[1] == 1 && o[2] == 2 && o[3] == 9);
+        /* picked high to low: D, C#, A: key D (62) plays D C# A (the C# a semitone under the root comes round above) */
+        lane_pool_free(P.lane, 0);
+        lane_pool_set(P.lane, 0, 0, 1u << 2);
+        lane_pool_set(P.lane, 0, 0, 1u << 2 | 1u << 1);
+        lane_pool_set(P.lane, 0, 0, 1u << 2 | 1u << 1 | 1u << 9);
+        nev = 0;
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 62, 1, 100);
+        run(4 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 62 && on_n(1)->a == 73 && on_n(2)->a == 69 && on_n(3)->a == 62);
+        /* two keys: the first pressed plays its whole pool first, even the higher one */
+        nev = 0;
+        lane_pool_free(P.lane, 0);
+        lane_pool_set(P.lane, 0, 0, 1u << 0);
+        lane_pool_set(P.lane, 0, 0, 1u << 0 | 1u << 7);
+        seq_key_all_off(&S, 0);
+        seq_key(&S, 0, 72, 1, 100);
+        seq_key(&S, 0, 60, 1, 100);
+        run(4 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == 4 && on_n(0)->a == 72 && on_n(1)->a == 79 && on_n(2)->a == 60 && on_n(3)->a == 67);
+        /* an old pool (no order stored, a root nibble): up from the root as before */
+        lane_pool_free(P.lane, 0);
+        lane_pool_set(P.lane, 0, 0, 1u << 0);
+        {
+            const int ln = lane_find(P.lane, 0, 0, LANE_POOL, 0);
+            P.lane[ln].val[0] = 0x91;                /* C E G */
+            P.lane[ln].val[1] = 0x50;                /* root E (1 + 4) */
+            for (int q = 2; q < 8; q++)
+                P.lane[ln].val[q] = LOCK_NONE;
+            CHECK(lane_pool_order(P.lane, 0, 0, o) == 3 && o[0] == 4 && o[1] == 7 && o[2] == 0);
+        }
+    }
+    /* the transport playing: the first note comes on the grid, at the first place of the bar from there */
+    reset();
+    T0 = 0;
+    ax_set(4, 0, 0, 0, 0);
+    start();
+    run(5 * L16 + L16 / 2);
+    seq_key(&S, 0, 60, 1, 100);
+    run(10 * L16);
+    CHECK(count(E_ON, 0) >= 2 && near(AT(0), 8 * L16, 8) && near(AT(1), 12 * L16, 8));
+    printf("ok %s\n", cur);
+}
+
 static void t_step_players(void)      /* the arp and the strum play the steps' notes too */
 {
     ev_t *a, *b, *c;
@@ -2744,6 +3080,7 @@ int main(void)
     t_song_block();
     t_song_end();
     t_arp();
+    t_arpx();
     t_maestro();
     t_player_switch();
     t_step_players();

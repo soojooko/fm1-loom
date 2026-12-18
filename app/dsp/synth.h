@@ -170,8 +170,14 @@ enum {
     TP_S2MIX, TP_S2X1, TP_S2X2, TP_S2X3, TP_S2X4,   /* slot 2's mix and extras (format 28: the one effects list). Last,
                                                      * so format 27's indices stay */
     TP_ME0,                                         /* the two mod envelopes (format 35): TP_ME(e, ME_*), below */
-    NTP = TP_ME0 + 14
+    TP_AX0 = TP_ME0 + 14,                           /* arp+ (PL_ARPX; format 43): TP_AX0 + 0..3 the seeds of its push,
+                                                     * velocity, gate and order; + 4..7 the bars each repeats after */
+    NTP = TP_AX0 + 8
 };
+#define NAX 8
+#define TP_AXSEED(k) (TP_AX0 + (k))                 /* k: AX_PUSH .. AX_ORDER */
+#define TP_AXBARS(k) (TP_AX0 + 4 + (k))
+enum { AX_PUSH, AX_VEL, AX_GATE, AX_ORDER };
 /* knit's extras (its SEL list, 2026-11-27: the Prophet's), in rayon's Ops page's bytes (an engine change resets them;
  * 0 on any other engine's, so old projects and presets are knit as before): osc 1 turned down (0 full .. 127 silent: a
  * synced patch's master quiet), the sweep (TP_KSWEEP) on osc 1's pulse width instead of osc 2's pitch (0 / 1) */
@@ -181,7 +187,7 @@ enum { TP_K1CUT = TP_RDEPTH, TP_KSWTO = TP_RFB };
  * +-100 % of its range; pitch +-12 semitones); LOOP: attack and decay again while the key is held */
 enum { ME_TGT, ME_A, ME_D, ME_S, ME_R, ME_AMT, ME_LOOP, ME_N };
 #define TP_ME(e, f) (TP_ME0 + (e) * ME_N + (f))
-_Static_assert(TP_ME(1, ME_N) == NTP, "two mod envelopes of ME_N");
+_Static_assert(TP_ME(1, ME_N) == TP_AX0, "two mod envelopes of ME_N");
 int menv_targets(void);                          /* ME_TARGET[]'s length (TGT's values 1..this) */
 int menv_target_ok(int engine, int i);           /* the engine has target i (0-based), a continuous one */
 int menv_target_par(int i);                      /* its TP_* (-2: pitch) */
@@ -274,7 +280,11 @@ enum { GD_CUT, GD_RES, GD_PITCH, GD_PAN, GD_VOL, GD_SEND1, GD_SEND2, GD_CHAR, NG
 #define SY_GLFO_TRK NTRK                         /* the slot holding its knobs (pattern.h AUX_GLFO) */
 enum { LD_SYNTH, LD_ENV, LD_FILTER, LD_AMP, LD_FREE = 4, NLD = 8 };   /* TP_LDEST: module (LD_AMP: "voice"), + LD_FREE = free-running */
 #define LS_SYNC_N 8                                /* TP_LSPEED values below this are synced divisions */
-enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, NPL };
+enum { PL_OFF, PL_ARP, PL_STRUM, PL_HOLD, PL_RAND, PL_ARPX, NPL };
+/* arp+ (PL_ARPX; seq.c arpx_fire): P1 notes a bar (1..16, spread evenly over the bar's sixteen steps), P2 gate, P3 KEYS
+ * (notes, or chord: the bar's pool moved to the key), P4 hold; its page 2 is TP_AP1..AP4 = push, velocity, gate, order
+ * (each an amount 0..127, 0 regular); TP_AX0 + 0..3 their seeds, + 4..7 the bars each repeats after (0: never). Every
+ * draw is a function of the seed and the place in the repeat, so the same seed gives the same pattern */
 #define NARPSPD 12
 #define ARP_1_16 7                                 /* the arp's speed 1/16 (its default) */
 #define ARP_GATE_LO 1                              /* the arp's shortest gate: 1/127 of its period, ~1 % (TP_AP1 / 127;

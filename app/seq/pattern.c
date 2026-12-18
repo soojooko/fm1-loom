@@ -568,20 +568,78 @@ uint16_t lane_pool_get(const lane_t *L, int trk, int pat)
     return k < 0 ? 0u : (uint16_t)(L[k].val[0] | (uint16_t)(L[k].val[1] & 0x0Fu) << 8);
 }
 
+/* the order the pool was picked in, for arp+: val[2..7] hold the pitch classes as twelve nibbles, first picked first. An
+ * order that is not the pool's (an old pool's, or none): up from val[1]'s top nibble (1 + the root of 0.71, 0 none: the
+ * lowest from C), wrapping. Returns how many (the pool's size) */
+static int pool_order(const lane_t *l, unsigned m, uint8_t *out)
+{
+    unsigned seen = 0;
+    int i, n = __builtin_popcount(m), ok = 1, r;
+    for (i = 0; i < n && ok; i++) {
+        const unsigned pc = (unsigned)(l->val[2 + i / 2] >> (i & 1) * 4) & 0x0Fu;
+        ok = pc < 12 && !(seen >> pc & 1u);
+        seen |= 1u << pc;
+        out[i] = (uint8_t)pc;
+    }
+    if (ok && seen == m)
+        return n;
+    r = (l->val[1] >> 4) - 1;
+    if (r < 0 || r > 11 || !(m >> r & 1u))
+        r = m ? __builtin_ctz(m) : 0;
+    for (i = 0, n = 0; i < 12; i++)
+        if (m >> ((r + i) % 12) & 1u)
+            out[n++] = (uint8_t)((r + i) % 12);
+    return n;
+}
 int lane_pool_set(lane_t *L, int trk, int pat, uint16_t mask)
 {
-    int k = lane_find(L, trk, pat, LANE_POOL, 0);
+    int k = lane_find(L, trk, pat, LANE_POOL, 0), i, n = 0, no;
+    uint8_t old[12], now[12];
+    unsigned was;
     mask &= 0x0FFFu;
     if (!mask) {                      /* an empty pool: no lane at all */
         if (k >= 0)
             lane_clear(L, k);
         return 0;
     }
-    if (k < 0 && (k = lane_alloc(L, trk, pat, LANE_POOL, 0)) < 0)
-        return -1;
+    if (k < 0) {
+        if ((k = lane_alloc(L, trk, pat, LANE_POOL, 0)) < 0)
+            return -1;
+        for (i = 0; i < 8; i++)               /* (nothing picked yet) */
+            L[k].val[i] = 0;
+    }
+    was = (unsigned)(L[k].val[0] | (L[k].val[1] & 0x0Fu) << 8);
+    no = pool_order(&L[k], was, old);
+    for (i = 0; i < no; i++)                  /* the notes still in, in their order; then the new ones, low to high */
+        if (mask >> old[i] & 1u)
+            now[n++] = old[i];
+    for (i = 0; i < 12; i++)
+        if ((mask & ~was) >> i & 1u)
+            now[n++] = (uint8_t)i;
+    for (i = 2; i < 8; i++)
+        L[k].val[i] = 0;
+    for (i = 0; i < n; i++)
+        L[k].val[2 + i / 2] |= (uint8_t)(now[i] << (i & 1) * 4);
     L[k].val[0] = (uint8_t)mask;
-    L[k].val[1] = (uint8_t)(mask >> 8);
+    L[k].val[1] = (uint8_t)((L[k].val[1] & 0xF0u) | (mask >> 8));
     return 0;
+}
+
+/* the pool's notes in the order picked, as pitch classes; how many (0: no pool) */
+int lane_pool_order(const lane_t *L, int trk, int pat, uint8_t *out)
+{
+    int k = lane_find(L, trk, pat, LANE_POOL, 0);
+    unsigned m;
+    if (k < 0)
+        return 0;
+    m = (unsigned)(L[k].val[0] | (L[k].val[1] & 0x0Fu) << 8);
+    return m ? pool_order(&L[k], m, out) : 0;
+}
+/* the pool's root, for arp+: the note picked first (a root taken out: the next one picked). -1: no pool */
+int lane_pool_root(const lane_t *L, int trk, int pat)
+{
+    uint8_t o[12];
+    return lane_pool_order(L, trk, pat, o) ? o[0] : -1;
 }
 
 /* a track leaves the random player: its pools (one lane per pattern) go, so no lane stays taken that nothing shows */

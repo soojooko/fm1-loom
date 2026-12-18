@@ -656,12 +656,12 @@ static void fire_notes(seq_t *s, int t, const step_t *st, int p, uint32_t L, con
         note = step_note(s, t, note);
         tag = TAG_STEP | (uint32_t)(p * 16 + i);
         pl = s->par[t][TP_PLAYER];
-        if (pl != PL_ARP && pl != PL_STRUM)   /* (the arp and the strum play the step's notes: below) */
+        if (pl != PL_ARP && pl != PL_ARPX && pl != PL_STRUM)   /* (the arps and the strum play the step's notes: below) */
             emit_note(s, t, note, vel, 0, tag, len_q8, o);
         tr->last_note[n++] = (uint8_t)note;
     }
     pl = s->par[t][TP_PLAYER];
-    if (n && pl == PL_ARP)
+    if (n && (pl == PL_ARP || pl == PL_ARPX))
         step_arp(s, t, tr->last_note, n, vel, len_q8);
     else if (n && pl == PL_STRUM)
         step_strum(s, t, tr->last_note, n, vel, len_q8, TAG_STEP | (uint32_t)(p * 16), o);
@@ -1716,6 +1716,8 @@ static void held_remove(player_t *pl, int note)
 static uint32_t arp_period(const seq_t *s, int t)
 {
     int sp = s->par[t][TP_P1];
+    if (s->par[t][TP_PLAYER] == PL_ARPX)   /* (arp+ keeps to the sixteenths: its notes a bar are places among them) */
+        return six_q8(s);
     if (sp > NARPSPD - 1)
         sp = NARPSPD - 1;
     return six_q8(s) / ARP_DEN[sp] * ARP_NUM[sp];
@@ -1779,10 +1781,172 @@ static int arp_style_pos(int style, uint32_t j, int cyc)
     }
 }
 
+/* ------------------------------------------------------------------ arp+ --- */
+/* Notes a bar (TP_P1) are spread evenly over the bar's sixteen steps, then each may be pushed a step or two (TP_AP1; a
+ * pushed note takes the place it lands on). Each draw is st_hash of the parameter's seed and the note's place in its
+ * repeat (its bars: TP_AXBARS, 0 = never repeats), so the same seed and bars always give the same bar */
+static int ax_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static uint32_t ax_rand(const uint8_t *par, int which, uint32_t idx, uint32_t salt)
+{
+    const uint32_t seed = st_hash(0xA11CE000u + (uint32_t)par[TP_AXSEED(which)] * 0x9E3779B9u +
+                                  (uint32_t)which * 0x85EBCA6Bu);
+    return st_hash(seed ^ st_hash(idx * 0x9E3779B9u + salt * 0x85EBCA6Bu));
+}
+/* the bar parameter `which` is in at sixteenth pos, counted from its repeat's start */
+static uint32_t ax_bar(const uint8_t *par, int which, uint32_t pos)
+{
+    const uint32_t n = par[TP_AXBARS(which)], b = pos >> 4;
+    return n ? b % n : b;
+}
+static int ax_notes(const uint8_t *par) { return par[TP_P1] < 1 ? 1 : par[TP_P1] > 16 ? 16 : par[TP_P1]; }
+/* the bar's sixteen places: the note (0..n-1) sounding at each, -1 none */
+static void ax_slots(const uint8_t *par, uint32_t bar, int8_t *occ)
+{
+    const int n = ax_notes(par), f = par[TP_AP1];
+    const uint32_t bb = ax_bar(par, AX_PUSH, bar << 4);
+    int8_t to[16];
+    int i;
+    for (i = 0; i < 16; i++)
+        occ[i] = -1;
+    for (i = 0; i < n; i++) {
+        const int base = i * 16 / n;
+        int d = 0;
+        if (f) {
+            const uint32_t r = ax_rand(par, AX_PUSH, bb * 16u + (uint32_t)i, 1);
+            if ((int)(r % 127u) < f) {             /* it moves: a step, or (more often as the amount rises) two */
+                const int mag = 1 + ((int)((r >> 8) % 127u) < f / 2 ? 1 : 0);
+                d = (r >> 16 & 1u) ? mag : -mag;
+            }
+        }
+        to[i] = (int8_t)ax_clamp(base + d, 0, 15);
+        if (d == 0 || to[i] == base)
+            occ[base] = (int8_t)i;                 /* (the ones in place first) */
+        else
+            to[i] = (int8_t)(to[i] | 0x40);        /* (marked: moved) */
+    }
+    for (i = 0; i < n; i++)
+        if (to[i] & 0x40)
+            occ[to[i] & 15] = (int8_t)i;           /* (the moved ones take their places over them) */
+}
+/* the first sounding place at or after `from`: its sixteenth and note, 0 none (there is one within two bars) */
+static int ax_find(const uint8_t *par, uint32_t from, uint32_t *at, int *note)
+{
+    int8_t occ[16];
+    uint32_t bar = 0xFFFFFFFFu, q;
+    for (q = from; q < from + 33u; q++) {
+        if ((q >> 4) != bar) {
+            bar = q >> 4;
+            ax_slots(par, bar, occ);
+        }
+        if (occ[q & 15] >= 0) {
+            *at = q;
+            *note = occ[q & 15];
+            return 1;
+        }
+    }
+    return 0;
+}
+/* arp+ in chord mode: the pattern's pool in the order picked (pitch classes), how many; 0 when KEYS is on notes or no pool is picked
+ * (a key then plays itself). With a pool, the pool is the scale: a note outside it plays nothing */
+static int ax_pool(seq_t *s, int t, uint8_t *ord)
+{
+    return s->par[t][TP_P3] ? lane_pool_order(s->P->lane, t, s->ppat[t] < NPATT ? s->ppat[t] : 0, ord) : 0;
+}
+/* the pitches the arp+ plays now, in the order they were given: the keys as pressed, then the step's notes as added. With a pool
+ * (chord mode) each of them that is in it plays the whole pool from its own note, in the pool's order and the octave above the
+ * note, wrapping round the pool; the ones not in it play nothing. Each pitch once (its first place) */
+static int ax_list(seq_t *s, int t, uint8_t *list)
+{
+    player_t *pl = &s->player[t];
+    uint8_t ord[12];
+    const int np = ax_pool(s, t, ord);
+    int n = 0, i, j, k, at;
+    for (i = 0; i < pl->nheld + pl->nsq; i++) {
+        const int key = i < pl->nheld ? pl->held[i] : pl->sq[i - pl->nheld];
+        at = 0;
+        if (np) {
+            while (at < np && ord[at] != key % 12)
+                at++;
+            if (at == np)             /* not in the pool */
+                continue;
+        }
+        for (k = 0; k < (np ? np : 1); k++) {
+            const int v = np ? clamp_note(key + (ord[(at + k) % np] - key % 12 + 12) % 12) : key;
+            for (j = 0; j < n && list[j] != v; j++)
+                ;
+            if (j == n && n < 32)
+                list[n++] = (uint8_t)v;
+        }
+    }
+    return n;
+}
+static void arpx_fire(seq_t *s, int t, const seq_sink_t *o)
+{
+    player_t *pl = &s->player[t];
+    const uint8_t *par = s->par[t];
+    const uint32_t six = six_q8(s), carry = pl->arp_to_next < SEQ_DUE ? pl->arp_to_next : 0;
+    uint8_t list[32];
+    uint32_t pos, at, at2, k, r, gate;
+    int n, ni, ni2, idx, note, vel, g, f;
+    if (s->playing)                   /* the transport's nearest sixteenth (step_tick is the next one to be counted) */
+        pos = s->step_tick - (s->six_to_next * 2u >= six && s->step_tick ? 1u : 0u);
+    else
+        pos = pl->arp_i ? pl->ax_pos : 0u;
+    n = ax_list(s, t, list);
+    if (!n || !ax_find(par, pos, &at, &ni)) {
+        pl->arp_to_next = NEVER;
+        pl->arp_i = 0;
+        return;
+    }
+    pl->arp_i = 1;
+    if (at != pos) {                  /* not a note's place: on to the first that is */
+        pl->ax_pos = at;
+        pl->arp_to_next = live_less(s, carry + (at - pos) * six);
+        return;
+    }
+    arp_off(s, t, o);
+    arp_pan(s, t, 0, o);
+    /* which pitch: in turn through the list (a note's place in its order repeat), or a random one by the amount */
+    k = ax_bar(par, AX_ORDER, pos) * (uint32_t)ax_notes(par) + (uint32_t)ni;
+    idx = (int)(k % (uint32_t)n);
+    if (par[TP_AP4] && (int)(ax_rand(par, AX_ORDER, k, 2) % 127u) < par[TP_AP4])
+        idx = (int)(ax_rand(par, AX_ORDER, k, 3) % (uint32_t)n);
+    note = clamp_note(list[idx]);
+    /* velocity (down from the key's by the amount) and gate (up or down about the knob) */
+    k = ax_bar(par, AX_VEL, pos) * 16u + (pos & 15u);
+    vel = pl->arp_vel ? pl->arp_vel : 100;
+    f = par[TP_AP2];
+    if (f) {
+        r = ax_rand(par, AX_VEL, k, 4) % 1024u;
+        vel = ax_clamp(vel - (int)((uint32_t)vel * (uint32_t)f * r / (127u * 1024u)), 1, 127);
+    }
+    k = ax_bar(par, AX_GATE, pos) * 16u + (pos & 15u);
+    g = par[TP_P2];
+    f = par[TP_AP3];
+    if (f) {
+        r = ax_rand(par, AX_GATE, k, 5) % 1024u;
+        g = ax_clamp(g + (int)((int32_t)g * (int32_t)f * ((int32_t)r * 2 - 1023) / (127 * 1023)), ARP_GATE_LO, 127);
+    }
+    player_note_on(s, t, note, vel, 0, TAG_ARP | (uint32_t)note, o);
+    pl->arp_note = (uint8_t)note;
+    gate = six * 16u / (uint32_t)ax_notes(par) / 127u * (uint32_t)g;     /* of the spacing the bar's notes keep */
+    pl->arp_to_off = live_less(s, carry + gate);
+    if (!ax_find(par, pos + 1u, &at2, &ni2)) {
+        pl->arp_to_next = NEVER;
+        pl->arp_i = 0;
+        return;
+    }
+    pl->ax_pos = at2;
+    pl->arp_to_next = live_less(s, carry + (at2 - pos) * six);
+}
 static int chord_at(const seq_t *s, const uint8_t *ch, int n, int key, uint8_t *out);
 static void arp_fire(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
+    if (s->par[t][TP_PLAYER] == PL_ARPX) {
+        arpx_fire(s, t, o);
+        return;
+    }
     uint32_t P = arp_period(s, t), carry = pl->arp_to_next < SEQ_DUE ? pl->arp_to_next : 0, gate;
     uint8_t list[32], ch[SN * 2];
     int n = 0, i, j, oct = s->par[t][TP_P3], range, pat = s->par[t][TP_P2], idx, note, total, cyc, style,
@@ -2069,7 +2233,7 @@ static void players_follow_par(seq_t *s, const seq_sink_t *o)
             pl->latch_seen = (uint8_t)la;
             if (la || pl->nphys)
                 continue;
-            if (ty == PL_ARP && pl->latched) {
+            if ((ty == PL_ARP || ty == PL_ARPX) && pl->latched) {
                 pl->latched = 0;
                 pl->nheld = 0;
                 if (!pl->nsq)
@@ -2345,12 +2509,21 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, const seq_sink_t 
         shifted = s->heard[note & 31];
     switch (player) {
     case PL_ARP:
+    case PL_ARPX:
         if (on) {
             if (!had_phys && pl->latched) {   /* a new phrase replaces the latched one */
                 pl->nheld = 0;
                 pl->latched = 0;
             }
             held_add(pl, note);
+            if (player == PL_ARPX) {          /* a key outside the pool plays nothing: flag it for the screen's toast */
+                uint8_t ord[12];
+                int np = ax_pool(s, t, ord), q = 0;
+                while (q < np && ord[q] != note % 12)
+                    q++;
+                if (np && q == np)
+                    pl->ax_out = 1;
+            }
             pl->arp_vel = (uint8_t)vel;
             if (pl->arp_to_next == NEVER) {
                 pl->arp_i = 0;

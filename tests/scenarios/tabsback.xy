@@ -1,0 +1,17 @@
+# GLO's tabs (FX, Master) are still there when GLO is returned to from another page (2026-12-17). They stayed
+# undrawn: the redraw signature of the tabs was flipped by the band change going out and flipped back coming in
+wait 300
+projnew
+wait 100
+tap GLO
+tap GLO
+expect page FX_I
+wait 500
+expect tabson 1
+tap EDIT
+wait 500
+expect tabson 0
+tap GLO
+expect page FX_I
+wait 500
+expect tabson 1

@@ -104,7 +104,9 @@ typedef struct {                      /* a player (per track; the arp's clock ru
     uint8_t held[16], nheld;          /* the keys down, in order */
     uint8_t latched;                  /* hold: notes stay */
     uint8_t arp_oct, arp_dir;
-    uint32_t arp_i;                   /* the arp's position in its cycle */
+    uint32_t arp_i;                   /* the arp's position in its cycle (arp+: 0 = starting, else running) */
+    uint32_t ax_pos;                  /* arp+ with the transport stopped: its sixteenth since it began (playing: the transport's) */
+    uint8_t ax_out;                   /* arp+: a key outside the pool was pressed (the screen shows a toast and clears this) */
     uint8_t arp_note;                 /* sounding arp note, 0 none */
     uint8_t arp_vel;                  /* the last key's velocity: the arp's */
     uint8_t arp_side;                 /* stereo: the side of the next note */

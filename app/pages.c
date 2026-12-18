@@ -808,6 +808,9 @@ static const char *page_name_of(int p, int trk)
         return "Sends";
     if (trk < NTRK && !is_drum(trk) && !is_aux(trk) && p == P_PLAYERS3 && proj.trk[trk].par[TP_PLAYER] % NPL == PL_RAND)
         return "Players 3";                          /* (the arp's page 3 is Hold) */
+    if (trk < NTRK && !is_drum(trk) && !is_aux(trk) && (p == P_PLAYERS || p == P_PLAYERS2 || p == P_PLAYERS3) &&
+        proj.trk[trk].par[TP_PLAYER] % NPL == PL_ARPX)
+        return p == P_PLAYERS ? "Arp+" : p == P_PLAYERS2 ? "Random" : "Repeat";
     if (trk < NTRK && p == P_SUB && proj.trk[trk].par[TP_ENGINE] == EG_SAMPLE)
         return "Loop";
     if (slices_on(trk) && p == P_SUB)
@@ -1114,7 +1117,7 @@ static int group_n(int g)
                                           * tulle and tartan as rayon: tartan had 4, its Play 2 out of reach) */
     if (b == B_ARP)                                  /* (grp_page: Players, Players 2, Hold the arp's) */
         return is_aux(trk) || is_drum(trk) || pl_type(trk) == PL_OFF ? 1
-             : pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? 3 : 2;
+             : pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND || pl_type(trk) == PL_ARPX ? 3 : 2;
     if (b == B_ENV)
         return is_drum(trk) ? 4 : is_midi(trk) ? 1 : is_acid(trk) ? 4 : 5;   /* a kit: the key's envelope, filter; the
                                                            * kit's envelope, filter (a MIDI track: none, page_button
@@ -1191,7 +1194,8 @@ static int grp_page(int g, int i)
         int trk = sel_trk();
         if (is_aux(trk) || is_drum(trk) || pl_type(trk) == PL_OFF)
             return P_PLAYERS;                        /* (a kit, or no player: its page shows it off) */
-        return pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? ARPP[(i % 3 + 3) % 3] : ARPP[(i % 2 + 2) % 2];
+        return pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND || pl_type(trk) == PL_ARPX ? ARPP[(i % 3 + 3) % 3]
+                                                                                           : ARPP[(i % 2 + 2) % 2];
     }
     return PAGE_BTN[g].first + i;
 }
@@ -1204,6 +1208,17 @@ static int grp_index(int p)
         if (grp_page(g, i) == p)
             return i;
     return -1;
+}
+#define HOLD_MS 400u                                 /* a button held this long is a hold, not a click (see seq_alt) */
+/* ARP held (HOLD_MS, or a knob turned under it) on arp+'s pages: the second knobs, as GLO held has: Random's seeds; page 1's
+ * KEYS become HOLD (2026-12-17) */
+static int arp_alt(void)
+{
+    if (!(ui.btn >> B_ARP & 1u) || (ui.btn & (1u << B_SEQ | 1u << B_SEL | 1u << B_HOME)) || lst.open || ui.ask)
+        return 0;
+    if (ui.page < P_PLAYERS || ui.page > P_PLAYERS3 || sel_trk() >= NTRK || pl_type(sel_trk()) != PL_ARPX)
+        return 0;
+    return (ui.btn_used >> B_ARP & 1u) || plat_ms() - ui.btn_t[B_ARP] >= HOLD_MS;
 }
 /* the TP_* a page's knob k edits, -1 none */
 static int tp_page_param(int p, int k, int trk)
@@ -1292,6 +1307,16 @@ static int tp_page_param(int p, int k, int trk)
     }
     if (is_drum(trk) && (p == P_PLAYERS || p == P_PLAYERS2 || p == P_PLAYERS3))
         return -1;                                   /* a kit: no player (its page shows it off) */
+    if (pl_type(trk) == PL_ARPX) {                  /* arp+: Arp+ (the player, notes, gate, keys), Random (the amounts), Repeat
+                                                      * (the bars); ARP held: the seeds on Random, HOLD on Arp+ */
+        const int alt = arp_alt();
+        if (p == P_PLAYERS)
+            return alt ? (k == 0 ? TP_PLAYER : k == 3 ? TP_P4 : -1) : TP_PLAYER + k;
+        if (p == P_PLAYERS2)
+            return alt ? TP_AXSEED(k) : TP_AP1 + k;
+        if (p == P_PLAYERS3)
+            return TP_AXBARS(k);
+    }
     if (pl_type(trk) == PL_RAND) {                  /* random: P1..P3, AP1..AP4, octave */
         if (p == P_PLAYERS)
             return TP_PLAYER + k;
@@ -2646,8 +2671,7 @@ static void sl_knobs(knob_t *k)
  * QUANT, GATE and SHAPE are rows of the editor's SEL list, QUANT on REC held too). They go after a moment, so a tap
  * does not flash it, or at once when the hold is used */
 /* a button held this long is a hold, not a click: one time for every button (2026-12-12; before: 900, REC 400, SEQ's
- * knobs 300). Its release then does nothing, REC is not a tap, SEQ's held knobs show */
-#define HOLD_MS 400u
+ * knobs 300). Its release then does nothing, REC is not a tap, SEQ's held knobs show (defined above, arp_alt) */
 static int seq_alt(void)
 {
     return (ui.btn >> B_SEQ & 1u) && !lst.open && !ui.ask && !ui.held && !ui.lockpg &&
@@ -7066,7 +7090,8 @@ static void draw_players(void)
 {
     int trk = sel_trk(), pl = pl_type(trk);
     const player_t *pr = &seq.player[trk < NTRK ? trk : 0];
-    const uint16_t pool = pl == PL_RAND ? lane_pool_get(pats.lane, trk, cur_pat(trk)) : 0;
+    const int pool_on = pl == PL_RAND || (pl == PL_ARPX && trk < NTRK && proj.trk[trk].par[TP_P3]);   /* (arp+: its pool, in chord mode) */
+    const uint16_t pool = pool_on ? lane_pool_get(pats.lane, trk, cur_pat(trk)) : 0;
     uint32_t h = hash_u(hash_u(2166136261u, 0x9Cu), (uint32_t)trk | (uint32_t)pl << 4 | (uint32_t)pr->nheld << 8 |
                                           (uint32_t)pr->nchord << 12 | (uint32_t)pr->arp_note << 16 | (uint32_t)pr->chord[0] << 24);
     char t[64], *e;
@@ -7077,7 +7102,12 @@ static void draw_players(void)
     for (int i = 0; i < 4; i++)
         h = hash_u(h, pr->phys[i]);
     h = hash_u(h, (uint32_t)ui.oct + 8u);
+    uint8_t ord[12];
+    const int nord = pool_on && pl == PL_ARPX ? lane_pool_order(pats.lane, trk, cur_pat(trk), ord) : 0;   /* (arp+: the order picked) */
     h = hash_u(h, pool | (uint32_t)cur_pat(trk) << 16);
+    for (int i = 0; i < nord; i++)
+        h = hash_u(h, ord[i] + 1u);
+    h = hash_u(h, (uint32_t)ui.page | (uint32_t)arp_alt() << 8 | (uint32_t)pool_on << 9);   /* (arp+'s text follows its page) */
     if (!begin_main(h))
         return;
     if (is_drum(trk)) {
@@ -7089,14 +7119,24 @@ static void draw_players(void)
         const char *what = pl == PL_OFF ? "keys play normally"
                          : pl == PL_ARP ? arp_chords(trk) ? "each key adds its chord" : "held notes play in turn"
                          : pl == PL_STRUM ? "one key strums, more set the chord"
+                         : pl == PL_ARPX ? ui.page == P_PLAYERS2 ? arp_alt() ? "same seed, same bar"
+                                                                                  : "how far each one wanders"
+                                         : ui.page == P_PLAYERS3 ? "bars until each repeats"
+                                         : pool_on ? "a key starts the pool on its note" : "held notes, with a loose beat"
                          : pl == PL_RAND ? "SEL + a key: add or remove" : "each note holds until the next";
         pg_head(tp_info_par(TP_PLAYER, proj.trk[trk].par)->names[pl], what, "");
     }
     e = s_cat(t, pl == PL_STRUM ? "chord: " : "held: ");
-    if (pl == PL_RAND) {                                 /* the pattern's pool */
-        e = s_cat(num_s((uint32_t)cur_pat(trk) + 1u, s_cat(t, "pool P")), ": ");
-        if (!pool || pool == 0xFFFu)                 /* (none picked, or all twelve: the same, and the twelve would not fit) */
+    if (pool_on) {                                       /* the pattern's pool */
+        e = s_cat(num_s((uint32_t)cur_pat(trk) + 1u, s_cat(t, nord > 10 ? "P" : "pool P")), ": ");   /* (twelve names need the room) */
+        if (pl == PL_ARPX && !pool)                  /* (arp+: none picked, a key plays itself) */
+            e = s_cat(e, "SEL + keys to pick");
+        else if (!pool || (pool == 0xFFFu && pl != PL_ARPX))   /* (random: none picked, or all twelve, the same; the
+                                                      * twelve would not fit) */
             e = s_cat(e, "all notes");
+        else if (pl == PL_ARPX)                      /* (arp+: in the order picked, the first being its root) */
+            for (int j = 0; j < nord; j++)
+                e = s_cat(s_cat(e, NOTE_NAME[ord[j]]), " ");
         else
             for (int i = 0; i < 12; i++)
                 if (pool >> i & 1u)
@@ -7121,12 +7161,21 @@ static void draw_players(void)
     {   /* the keys as they are under the hands (F3 .. G5 at this octave): down (held, or latched by hold) in the track's
          * ink, the notes the player sounds now bright, the strum's chord marked under its keys (large type: shorter) */
         int base = KEY_BASE + ui.oct * 12, wi = 0;
-        int32_t wx[27], y0 = PG_Y + 4, wh = PG_H - 14, bh = wh * 3 / 5, ww = 13;
+        int32_t wx[24], wwid[24], y0 = PG_Y + 4, wh = PG_H - 14, bh = wh * 3 / 5, bw = 11;
         uint16_t ink = trk_ink(trk);
-        for (int k = 0; k < 27; k++)                 /* the white keys first, then the black on top */
-            wx[k] = BLACK_KEY(base + k) ? 6 + wi * ww + 2 - 4 : 6 + (wi++) * ww + 2;
+#define KEY_X(i) ((i) * 241 / 14)                    /* 14 white keys across the whole 240 px, a 1 px gap between */
+        for (int k = 0; k < 24; k++) {               /* the white keys first, then the black on top */
+            if (BLACK_KEY(base + k)) {               /* a black key sits over the gap before the next white one */
+                wx[k] = KEY_X(wi) - bw / 2;
+                wwid[k] = bw;
+            } else {
+                wx[k] = KEY_X(wi);
+                wwid[k] = KEY_X(wi + 1) - KEY_X(wi) - 1;
+                wi++;
+            }
+        }
         for (int pass = 0; pass < 2; pass++)
-            for (int k = 0; k < 27; k++) {
+            for (int k = 0; k < 24; k++) {
                 int n = base + k, blk = BLACK_KEY(n), down = 0, snd = 0, ch = 0;
                 if (blk != pass)
                     continue;
@@ -7138,20 +7187,16 @@ static void draw_players(void)
                 snd |= pr->arp_note == n;
                 for (int i = 0; i < pr->nchord && i < SN * 2; i++)
                     ch |= pr->chord[i] == n;
-                uint16_t c = snd ? K_TEXT : down ? ink : blk ? K_BG : K_PANEL2;
-                if (blk) {
-                    cv_round(wx[k], y0, 9, bh, 2, c);
-                    if (!snd && !down)
-                        cv_frame(wx[k], y0, 9, bh, 2, K_LINE, c);
-                } else
-                    cv_round(wx[k], y0, ww - 1, wh, 2, c);
+                uint16_t c = snd ? K_TEXT : down ? ink : blk ? K_PANEL : K_PANEL2;   /* flat colours: no outline */
+                cv_rect(wx[k], y0, wwid[k], blk ? bh : wh, c);
                 if (pool >> (n % 12) & 1u)           /* random: a dot on each note of the pool */
-                    cv_round(wx[k] + (blk ? 1 : 2), (blk ? y0 + bh : y0 + wh) - 10, 7, 7, 3, snd || down ? K_BG : ink);
+                    cv_round(wx[k] + (wwid[k] - 7) / 2, (blk ? y0 + bh : y0 + wh) - 10, 7, 7, 3, snd || down ? K_BG : ink);
                 if (ch && pl == PL_STRUM)            /* the chord a key strums: a dot under each of its notes */
-                    cv_round(wx[k] + (blk ? 2 : 3), blk ? y0 + bh + 3 : y0 + wh + 3, 5, 4, 2, ink);
+                    cv_round(wx[k] + (wwid[k] - 5) / 2, blk ? y0 + bh + 3 : y0 + wh + 3, 5, 4, 2, ink);
             }
+#undef KEY_X
         for (int i = 0; i < pr->nheld && i < 16; i++)    /* a held note off these keys (another octave): an arrow */
-            if (pr->held[i] < base || pr->held[i] >= base + 27)
+            if (pr->held[i] < base || pr->held[i] >= base + 24)
                 cv_text(pr->held[i] < base ? 0 : 232, y0 + wh / 2 - 8, &FONT_S, pr->held[i] < base ? "<" : ">", ink);
     }
     main_blit();
@@ -7861,7 +7906,12 @@ static void draw_tabs(void)
 {
     const int n = glo_tab_n(ui.page), a = glo_tab_at(ui.page);
     const uint32_t h = 0x7AB00000u | (uint32_t)ui.page;
-    if (!n || LARGE || h == ui.sig[6])
+    if (!n || LARGE) {                               /* (a page with no tabs forgets them: ink_follow's XOR on a band change
+                                                      * is undone by the way back, and the tabs would then look drawn) */
+        ui.sig[6] = 0;
+        return;
+    }
+    if (h == ui.sig[6])
         return;
     ui.sig[6] = h;
     cv_begin(240, TABS_H, K_BG);

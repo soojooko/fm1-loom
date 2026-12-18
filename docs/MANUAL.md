@@ -975,7 +975,7 @@ Master FX puts one effect on the whole mix, after the master EQ and before the c
 
 ## Players
 
-Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or random. The player plays what you hold on the keys, and the pattern's notes. Press **ARP** again for the player's other pages.
+Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold, random or arp+. The player plays what you hold on the keys, and the pattern's notes. Press **ARP** again for the player's other pages.
 
 <img src="img/screen-players.png" width="240" alt="Players: the arp at 1/16, up, one octave, with C4 E4 G4 held" title="The arp">
 
@@ -989,16 +989,21 @@ Press **ARP** and turn **KNOB 1** to choose the player: off, arp, strum, hold or
   - **length** is the length of a cycle, 1 to 64 steps.
   - **vel %** and **gate %** are the chances a step's velocity or length changes.
   - **oct down** and **oct up** set how many octaves below and above a note may stray.
+- **arp+** plays the held notes like the arp, but you choose how many notes fall in each bar, and how loosely. Every random choice comes from a **seed** you can set, so a pattern you like comes back when you turn back to the same number. It plays in time with the transport. Three pages:
+  - **Arp+** has PLAYER, **NOTES** (1 to 16 notes a bar, spread as evenly as the bar's sixteen steps allow: 16 plays every step, 4 plays 1, 5, 9 and 13, 9 gives 1, 2, 4, 6, 8, 9, 11, 13, 15), **GATE** (the length of each note, as a share of the space the bar gives it) and **KEYS**. With KEYS on **notes**, the held keys play in turn, **in the order you pressed them**: press G, then C, then E and it plays G, C, E. The notes of a step play in the order they were added to it, after any held keys. With KEYS on **chord**, the [note pool](#the-note-pool) is the scale: a key that is in the pool plays the whole pool **starting from that note**, in the order the pool was picked, wrapping round, all in the octave above the key you pressed. Pick A, A#, C#, D and E, in that order: A plays A, A#, C#, D, E, and C# plays C#, D, E, A, A#. Pick A, C#, G, A#, E and D: G plays G, A#, E, D, A, C#. The pool is not moved to the key, so a note that is **not in the pool plays nothing**: the screen says NOTE NOT IN POOL and the note is ignored. With several keys held, each one that is in the pool plays its own run, the first pressed first: A3 then A4 plays the pool up from A3, then up from A4. A pitch that two runs share plays once, at its first place. The notes of a step that are not in the pool are silent, with no message. With no pool picked, the key plays itself. Hold **ARP** and **KNOB 4** becomes **HOLD**.
+  - **Random** has **PUSH**, **VEL**, **GATE** and **ORDER**. Each is an amount, from 0 (regular) up. PUSH moves notes off their place by a step or two: a low amount moves a few, one step; more moves more, and further. A note pushed onto another one's step takes its place, so the bar has fewer notes and an uneven feel, even at 16 notes a bar. A note pushed past the start or end of the bar stays in it. VEL lowers some velocities from the key's. GATE lengthens and shortens some notes. ORDER plays that share of the notes from a random place in the list, not the next one. **Hold ARP** and the four knobs become the four **seeds** (PUSH SD, VEL SD, GATE SD, ORD SD), each 0 to 127.
+  - **Repeat** sets, for PUSH, VEL, GATE and ORDER, the **bars** after which that one starts again from the beginning (1 to 16 bars, or **never**, which keeps on making new bars). Set 3 bars and the pattern of those three bars plays again, the same, for as long as you play.
+  - Each of the four has its own seed and its own bars, so you can keep a push you like and look for a new velocity. The bars are counted from PLAY (or from the key, with the transport stopped). Leaving arp+ for another player empties the track's pools, as with random. Patterns' notes play through arp+ as they do through the arp.
 
 ### The note pool
 
-The pool is the set of notes **random** may pick from. With the player on random, on any of the **ARP** pages, hold **SEL** and tap a key to put its note in the pool. Do the same again to take it out.
+The pool is the set of notes **random** may pick from, and the scale **arp+** plays when its KEYS is on chord. The pool also remembers the order you picked its notes in: a note taken out closes the order up, and one put back goes last. With the player on random, or on arp+ with KEYS on chord, on any of the **ARP** pages, hold **SEL** and tap a key to put its note in the pool. Do the same again to take it out.
 
 - The pool holds note names, not keys: any C puts C in or takes it out, and the dots show on every C. The octave you hear comes from the pattern's note (C4 with no notes) and from **oct down** and **oct up**.
-- A dot marks each note of the pool on the screen's keyboard, and its keys light up (with key lights on). The line above names the pattern and its notes, or says "all notes".
+- A dot marks each note of the pool on the screen's keyboard, and its keys light up (with key lights on). The line above names the pattern and its notes, or says "all notes". On arp+ the notes are named in the order they were picked, the order they play in.
 - A key without **SEL** only plays. While recording, a pick makes no sound and isn't recorded.
 - Each pattern of each track has its own pool, saved with the project. **SEL** and **REC** undoes a pick.
-- Changing the player to anything but random empties the track's pools. Pasting a pattern doesn't bring its pool along.
+- Changing the player to anything but random or arp+ empties the track's pools. Pasting a pattern doesn't bring its pool along.
 
 The arp plays a pattern's note for as long as it lasts, together with any keys you hold, so a longer note gets more of the arp. When you change the player, or turn its hold off with no key down, it lets go of what it was holding.
 
@@ -1272,7 +1277,7 @@ These pages are the original's and have not been tested with this fork. From a t
 | FX again | Sends | fx1 | fx2 | pan | level | play |
 | LFO | LFO, then LFO 2 | type; the type's fourth | its first; fifth | second | third | play |
 | ARP | Players | player | its first | its second | its third | play, through the player |
-| ARP again | Players 2, Hold (arp), Players 3 (random) | see [Players](#players) | | | | play |
+| ARP again | Players 2, Hold (arp), Players 3 (random), Random and Repeat (arp+) | see [Players](#players) | | | | play |
 | GLO | Mix | fx1 | fx2 | pan | | ALGORITHM: level; white 1-8: tracks, black: a kit's sounds (tap mute, hold solo) |
 | GLO again | FX: FX1, FX2 | the effect's first | second | third | return | ALGORITHM: the tab; play; PRESETS: the effect; hold GLO: its extras |
 | | FX: SEND1, SEND2 | HP | LP | >FX2 (SEND1) | | PRESETS: the effect |
